@@ -2083,6 +2083,9 @@ def sc_ks_unit(j: Int, s1: ScF, s2: ScF, ylab: ScI, n1_in: Int, n2_in: Int, d: I
 comptime SC_COV_NONROBUST = 0
 comptime SC_COV_HC0 = 1
 comptime SC_COV_HC1 = 2
+#: HC2 and HC3: each residual over sqrt(1 - h), or over 1 - h, h its row's leverage (`sc_logit_leverage_unit`)
+comptime SC_COV_HC2 = 3
+comptime SC_COV_HC3 = 4
 comptime SC_LOGIT_ROW = 3
 comptime SC_LOGIT_SCALARS = 9
 
@@ -2227,26 +2230,19 @@ def sc_logit_conf_int(k: Int, alpha: Float32, beta: ScF, bse: ScF, dst: ScF):
         dst[unsafe_offset=2 * a + 1] = lh[1]
 
 
-def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32, alpha: Float32, beta: ScF,
-                        hmat: ScF, mmat: ScF, work: ScF, out_vec: ScF, out_cov: ScF, sc: ScF, status: ScI, freedom: ScI):
-    """One unit: H plus lam on the penalized (non-intercept) diagonal, its Cholesky factor L (status 1 when H is not
-    positive definite), L's inverse, H^-1 = L^-T L^-1, the covariance (H^-1, or H^-1 M H^-1 for HC0, times
-    n / (n - k) for HC1), and the statistics: bse, z, two-sided normal p-values, the confidence interval, llnull
-    (the constant-only model), llr and its chi-squared p-value, McFadden's pseudo R^2, AIC and BIC. work holds
-    3 k^2 words. THE P-VALUES ARE FINISHED BY THE STAGE BEHIND THIS UNIT (x_prep/score_tail.mojo `gamma_tail_unit`, which holds
-    the incomplete gamma): out_vec[3 k ..] leaves here as z^2 / 2 and, with a feature, sc[3] as llr / 2; freedom[0] is the
-    degree of freedom of the first ones, 1, and freedom[1] llr's, k - 1."""
+def sc_logit_factor_unit(pf: Int, icpt: Int, lam: Float32, hmat: ScF, work: ScF, status: ScI):
+    """One unit: the Cholesky factor L (work, k x k) of H plus lam on the penalized (non-intercept) diagonal, and L's
+    inverse (the k x k words behind it). status 0, or 1 when that matrix is not positive definite."""
     var k = pf + icpt
     var lmat = work
     var linv = work.unsafe_offset(k * k)
-    var tmp = linv.unsafe_offset(k * k)
-    for a in range(icpt, k):
-        hmat[unsafe_offset=a * k + a] = add(hmat[unsafe_offset=a * k + a], lam)
     for r in range(k * k):
         lmat[unsafe_offset=r] = Float32(0)
         linv[unsafe_offset=r] = Float32(0)
     for jc in range(k):
         var s = hmat[unsafe_offset=jc * k + jc]
+        if jc >= icpt:
+            s = add(s, lam)
         for qx in range(jc):
             s = sub(s, mul(lmat[unsafe_offset=jc * k + qx], lmat[unsafe_offset=jc * k + qx]))
         if not (s > Float32(0)):
@@ -2267,6 +2263,42 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
             for qx in range(c, i):
                 t = add(t, mul(lmat[unsafe_offset=i * k + qx], linv[unsafe_offset=qx * k + c]))
             linv[unsafe_offset=i * k + c] = div(sub(Float32(0), t), lmat[unsafe_offset=i * k + i])
+    status[unsafe_offset=0] = Int32(0)
+
+
+def sc_logit_leverage_unit(i: Int, x: ScF, pf: Int, icpt: Int, cov_type: Int, work: ScF, wrow: ScF):
+    """Row i's residual for the meat of HC2 or HC3: r / sqrt(1 - h) or r / (1 - h), where h = w z' H^-1 z = w |L^-1 z|^2 is
+    the row's leverage in the weighted regression the fit ends on (w its weight, L^-1 of `sc_logit_factor_unit`)."""
+    var k = pf + icpt
+    var linv = work.unsafe_offset(k * k)
+    var h = Float32(0)
+    for qx in range(k):
+        var s = Float32(0)
+        for a in range(qx + 1):
+            s = add(s, mul(linv[unsafe_offset=qx * k + a], _z(x, i, pf, icpt, a)))
+        h = add(h, mul(s, s))
+    var left = max(sub(Float32(1), mul(wrow[unsafe_offset=SC_LOGIT_ROW * i], h)), Float32(0))
+    var r = wrow[unsafe_offset=SC_LOGIT_ROW * i + 1]
+    wrow[unsafe_offset=SC_LOGIT_ROW * i + 1] = div(r, sqrtf(left) if cov_type == SC_COV_HC2 else left)
+
+
+def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32, alpha: Float32, beta: ScF,
+                        hmat: ScF, mmat: ScF, work: ScF, out_vec: ScF, out_cov: ScF, sc: ScF, status: ScI, freedom: ScI):
+    """One unit: the factor of the penalized H (`sc_logit_factor_unit`, status 1 when it is not positive definite; HC2 and
+    HC3 have run it already, for the leverages), H^-1 = L^-T L^-1, the covariance (H^-1, or H^-1 M H^-1 for a robust one,
+    times n / (n - k) for HC1), and the statistics: bse, z, two-sided normal p-values, the confidence interval, llnull
+    (the constant-only model), llr and its chi-squared p-value, McFadden's pseudo R^2, AIC and BIC. work holds
+    3 k^2 words. THE P-VALUES ARE FINISHED BY THE STAGE BEHIND THIS UNIT (x_prep/score_tail.mojo `gamma_tail_unit`, which holds
+    the incomplete gamma): out_vec[3 k ..] leaves here as z^2 / 2 and, with a feature, sc[3] as llr / 2; freedom[0] is the
+    degree of freedom of the first ones, 1, and freedom[1] llr's, k - 1."""
+    var k = pf + icpt
+    var lmat = work
+    var linv = work.unsafe_offset(k * k)
+    var tmp = linv.unsafe_offset(k * k)
+    if cov_type < SC_COV_HC2:
+        sc_logit_factor_unit(pf, icpt, lam, hmat, work, status)
+    if status[unsafe_offset=0] != Int32(0):
+        return
     # H^-1 = L^-T L^-1 into out_cov
     for a in range(k):
         for b in range(k):

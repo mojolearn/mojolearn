@@ -107,5 +107,21 @@
    "expect": [{"name": "result", "values": [4.0], "tolerance": 0, "dtype": "F32"}],
    "expect_source": "worked by hand: 2.5 and 6.5 rounded to the nearest, a half to the even number, are 2 and 6",
    "function": "stats.iqr", "values": [{"key": "interpolation", "kind": "str", "text": "round_nearest"}],
-   "arrays": [{"key": "x", "dtype": "F32", "shape": [10], "data": [3.0, 0.0, 9.0, 1.0, 7.0, 2.0, 8.0, 5.0, 4.0, 6.0]}]}
+   "arrays": [{"key": "x", "dtype": "F32", "shape": [10], "data": [3.0, 0.0, 9.0, 1.0, 7.0, 2.0, 8.0, 5.0, 4.0, 6.0]}]},
+  {"lane": "identity.w1046.logistic-inference-hc2", "profile": "identity",
+   "note": "logistic_inference(LogisticRegression(penalty=None) fitted on x = [0 x 4, 1 x 4], y = [0, 0, 0, 1, 1, 1, 1, 0], x, y, cov_type='HC2'). Fault arm w1046-leverage-unread: HC0's 1.1547005 and 1.6329932, WRONG.",
+   "expect": [{"name": "bse", "values": [1.3333333333, 1.8856180832], "tolerance": 1e-3}],
+   "expect_source": "worked by hand: the fitted rates are 1/4 and 3/4, so a group's information is 4 (3/16) = 3/4, its squared residuals sum to 3/4 and every leverage is 1/4; a group's logit has the variance (3/4) / (3/4) / (3/4)^2 = 16/9, the intercept is the first group's logit and the slope the difference of the two, sqrt(32/9)",
+   "function": "logistic_inference",
+   "verify": {"makes": [{"estimator": "LogisticRegression", "construct": {"penalty": null}, "fit": true, "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 0, 0, 0, 1, 1, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 0, 0, 1, 1, 1, 1, 0]}]}],
+              "values": [{"key": "estimator", "ref": "make:0"}, {"key": "cov_type", "kind": "str", "text": "HC2"}],
+              "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 0, 0, 0, 1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "rows": 8, "cols": 0, "data": [0, 0, 0, 1, 1, 1, 1, 0]}]}},
+  {"lane": "identity.w1046.logistic-inference-hc3", "profile": "identity",
+   "note": "The same with cov_type='HC3'. Fault arm w1046-leverage-unread: 1.1547005 and 1.6329932, WRONG.",
+   "expect": [{"name": "bse", "values": [1.5396007178, 2.1773242159], "tolerance": 1e-3}],
+   "expect_source": "worked by hand: as HC2's with (3/4)^2 in the place of 3/4 under the squared residuals: the variances 64/27 and 128/27",
+   "function": "logistic_inference",
+   "verify": {"makes": [{"estimator": "LogisticRegression", "construct": {"penalty": null}, "fit": true, "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 0, 0, 0, 1, 1, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 0, 0, 1, 1, 1, 1, 0]}]}],
+              "values": [{"key": "estimator", "ref": "make:0"}, {"key": "cov_type", "kind": "str", "text": "HC3"}],
+              "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 0, 0, 0, 1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "rows": 8, "cols": 0, "data": [0, 0, 0, 1, 1, 1, 1, 0]}]}}
  ]}

@@ -1651,6 +1651,10 @@ def _cov_word(cov_type: Int) -> String:
         return "HC0"
     if cov_type == 2:
         return "HC1"
+    if cov_type == 3:
+        return "HC2"
+    if cov_type == 4:
+        return "HC3"
     return "nonrobust"
 
 

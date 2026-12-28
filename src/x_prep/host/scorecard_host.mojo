@@ -23,6 +23,7 @@ from x_prep.scorecard import (
     ScF, ScI, ScU, SCQ_WORDS, SC_METRIC_SCORE, SC_COV_NONROBUST, sc_wi_stride, sc_wf_stride, sc_bin_fit_unit,
     sc_apply_unit, sc_score_unit, sc_points_scale_unit, sc_points_unit, sc_psi_unit, sc_ks_unit, sc_logit_entries,
     sc_logit_chunks, sc_logit_row_unit, sc_logit_part_unit, sc_logit_fold_unit, sc_logit_solve_unit, SC_LOGIT_ROW,
+    SC_COV_HC2, sc_logit_factor_unit, sc_logit_leverage_unit,
     SC_KS_OI, SC_KS_EXACT, SC_KS_TILE, sc_ks_exact_live, sc_ks_exact_tiles, sc_ks_exact_init_unit, sc_ks_exact_tile_unit, sc_ks_exact_end_unit,
     SCF_IV, sc_of_stride, sc_iv_count_unit, _sc_iv_kept,
 )
@@ -288,7 +289,11 @@ def sc_logit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mut
     var k = pf + icpt
     var ne = sc_logit_entries(k)
     var nch = sc_logit_chunks(n)
-    var nent = ne + (ne if robust else 0) + 2
+    # HC2 and HC3 weigh the meat by the leverages, which need H's factor: their meat (the entries ne .. 2 ne - 1) is a second
+    # pass, and the first sums what a nonrobust fit does
+    var levered = cov_type >= SC_COV_HC2
+    var once = robust and not levered
+    var nent = ne + (ne if once else 0) + 2
     var x = _f(a[unsafe_offset=0])
     var y = _i(a[unsafe_offset=1])
     var beta = _f(a[unsafe_offset=2])
@@ -297,7 +302,7 @@ def sc_logit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mut
     var sc = _f(a[unsafe_offset=5])
     var status = _i(a[unsafe_offset=6])
     var row_words = List[Float32](length=max(SC_LOGIT_ROW * n, 1), fill=Float32(0))
-    var part_words = List[Float32](length=max(nent * nch, 1), fill=Float32(0))
+    var part_words = List[Float32](length=max(nent * nch, 2 * ne * nch if levered else 1), fill=Float32(0))
     var ipart_words = List[Int32](length=max(nch, 2), fill=Int32(0))
     var h_words = List[Float32](length=max(k * k, 1), fill=Float32(0))
     var m_words = List[Float32](length=max(k * k, 1), fill=Float32(0))
@@ -322,22 +327,46 @@ def sc_logit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mut
     var c2 = host_predict_chunk(units, t2)
 
     def parts(c: Int) {imm x, imm y, imm wrow, imm part, imm ipart, imm c2, imm units, imm pf, imm icpt, imm n,
-                       imm robust}:
+                       imm once}:
         var lo = c * c2
         for t in range(lo, min(lo + c2, units)):
-            sc_logit_part_unit(t, x, y, pf, icpt, n, robust, wrow, part, ipart)
+            sc_logit_part_unit(t, x, y, pf, icpt, n, once, wrow, part, ipart)
 
     host_parallelize(parts, t2)
     var t3 = host_predict_task_count_work(nent, 4 * nent * nch)
     var c3 = host_predict_chunk(nent, t3)
 
     def folds(c: Int) {imm part, imm ipart, imm hmat, imm mmat, imm sc, imm c3, imm nent, imm pf, imm icpt, imm n,
-                       imm robust}:
+                       imm once}:
         var lo = c * c3
         for ent in range(lo, min(lo + c3, nent)):
-            sc_logit_fold_unit(ent, pf, icpt, n, robust, part, ipart, hmat, mmat, sc)
+            sc_logit_fold_unit(ent, pf, icpt, n, once, part, ipart, hmat, mmat, sc)
 
     host_parallelize(folds, t3)
+    if levered:
+        sc_logit_factor_unit(pf, icpt, lam, hmat, work, status)
+        var t4 = host_predict_task_count_work(n, n * (k * k + 32))
+        var c4 = host_predict_chunk(n, t4)
+
+        def leverages(c: Int) {imm x, imm work, imm wrow, imm c4, imm n, imm pf, imm icpt, imm cov_type}:
+            var lo = c * c4
+            for i in range(lo, min(lo + c4, n)):
+                sc_logit_leverage_unit(i, x, pf, icpt, cov_type, work, wrow)
+
+        host_parallelize(leverages, t4)
+        # one task a meat entry: its partials, then their fold
+        var t5 = host_predict_task_count_work(ne, 4 * n * ne)
+        var c5 = host_predict_chunk(ne, t5)
+
+        def meat(c: Int) {imm x, imm y, imm wrow, imm part, imm ipart, imm hmat, imm mmat, imm sc, imm c5, imm ne, imm nch,
+                          imm pf, imm icpt, imm n}:
+            var lo = c * c5
+            for ent in range(ne + lo, ne + min(lo + c5, ne)):
+                for t in range(ent * nch, (ent + 1) * nch):
+                    sc_logit_part_unit(t, x, y, pf, icpt, n, True, wrow, part, ipart)
+                sc_logit_fold_unit(ent, pf, icpt, n, True, part, ipart, hmat, mmat, sc)
+
+        host_parallelize(meat, t5)
     # (the chunks' counts are folded: the solve leaves the degrees of freedom of its two kinds of statistic in their words)
     sc_logit_solve_unit(pf, icpt, n, cov_type, lam, alpha, beta, hmat, mmat, work, out_vec, out_cov, sc, status, ipart)
     if status[unsafe_offset=0] == Int32(0):  # (a Hessian that is not positive definite leaves no statistic)
