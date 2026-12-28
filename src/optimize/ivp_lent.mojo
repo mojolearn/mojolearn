@@ -13,6 +13,9 @@ that was lent an array): the full records too, and the answers made of them.
   ivp_order_launch    a state a row, in the order `order` gives the columns
   ivp_gather_launch   odeint's y, (times, n): each time the held row `row` names, y0 itself at the first
   ivp_times_launch    float64 times as the solver keeps them, float32 since t0 along the integration
+  ivp_pack_kernel     (of `batch_taken`) what each state of a batch wrote into its record, one state's rows behind another's
+  ivp_place_kernel    (of `batch_home`) those rows to their state's place in y, (n, steps) a state, and in the times
+  ivp_begin_kernel    and each state's start, its step 0
 
 Every launch writes one word a thread and is only queued. The callers hold what it reads to their wait. CARE: once per call or
 per full record, never per step. No state. A CPU library compiles none of the launches."""
@@ -21,16 +24,16 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import _nd_nan
 from core.cast_in import f64_to_f32_bits
 from core.d64_words import dsub, dw
-from core.device_lent import LentAnswers, device_view, publish_words
+from core.device_lent import LentAnswers, device_view, lent_words, publish_words
 from core.hostptr import f32_ptr
 from core.member_abi import MEMBER_F32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.result_array import ResultArray
-from optimize.device import OPT_TPB, _download, _gid, _grid, _opt_ctx
+from optimize.device import OPT_TPB, _download, _gid, _grid, _opt_ctx, _up_i32
 from optimize.linalg_body import PF, PI
 from optimize.row_answers import opt_rows_launch
 from optimize.simplex_body import PW
-from optimize.words import IN_TIMES
+from optimize.words import IN_HITS, IN_STEPS, IN_TIMES
 
 
 def ivp_states_kernel(src: PF, iw: PI, dst: PF, n: Int64, nt: Int64, m: Int64, wide: Int64, own: Int64, words: Int64):
@@ -78,6 +81,60 @@ def ivp_gather_kernel(src: PF, row: PI, y0: PF, dst: PF, n: Int64, wide: Int64, 
         dst[unsafe_offset=t] = y0[unsafe_offset=i]
     else:
         dst[unsafe_offset=t] = src[unsafe_offset=at * Int(wide) + i] if at < Int(reached) else _nd_nan()
+
+
+@always_inline
+def _ivp_state_of(off: PI, count: Int, r: Int) -> Int:
+    """The state whose rows hold row r, `off` each state's first row: the last one whose first row is not above r."""
+    var low = 0
+    var high = count - 1
+    while low < high:  # small-loop(halvings of the states)
+        var middle = (low + high + 1) // 2
+        if Int(off[unsafe_offset=middle]) <= r:
+            low = middle
+        else:
+            high = middle - 1
+    return low
+
+
+def ivp_pack_kernel(src: PF, off: PI, dst: PF, count: Int64, row: Int64, first: Int64, width: Int64, words: Int64):
+    """Thread t: word t of the rows (of `width` words, from word `first` of a state's record of `row`) that the `count`
+    states wrote, one state's behind another's: `off` each state's first row among them."""
+    var t = _gid()
+    if t >= Int(words):
+        return
+    var r = t // Int(width)
+    var b = _ivp_state_of(off, Int(count), r)
+    dst[unsafe_offset=t] = src[unsafe_offset=b * Int(row) + Int(first) + t - Int(off[unsafe_offset=b]) * Int(width)]
+
+
+def ivp_place_kernel(src: PF, table: PI, y: PF, times: PF, count: Int64, n: Int64, words: Int64):
+    """Thread t: word t of the packed rows [time, y] to its state's place: `table`, four blocks of `count` words, each
+    state's first row here, the steps it took before this record, its first step among every state's and its steps
+    in all; y is (n, steps) a state, the states one behind another."""
+    var t = _gid()
+    if t >= Int(words):
+        return
+    var states = Int(count)
+    var width = 1 + Int(n)
+    var r = t // width
+    var e = t - r * width
+    var b = _ivp_state_of(table, states, r)
+    var k = Int(table[unsafe_offset=states + b]) + r - Int(table[unsafe_offset=b])
+    var base = Int(table[unsafe_offset=2 * states + b])
+    if e == 0:
+        times[unsafe_offset=base + k] = src[unsafe_offset=t]
+    else:
+        y[unsafe_offset=Int(n) * base + (e - 1) * Int(table[unsafe_offset=3 * states + b]) + k] = src[unsafe_offset=t]
+
+
+def ivp_begin_kernel(y0: PF, table: PI, y: PF, count: Int64, n: Int64, words: Int64):
+    """Thread t = b n + i: component i of state b's start, its step 0; `table`: each state's first step, then its steps."""
+    var t = _gid()
+    if t >= Int(words):
+        return
+    var b = t // Int(n)
+    y[unsafe_offset=Int(n) * Int(table[unsafe_offset=b]) + (t - b * Int(n)) * Int(table[unsafe_offset=Int(count) + b])] = y0[unsafe_offset=t]
 
 
 def ivp_times_kernel(src: PW, dst: PF, start: UInt64, down: Int32, words: Int64):
@@ -135,6 +192,12 @@ struct IvpHeld(Movable):
     #: of a call whose records stay: each one's address and its step rows
     var records: List[Int]
     var steps: List[Int]
+    #: of a batch at the solver's own steps (`open_batch`): the words the integrations record into; for each record taken
+    #: from it its first state and its states, and the step rows of each of those states, one record behind another
+    var raw: Int
+    var began: List[Int]
+    var states_of: List[Int]
+    var taken: List[Int]
 
     def __init__(out self, stays: Bool):
         self.stays = stays
@@ -145,6 +208,134 @@ struct IvpHeld(Movable):
         self.states = 0
         self.records = List[Int]()
         self.steps = List[Int]()
+        self.raw = 0
+        self.began = List[Int]()
+        self.states_of = List[Int]()
+        self.taken = List[Int]()
+
+    def open_batch(mut self, words: Int) raises:
+        """The words of one record of a batch at the solver's own steps, written again by every call: what a record holds is
+        packed out of it before the next (`batch_taken`)."""
+        self.raw = self.made.room(words)
+
+    def batch_taken(mut self, first: Int, count: Int, row: Int, n: Int, events_at: Int, iw: List[Int32], own: Int) raises -> List[Float32]:
+        """What the `count` states from `first` on wrote into the record: their step rows packed on the device, kept there
+        for `batch_home`; their few event rows packed and brought home, the states' in order. `iw`: the states' ints, `own`
+        a state. Waits: the next call writes the record again."""
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            raise Error("RuntimeError: mojolearn core: device words in the CPU library")
+        else:
+            var step_at = List[Int32](capacity=count)
+            var hit_at = List[Int32](capacity=count)
+            var steps = 0
+            var hits = 0
+            for t in range(count):  # driver-loop: over the states' counts
+                step_at.append(Int32(steps))
+                hit_at.append(Int32(hits))
+                self.taken.append(Int(iw[t * own + IN_STEPS]))
+                steps += Int(iw[t * own + IN_STEPS])
+                hits += Int(iw[t * own + IN_HITS])
+            self.began.append(first)
+            self.states_of.append(count)
+            self.steps.append(steps)
+            var ctx = _opt_ctx()
+            var source = device_view[DType.float32](ctx, self.raw, count * row)
+            var step_off = _up_i32(ctx, step_at)
+            var address = self.made.room(max(steps, 1) * (1 + n))
+            self.records.append(address)
+            var rows = device_view[DType.float32](ctx, address, max(steps, 1) * (1 + n))
+            if steps > 0:
+                ctx.enqueue_function[ivp_pack_kernel](
+                    source.unsafe_ptr(), step_off.unsafe_ptr(), rows.unsafe_ptr(), Int64(count), Int64(row), Int64(0),
+                    Int64(1 + n), Int64(steps * (1 + n)), grid_dim=(_grid(steps * (1 + n)), 1, 1), block_dim=(OPT_TPB, 1, 1))
+            var words = hits * (2 + n)
+            var got = List[Float32](length=max(words, 1), fill=Float32(0))
+            var hit_off = _up_i32(ctx, hit_at)
+            var packed = ctx.enqueue_create_buffer[DType.float32](max(words, 1))
+            if hits > 0:
+                ctx.enqueue_function[ivp_pack_kernel](
+                    source.unsafe_ptr(), hit_off.unsafe_ptr(), packed.unsafe_ptr(), Int64(count), Int64(row),
+                    Int64(events_at), Int64(2 + n), Int64(words), grid_dim=(_grid(words), 1, 1), block_dim=(OPT_TPB, 1, 1))
+                ctx.enqueue_copy(dst_ptr=got.unsafe_ptr(), src_buf=packed)
+            ctx.synchronize()
+            _ = source^  # named past the wait: views, and the buffers the launches read
+            _ = rows^
+            _ = step_off^
+            _ = hit_off^
+            _ = packed^
+            _ = len(step_at) + len(hit_at)
+            return got^
+
+    def batch_counts(self, B: Int) -> List[Int]:
+        """Each state's steps in all, its start counted."""
+        var counts = List[Int](length=B, fill=1)
+        var at = 0
+        for k in range(len(self.began)):  # driver-loop: over the records taken
+            for t in range(self.states_of[k]):  # driver-loop: over its states' counts
+                counts[self.began[k] + t] += self.taken[at + t]
+            at += self.states_of[k]
+        return counts^
+
+    def batch_home(self, y0: Int, y0_there: Bool, B: Int, n: Int, first: List[Int], mut y: List[Float32],
+                   mut times: List[Float32]) raises:
+        """The packed step rows put in the states' order on the device, then home once: `y` (n, steps) a state, `times` a
+        state's (its step 0 is the caller's to write), the states one behind another; `first`: each state's first step
+        among every state's, and their count. (The rows came home as they were recorded, and the CPU sorted them by
+        state and turned them.) Waits."""
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            raise Error("RuntimeError: mojolearn core: device words in the CPU library")
+        else:
+            var ctx = _opt_ctx()
+            var rows = first[B]
+            var sorted_y = ctx.enqueue_create_buffer[DType.float32](max(rows * n, 1))
+            var sorted_t = ctx.enqueue_create_buffer[DType.float32](max(rows, 1))
+            var held = List[DeviceBuffer[DType.int32]]()  # the launches' tables, to the wait
+            var lists = List[List[Int32]]()  # and the lists their uploads read
+            var begin = List[Int32](capacity=2 * B)
+            for b in range(B):  # driver-loop: over the states' counts
+                begin.append(Int32(first[b]))
+            for b in range(B):  # driver-loop: over the states' counts
+                begin.append(Int32(first[b + 1] - first[b]))
+            var begin_there = _up_i32(ctx, begin)
+            var start = lent_words[DType.float32](ctx, y0, B * n, y0_there)
+            ctx.enqueue_function[ivp_begin_kernel](
+                start.unsafe_ptr(), begin_there.unsafe_ptr(), sorted_y.unsafe_ptr(), Int64(B), Int64(n), Int64(B * n),
+                grid_dim=(_grid(B * n), 1, 1), block_dim=(OPT_TPB, 1, 1))
+            held.append(begin_there^)
+            lists.append(begin^)
+            var before = List[Int](length=B, fill=1)
+            var at = 0
+            for k in range(len(self.records)):  # driver-loop: over the records taken
+                var count = self.states_of[k]
+                if self.steps[k] > 0:
+                    var table = List[Int32](length=4 * count, fill=Int32(0))
+                    var off = 0
+                    for t in range(count):  # driver-loop: over its states' counts
+                        var b = self.began[k] + t
+                        table[t] = Int32(off)
+                        table[count + t] = Int32(before[b])
+                        table[2 * count + t] = Int32(first[b])
+                        table[3 * count + t] = Int32(first[b + 1] - first[b])
+                        off += self.taken[at + t]
+                        before[b] += self.taken[at + t]
+                    var table_there = _up_i32(ctx, table)
+                    var words = self.steps[k] * (1 + n)
+                    var source = device_view[DType.float32](ctx, self.records[k], words)
+                    ctx.enqueue_function[ivp_place_kernel](
+                        source.unsafe_ptr(), table_there.unsafe_ptr(), sorted_y.unsafe_ptr(), sorted_t.unsafe_ptr(),
+                        Int64(count), Int64(n), Int64(words), grid_dim=(_grid(words), 1, 1), block_dim=(OPT_TPB, 1, 1))
+                    held.append(table_there^)
+                    lists.append(table^)
+                    _ = source^  # a view: `made` holds the words
+                at += count
+            ctx.enqueue_copy(dst_ptr=y.unsafe_ptr(), src_buf=sorted_y)
+            ctx.enqueue_copy(dst_ptr=times.unsafe_ptr(), src_buf=sorted_t)
+            ctx.synchronize()
+            _ = start^  # named past the wait
+            _ = sorted_y^
+            _ = sorted_t^
+            _ = held^
+            _ = lists^
 
     def open(mut self, words: Int, ints: Int, states: Int) raises:
         """The words the integrations write before they read them: no fill."""
@@ -157,16 +348,6 @@ struct IvpHeld(Movable):
         var address = self.made.room(words)
         self.records.append(address)
         return address
-
-    def home(self, count: Int, address: Int) raises:
-        """The first `count` words of the states at t_eval into host memory at `address`: a call that was lent nothing."""
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            raise Error("RuntimeError: mojolearn core: device words in the CPU library")
-        else:
-            var ctx = _opt_ctx()
-            var there = device_view[DType.float32](ctx, self.states, count)
-            _download(ctx, there, count, address)
-            _ = there^
 
     def rows_home(self, address: Int, first: Int, width: Int, stride: Int, count: Int) raises -> List[Float32]:
         """Words first .. first + width - 1 of each of `count` rows at device `address`, one row behind another; waits."""

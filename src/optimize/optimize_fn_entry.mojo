@@ -613,8 +613,8 @@ def _lp_options(v: _Options, method: Int, where: String) raises -> _LpOptions:
         k = v.find("simplex_dual_edge_weight_strategy", seen)
         if k >= 0:
             raise Error("NotImplementedError: " + where + ": options['simplex_dual_edge_weight_strategy'] is not "
-                        + "available: the dual simplex method prices by Dantzig's rule and the primal one by "
-                        + "Bland's, each with a fixed tie-break (the vertex is the same on every machine)")
+                        + "available: the dual simplex method always prices by steepest edge and the primal one by "
+                        + "Bland's rule, each with a fixed tie-break (the vertex is the same on every machine)")
         # lane w741a: scipy's own default is presolve=True; a presolve shortens a solve and never changes its optimum,
         # so either value is taken and the problem is solved as given (the option's documentation says so)
         _ = v.find("presolve", seen)

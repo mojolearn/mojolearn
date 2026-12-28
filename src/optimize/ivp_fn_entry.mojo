@@ -27,9 +27,9 @@ Python-free, no state. Once per call: one copy of the programs' plans; the recor
 ON A GPU (lane w922a; optimize/ivp_lent.mojo) the workspace, the ints and the states at t_eval stay on the device between two
 full records of a call. Of a call that was lent an array, y and interpolants stay there. t, ts and the counts are host numbers
 in every call: the clock gives the times back in float64. So are the events' arrays, one an event and as long as its count, and
-a batch's own steps, a list with an array a state."""
+a batch's own steps, a list with an array a state: those are put in the states' order on the device and come home once."""
 from checks.numerics import _nd_inf, _nd_nan
-from core.device_lent import LENT_INFINITE, LENT_NAN, device_view, lent_home, lent_marks, publish_words
+from core.device_lent import LENT_INFINITE, LENT_NAN, device_view, lent_marks, publish_words
 from core.device_write import on_device
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.device import _opt_ctx, _up, _up_i32
@@ -367,9 +367,55 @@ def _state_field(states: List[Float32], reached: List[Int], shape: List[Int], B:
     return field^
 
 
+def _step_lists(first: List[Int], B: Int, n: Int, mut fields: List[ResultArray], mut t_at: List[Int],
+                mut y_at: List[Int]) raises:
+    """The fields of t and y of a batch at the solver's own steps, an array a state, and their addresses: state b takes
+    the steps first[b] .. first[b + 1] - 1 of every state's."""
+    for b in range(B):  # driver-loop: over the states
+        fields.append(f5_field("t." + String(b), MEMBER_F64, List[Int](length=1, fill=first[b + 1] - first[b]), False))
+        t_at.append(f5_addr(fields[len(fields) - 1]))
+    for b in range(B):  # driver-loop: over the states
+        var shape: List[Int] = [n, first[b + 1] - first[b]]
+        fields.append(f5_field("y." + String(b), MEMBER_F32, shape, False))
+        y_at.append(f5_addr(fields[len(fields) - 1]))
+
+
+def _step_fields_there(mut held: IvpHeld, clock: _Clock, y0: Int, y0_there: Bool, B: Int, n: Int,
+                       mut fields: List[ResultArray], mut nesting: ResultNesting) raises:
+    """`_step_fields` in a GPU library: the recorded rows are the device's, which put them in the states' order
+    (optimize/ivp_lent.mojo `batch_home`); the host copies each state's words into its array and gives its times back in
+    float64."""
+    var counts = held.batch_counts(B)
+    var first = List[Int](capacity=B + 1)
+    first.append(0)
+    for b in range(B):  # driver-loop: over the states
+        first.append(first[b] + counts[b])
+    var rows = first[B]
+    var y = List[Float32](unsafe_uninit_length=max(rows * n, 1))  # both written whole by `batch_home` (but each start's time)
+    var times = List[Float32](unsafe_uninit_length=max(rows, 1))
+    held.batch_home(y0, y0_there, B, n, first, y, times)
+    var t_at = List[Int](capacity=B)
+    var y_at = List[Int](capacity=B)
+    _step_lists(first, B, n, fields, t_at, y_at)
+
+    def pack(b: Int) {imm y, imm times, imm first, imm clock, imm t_at, imm y_at, imm n}:
+        var t = f5_floats(t_at[b])
+        var dst = f5_singles(y_at[b])
+        var m = first[b + 1] - first[b]
+        t[unsafe_offset=0] = clock.t0
+        for k in range(1, m):  # PACK: one state's times
+            t[unsafe_offset=k] = clock.at(times[first[b] + k])
+        for k in range(n * m):  # PACK: its states, in y's order already
+            dst[unsafe_offset=k] = y[first[b] * n + k]
+
+    host_parallelize(pack, B, rows * (1 + n))
+    nesting.as_list("t", B)
+    nesting.as_list("y", B)
+
+
 def _step_fields(rec: _Records, B: Int, n: Int, mut fields: List[ResultArray], mut nesting: ResultNesting) raises:
-    """t and y of a batch at the solver's own steps: a list each, with one array a state, (m_b,) and (n, m_b), since
-    every state takes its own steps. The recorded rows stand in the order of the launches: they are sorted by state (a
+    """t and y of a batch at the solver's own steps, a CPU library's: a list each, with one array a state, (m_b,) and
+    (n, m_b), since every state takes its own steps. The recorded rows stand in the order of the launches: they are sorted by state (a
     counting sort, which keeps a state's order), then each state's arrays are written by one host task."""
     var rows = len(rec.step_t)
     var first = List[Int](length=B + 1, fill=0)  # where each state's rows begin in `order`
@@ -385,13 +431,7 @@ def _step_fields(rec: _Records, B: Int, n: Int, mut fields: List[ResultArray], m
         put[b] += 1
     var t_at = List[Int](capacity=B)
     var y_at = List[Int](capacity=B)
-    for b in range(B):  # driver-loop: over the states
-        fields.append(f5_field("t." + String(b), MEMBER_F64, List[Int](length=1, fill=first[b + 1] - first[b]), False))
-        t_at.append(f5_addr(fields[len(fields) - 1]))
-    for b in range(B):  # driver-loop: over the states
-        var shape: List[Int] = [n, first[b + 1] - first[b]]
-        fields.append(f5_field("y." + String(b), MEMBER_F32, shape, False))
-        y_at.append(f5_addr(fields[len(fields) - 1]))
+    _step_lists(first, B, n, fields, t_at, y_at)
 
     def pack(b: Int) {imm rec, imm first, imm order, imm t_at, imm y_at, imm n}:
         var t = f5_floats(t_at[b])
@@ -737,11 +777,16 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
     var rows_there = rows_stay
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         rows_there = not plan.is_batch and plan.p[IV_RECORD] != 0
+    var batch_there = False
     var wide = plan.n + plan.p[IV_NOTES]  # the words at one time of t_eval
     var most = opt_range(plan.words + plan.ints + plan.row + plan.p[IV_NT] * wide, plan.B)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         held.open(most * plan.words, most * plan.ints, most * plan.p[IV_NT] * wide)
-        plan.lend(1 << 2 | 1 << 4 | (1 << 3 if rows_there else 0), held.iw)
+        # a batch at the solver's own steps: each record is packed on the device before the next is written over it
+        batch_there = plan.is_batch and plan.p[IV_RECORD] != 0 and not dense
+        if batch_there:
+            held.open_batch(most * plan.row)
+        plan.lend(1 << 2 | 1 << 4 | (1 << 3 if rows_there or batch_there else 0), held.iw)
     ref p = plan.p
     ref c = plan.c
     var clock = plan.clock.copy()
@@ -773,19 +818,17 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
     # (the rows at t_eval as the integration writes them: a CPU library's. A GPU library holds them on the device alone)
     var at_times = List[Float32](unsafe_uninit_length=max(B * nt * wide, 1) if MEMBER_ROUTE_COLUMN_HOST else 1)
     var rec = _Records()
-    if stepwise or dense:  # scipy's first point is the start
+    if (stepwise or dense) and not batch_there:  # scipy's first point is the start (a batch's in a GPU library: `batch_home`)
         for b in range(B):  # driver-loop: over the states
             rec.step_state.append(b)
             rec.step_t.append(clock.t0)
-        if y0_there and not rows_there:  # (a batch's own steps are the host's lists)
-            rec.step_y.extend(lent_home(a[unsafe_offset=0], B * n))
-        elif not rows_there:
+        if not rows_there:  # a CPU library's: y0 is the host's
             rec.step_y.extend(Span(unsafe_ptr=f5_singles(a[unsafe_offset=0]), length=B * n))  # y0
     # (the workspace and the record, up to 256 MiB, are written by the integrations before they are read: a fill would
     # be a second pass over them; the few ints a state are filled. A GPU library holds the workspace on the device alone)
     var ws = List[Float32](unsafe_uninit_length=most * words if MEMBER_ROUTE_COLUMN_HOST else 1)
     var iw = List[Int32](length=most * ints, fill=Int32(0))
-    var rows = List[Float32](unsafe_uninit_length=1 if rows_there else max(most * row, 1))
+    var rows = List[Float32](unsafe_uninit_length=1 if rows_there or batch_there else max(most * row, 1))
     var y_home = List[ResultArray]()  # lane w996: y at t_eval, turned on the device, of a GPU call that was lent nothing
     var notes_home = List[Float32]()  # and LSODA's words of those times
     var y_at = 0  # the device address of y at t_eval, where it stays
@@ -801,7 +844,7 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
             comptime if MEMBER_ROUTE_COLUMN_HOST:
                 states_at = Int(at_times.unsafe_ptr()) + first * nt * wide * 4
                 ws_at = Int(ws.unsafe_ptr())
-            var rows_at = held.record(row) if rows_there else Int(rows.unsafe_ptr())
+            var rows_at = held.raw if batch_there else (held.record(row) if rows_there else Int(rows.unsafe_ptr()))
             _ = native_descriptor_call(table, OPT_OP_IVP,
                 [a[unsafe_offset=0] + first * n * 4, Int(c.unsafe_ptr()), states_at, rows_at, ws_at, Int(iw.unsafe_ptr())], p,
                 List[Float64]())
@@ -815,6 +858,14 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
                 if hits > 0:
                     rec.take(held.rows_home(rows_at, events_at, 2 + n, 2 + n, hits), 0, 0, 0, hits, n, 0, clock, 0)
                 more = Int(iw[IN_STATE]) == IVP_FULL
+            elif batch_there:  # (the step rows stay, packed; the events' few come home)
+                var hit_rows = held.batch_taken(first, count, row, n, events_at, iw, ints)
+                var hit_at = 0
+                for t in range(count):  # driver-loop: over the states' status words
+                    var hits = Int(iw[t * ints + IN_HITS])
+                    rec.take(hit_rows, hit_at, 0, 0, hits, n, first + t, clock, 0)
+                    hit_at += hits * (2 + n)
+                    more = more or Int(iw[t * ints + IN_STATE]) == IVP_FULL
             else:
                 for t in range(count):  # driver-loop: over the states' status words
                     var at = t * ints
@@ -892,7 +943,9 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
                     notes.append(notes_home[k * LSODA_NOTES + i] if k % nt < reached[k // nt] else _nd_nan())
         var noted: List[Int] = [B * nt, LSODA_NOTES]
         fields.append(opt_put("notes", notes, 0, noted))
-    if stepwise and is_batch:
+    if batch_there:
+        _step_fields_there(held, clock, a[unsafe_offset=0], y0_there, B, n, fields, nesting)
+    elif stepwise and is_batch:
         _step_fields(rec, B, n, fields, nesting)
     else:
         var m = len(rec.step_t) if stepwise else (nt if is_batch else reached[0])
