@@ -2137,6 +2137,11 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
             _sk_no_split(slot[].config)  # the learner tests a split's children only: here no root may split
     if warm.stages > 0:
         slot[].config.n_estimators -= warm.stages
+    if family == _SK_GB and slot[].config.bootstrap == "Bernoulli":
+        # (lane w1067) subsample < 1: scikit-learn estimates each tree's leaves from the rows of its own sample
+        # (sklearn/ensemble/_gb.py `_update_terminal_regions`), which the stage driver does and the learner's ordinary
+        # loop does not (it estimates a leaf from all its rows). One compare a fit
+        stage.bag_leaves = True
     var many = slot[].kind == _KIND_CLASSIFIER and call[].classes > 2
     if many and slot[].config.loss == "Exponential":
         # (lane w1049) scikit-learn's words (sklearn/ensemble/_gb.py GradientBoostingClassifier `_get_loss`)
@@ -3414,6 +3419,8 @@ def _resident_link(link: Int) -> Int:
         return 14
     if link >= _PREDICT_MULTI_CLASS_BINARY and link <= _PREDICT_MULTI_LOG_SIGMOID:
         return link + 3  # LINK_CLASS_BINARY 15, LINK_CLASS_PINNED 16, LINK_CLASS_OVA 17, LINK_LOG_SIGMOID 18
+    if link == _PREDICT_MULTI_LOG_PINNED:
+        return 19  # LINK_LOG_PINNED (the resident's own word 3 is the sigmoid pair)
     return link
 
 

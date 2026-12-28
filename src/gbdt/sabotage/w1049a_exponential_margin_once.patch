@@ -1,10 +1,9 @@
 --- a/gbdt/models/exp_link_body.mojo
 +++ b/gbdt/models/exp_link_body.mojo
-@@ -21,6 +21,6 @@
+@@ -28,5 +28,5 @@
      One body for the device links and the host column's; a subnormal score is 0 on every column."""
      var margin = ftz(raw)
 -    return margin + margin
 +    return margin  # SABOTAGE w1049a-exponential-margin-once: the exponential loss's links read the score once (one body for the host and the device)
 
 
- def pinned_start_centre(bias: Float64, bias_rest: List[Float64], dim: Int) -> Float32:

@@ -29,7 +29,7 @@ from core.session_queue import OPTIMIZE_CTX_SLOT  # lane w922: the slot whose ro
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into, TRANSFER_TIER_IDENTICAL
 from core.hostptr import f32_ptr
 from optimize.linalg_body import PF, PI
-from optimize.qp_body import opt_qp_problem, opt_qp_scratch
+from optimize.qp_body import opt_qp_polish_scratch, opt_qp_problem, opt_qp_scratch
 from optimize.usermodel_objective import user_data_words, user_rhs_words  # lane nf-usermodels
 from optimize.min_body import opt_min_problem, opt_min_scratch
 from optimize.min_body import opt_min_sqp_rows  # lane nf-leftovers-2
@@ -39,7 +39,7 @@ from optimize.words import opt_range
 from optimize.words import MW_LEN, OW_BOUND, QW_LEN, opt_lent_at  # lane w922: lent arrays
 from optimize.simplex_body import PW
 from optimize.words import (
-    QW_N, QW_M, QW_BATCH, QW_SP, QW_SQ, QW_SA, QW_SL, QW_SU, QI_LEN,
+    QW_N, QW_M, QW_BATCH, QW_POLISH, QW_SP, QW_SQ, QW_SA, QW_SL, QW_SU, QI_LEN,
     MW_N, MW_M, MW_BATCH, MW_MAXCOR, MW_SX0, MW_SA, MW_SB, MW_OBJECTIVE, MI_LEN, OBJ_QUADRATIC, OBJ_ROSENBROCK,
 )
 
@@ -61,14 +61,16 @@ def _grid(n: Int) -> Int:
 # ---------------------------------------------------------------------------------------------------- kernels
 
 
-def opt_qp_kernel(P: PF, q: PF, A: PF, l: PF, u: PF, xo: PF, yo: PF, info: PF, pi: PI, pf: PF, ws: PF,
-                  first_in: Int32, count_in: Int32):
+def opt_qp_kernel[POLISH: Bool](P: PF, q: PF, A: PF, l: PF, u: PF, xo: PF, yo: PF, info: PF, pi: PI, pf: PF, ws: PF,
+                                first_in: Int32, count_in: Int32):
     """Problem first + t of the batch on thread t, its scratch slice t of `ws`."""
     var t = _gid()
     if t >= Int(count_in):
         return
-    var words = opt_qp_scratch(Int(pi[unsafe_offset=QW_N]), Int(pi[unsafe_offset=QW_M]))
-    opt_qp_problem(Int(first_in) + t, P, q, A, l, u, xo, yo, info, pi, pf, ws.unsafe_offset(t * words))
+    var n = Int(pi[unsafe_offset=QW_N])
+    var m = Int(pi[unsafe_offset=QW_M])
+    var words = opt_qp_polish_scratch(n, m) if POLISH else opt_qp_scratch(n, m)
+    opt_qp_problem[POLISH](Int(first_in) + t, P, q, A, l, u, xo, yo, info, pi, pf, ws.unsafe_offset(t * words))
 
 
 def opt_min_kernel(x0: PF, A: PF, b: PF, xo: PF, jac: PF, info: PF, pi: PI, pf: PF, ws: PF, Cb: PF,
@@ -288,6 +290,13 @@ def opt_place(address: Int, src: Int, count: Int) raises:
 
 def optimize_qp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     """Operation 1: the batch of dense QPs, one thread per problem (optimize/qp_body.mojo)."""
+    if p[QW_POLISH] != 0:  # each variant its own kernel
+        _qp_device[True](a, p, f)
+    else:
+        _qp_device[False](a, p, f)
+
+
+def _qp_device[POLISH: Bool](a: List[Int], p: List[Int], f: List[Float64]) raises:
     var n = p[QW_N]
     var m = p[QW_M]
     var batch = p[QW_BATCH]
@@ -306,13 +315,13 @@ def optimize_qp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var floats = opt_floats32(f)
     var pib = _up_i32(ctx, words)
     var pfb = _up_f32(ctx, floats)
-    var per = opt_qp_scratch(n, m)
+    var per = opt_qp_polish_scratch(n, m) if POLISH else opt_qp_scratch(n, m)
     var span = opt_range(per, batch)
     var ws = ctx.enqueue_create_buffer[DType.float32](span * per)
     var first = 0
     while first < batch:  # driver-loop: over the launch ranges of one batch (one launch unless the batch is huge)
         var count = min(span, batch - first)
-        ctx.enqueue_function[opt_qp_kernel](
+        ctx.enqueue_function[opt_qp_kernel[POLISH]](
             dP.unsafe_ptr(), dq.unsafe_ptr(), dA.unsafe_ptr(), dl.unsafe_ptr(), du.unsafe_ptr(), dx.unsafe_ptr(),
             dy.unsafe_ptr(), dinfo.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), ws.unsafe_ptr(), Int32(first),
             Int32(count), grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))

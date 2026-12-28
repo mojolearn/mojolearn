@@ -1,7 +1,7 @@
 diff --git a/optimize/quad_weights.mojo b/optimize/quad_weights.mojo
 --- a/optimize/quad_weights.mojo
 +++ b/optimize/quad_weights.mojo
-@@ -227,7 +227,7 @@
+@@ -232,7 +232,7 @@
      var c = qp_mul(half, _cosine(qp_mul(weight.p, centre)))
      var s = qp_mul(half, _sine(qp_mul(weight.p, centre)))
      var even = c if weight.kind == WEIGHT_COS else s

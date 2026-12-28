@@ -196,8 +196,12 @@ def test_default_strength() raises:
             "unset random_strength under SymmetricTree / Cosine is not 1.0")
     require(gbdt_validate_search_options(_facts(False, True, True, True, 0.0)) == 0.0,
             "unset random_strength under L2 is not 0.0")
-    require(gbdt_validate_search_options(_facts(False, False, False, True, 0.0)) == 1.0,
-            "unset random_strength under a non-symmetric policy is not CatBoost's 1.0")
+    # (lane w1067) 0 under Depthwise and Lossguide: the noise leaves the greedy searcher's gain and would keep a
+    # Lossguide fit at one leaf an iteration (gbdt/trees_gbdt_fit_run.mojo, the reason beside the default)
+    require(gbdt_validate_search_options(_facts(False, False, False, True, 0.0)) == 0.0,
+            "unset random_strength under a non-symmetric policy is not 0.0")
+    require(gbdt_validate_search_options(_facts(False, False, False, False, 1.0)) == 1.0,
+            "random_strength=1 given under a non-symmetric policy is not kept")
 
 
 def test_kept_strengths() raises:

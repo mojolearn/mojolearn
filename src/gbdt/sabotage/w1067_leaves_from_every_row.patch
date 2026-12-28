@@ -1,0 +1,9 @@
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -2132,5 +2132,5 @@
+         # (sklearn/ensemble/_gb.py `_update_terminal_regions`), which the stage driver does and the learner's ordinary
+         # loop does not (it estimates a leaf from all its rows). One compare a fit
+-        stage.bag_leaves = True
++        stage.bag_leaves = False  # SABOTAGE w1067-leaves-from-every-row: the fit keeps the learner's ordinary loop, whose leaves read every row (host code of both columns)
+     var many = slot[].kind == _KIND_CLASSIFIER and call[].classes > 2
+     if many and slot[].config.loss == "Exponential":

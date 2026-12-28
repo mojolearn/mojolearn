@@ -1,12 +1,12 @@
 diff --git a/interpolate/spline_fit_cells.mojo b/interpolate/spline_fit_cells.mojo
 --- a/interpolate/spline_fit_cells.mojo
 +++ b/interpolate/spline_fit_cells.mojo
-@@ -127,7 +127,7 @@
-     var dst = w.unsafe_offset(a.i2).unsafe_offset(j * (k + 2))
+@@ -132,7 +132,7 @@
      dst[unsafe_offset=0] = UInt64(ell - k)
      for e in range(k + 1):
--        dst[unsafe_offset=1 + e] = dmul(h[e], w[unsafe_offset=a.i3 + j]) if a.i3 >= 0 else h[e]
-+        dst[unsafe_offset=1 + e] = h[e]  # SABOTAGE (w764-table-weight): the weights left out of the matrix
+         var one = row_at[LENT](h, lent, e)
+-        dst[unsafe_offset=1 + e] = dmul(one, w[unsafe_offset=a.i3 + j]) if a.i3 >= 0 else one
++        dst[unsafe_offset=1 + e] = one  # SABOTAGE (w764-table-weight): the weights left out of the matrix
 
 
  @always_inline
