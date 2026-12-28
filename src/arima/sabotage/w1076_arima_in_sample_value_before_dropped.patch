@@ -13,7 +13,7 @@ diff --git a/arima/impl/batched_arima.mojo b/arima/impl/batched_arima.mojo
 diff --git a/arima/host/arima_oracle.mojo b/arima/host/arima_oracle.mojo
 --- a/arima/host/arima_oracle.mojo
 +++ b/arima/host/arima_oracle.mojo
-@@ -1964,7 +1964,7 @@
+@@ -2008,7 +2008,7 @@
                  else:
                      var a = ftz(y[bid * n_obs + i - period1])
                      var b = ftz(kf.pred[bid * n_obs_kf + i - res_offset])
