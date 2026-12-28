@@ -4,24 +4,32 @@
 """CoxPHFitter WITH A PARAMETRIC BASELINE (lane w988, 2026-12-28): baseline_estimation_method 'spline' and 'piecewise',
 lifelines' two fully parametric proportional hazards models, fitted by maximum likelihood on (entry, duration].
 
-THE MODELS. eta = x . beta, each stratum with its own baseline parameters phi_0 .. phi_{K-1}.
+THE MODELS (lifelines 0.30.3 fitters/coxph_fitter.py ParametricSplinePHFitter, ParametricPiecewiseBaselinePHFitter).
+eta = x . beta + phi_0; phi_0 is the ONE constant of every stratum (lifelines' Intercept), and each stratum has its own
+phi_1 .. phi_{K-1}: P = p + 1 + (K - 1) strata parameters, in that order (`cb_slot`).
   spline     (Royston and Parmar, Statistics in Medicine 21, 2002): with u = log t and the knots k_1 < .. < k_K in u,
-             log H(t | x) = eta + phi_0 + phi_1 u + sum over i = 2 .. K-1 of phi_i v_i(u),
+             log H(t | x) = eta + phi_1 u + sum over i = 2 .. K-1 of phi_i v_i(u),
              v_i(u) = (u - k_i)+^3 - l_i (u - k_1)+^3 - (1 - l_i) (u - k_K)+^3, l_i = (k_K - k_i) / (k_K - k_1),
-             linear in u outside the knots. K = 2 is the Weibull model. The knots are the caller's times, or K
-             percentiles from the 5th to the 95th of the log event times (linear between two of them).
-  piecewise  breakpoints b_1 < .. < b_{K-1}: the baseline hazard is exp(phi_j) on (b_j, b_{j+1}], b_0 = 0 and b_K infinite.
-The published phi is at x = 0.
+             linear in u outside the knots. K = 2 is the Weibull model. The knots are the logarithms of the caller's K
+             times, or of K = n_baseline_knots + 1 percentiles, evenly from the 5th to the 95th, of the event times (of
+             every duration where there are at most four events; linear in time between two of them, as numpy's).
+             lifelines has one more parameter for K given knots, whose v is 0 at every time; it is left out here.
+  piecewise  breakpoints b_1 < .. < b_{K-1}: the hazard is exp(eta) on (0, b_1] and exp(eta + phi_j) on
+             (b_j, b_{j+1}], b_K infinite.
+The published phi_0 is at x = 0. The published tables are at the covariates' medians (of each stratum's rows), lifelines'
+`_central_values`.
 
 THE LOG-LIKELIHOOD of a row of weight w: w (event * log h(t | x) - H(t | x) + H(entry | x)); the penalty is the weights'
-total times penalizer * ((1 - l1) beta^2 / 2 + l1 softabs(beta)) on the standardized slopes, softabs as survival/cox.mojo
-with the sharpness 8, 32, 128, 512, 2048 in turn, each fitted from the one before (one fit when l1 is 0).
+total times penalizer * ((1 - l1) b^2 / 2 + l1 softabs(b)) on every parameter but phi_0 (lifelines `_add_penalty`,
+`_find_cols_to_not_penalize`), the slopes standardized, softabs as survival/cox.mojo with the sharpness 8, 32, 128, 512,
+2048 in turn, each fitted from the one before (one fit when l1 is 0). The null model has the same penalty on its own
+phi_1 .. phi_{K-1}, so it is nested in the model (lifelines' null fit also penalizes phi_0, its only column there).
 
 THE FIT. The covariates standardized (the Cox fit's moments); Newton with the exact gradient and Hessian; the direction
 solves (-H + mu I) d = g, mu the smallest of 0, 1e-8 m, 1e-7 m, .. (twenty tries, m the largest diagonal) that has a
 Cholesky factor; the step t = 1, 1/2, .. (31 tries) is the first whose log-likelihood is finite and not lower (a spline
 whose log H falls at an event has none); converged when the step or the Newton decrement is below `precision` or the
-relative change below `r_precision`. The start: beta 0 and the constant hazard events / time at risk of each stratum,
+relative change below `r_precision`. The start: beta 0 and the constant hazard events / time at risk of all rows,
 fitted once without covariates (the null model, whose log-likelihood is log_likelihood_null_), then with them.
 
 ONE BODY PER STEP, TWO COLUMNS: the bodies below run per row block on the host cores (`HostBaseline`) and one row a
@@ -34,12 +42,14 @@ from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from cholesky.chol_cell import chol_factor64, chol_solve64, chol_inverse64
-from survival.common import F64P, I32P, WP, mul, logd, expd, tasks_for, sort_ids, segments
+from survival.common import F64P, I32P, WP, mul, logd, tasks_for, sort_ids, segments
 from survival.scan import fixed_column_sums
 from survival.w64 import (
     WP64, IP32, W_ZERO, W_ONE, W_INF, wadd, wsub, wmul, wdiv, wneg, wexp, wlog, wlt, wle, wgt, weq, wint, wp, ip,
 )
-from survival.cox import CoxStep, column_moments, cox_step_from_sums, cox_penalize, narrow_ids, tri_count, tri_index
+from survival.cox import (
+    CoxStep, column_moments, cox_step_from_sums, cox_penalize, narrow_ids, stable_by_code, tri_count, tri_index,
+)
 from survival.run import (
     CoxFitRequest, WordReader, Words, _host_sandwich, fp, COX_OUT_LOGLIK, COX_OUT_LL_NULL, COX_OUT_CINDEX,
     COX_OUT_EVENTS, COX_OUT_ITERATIONS, COX_OUT_CONVERGED, COX_OUT_TIMES, check_moments,
@@ -66,6 +76,18 @@ def cb_time_width(k: Int) -> Int:
     the basis at the entry (its first word 0 without an entry above 0). Piecewise: the time at risk in each interval,
     the interval of the duration as 0 and 1, the last block unused."""
     return 3 * k + 1
+
+
+@always_inline
+def cb_slot(p: Int, s: Int, j: Int, k: Int) -> Int:
+    """The place among the parameters of stratum s's phi_j: phi_0 is every stratum's."""
+    return p if j == 0 else p + s * (k - 1) + j
+
+
+@always_inline
+def cb_parameters(p: Int, strata: Int, k: Int) -> Int:
+    """The parameters of a fit: the slopes, the constant, and K - 1 of each stratum."""
+    return p + 1 + strata * (k - 1)
 
 
 @always_inline
@@ -159,13 +181,12 @@ def cb_time_body(i: Int, model: Int, t: WP64, entry: WP64, has_entry: Bool, knot
 def cb_row_body(i: Int, model: Int, z: WP64, p: Int, time: WP64, k: Int, codes: IP32, has_strata: Bool, e: WP64,
                 w: WP64, b: WP64, big_p: Int, width: Int, dst: WP64):
     """Row i's weighted log-likelihood, gradient and packed Hessian (width 1 + P + P(P + 1) / 2) at the parameters b:
-    the p standardized slopes, then K baseline parameters a stratum. p is 0 for the null model (z is not read)."""
+    the p standardized slopes, then the baseline's (`cb_slot`). p is 0 for the null model (z is not read)."""
     var row = dst.unsafe_offset(i * width)
     for q in range(width):  # the row's words: another stratum's stay 0
         row[unsafe_offset=q] = W_ZERO
     var tb = time.unsafe_offset(i * cb_time_width(k))
-    var s = p + (Int(codes[unsafe_offset=i]) * k if has_strata else 0)
-    var phi = b.unsafe_offset(s)
+    var s = Int(codes[unsafe_offset=i]) if has_strata else 0
     var wi = w[unsafe_offset=i]
     var ev = not weq(e[unsafe_offset=i], W_ZERO)
     var eta = W_ZERO
@@ -173,27 +194,37 @@ def cb_row_body(i: Int, model: Int, z: WP64, p: Int, time: WP64, k: Int, codes: 
         eta = wadd(eta, wmul(z[unsafe_offset=i * p + j], b[unsafe_offset=j]))
     var base = 1 + big_p
     if model == COX_BASELINE_PIECEWISE:
+        eta = wadd(eta, b[unsafe_offset=p])
         var total = W_ZERO
         var ll = W_ZERO
         for j in range(k):  # small-loop(the intervals, ascending)
+            var at = cb_slot(p, s, j, k)
+            var rate = eta if j == 0 else wadd(eta, b[unsafe_offset=at])
             var hj = W_ZERO
             if not weq(tb[unsafe_offset=j], W_ZERO):
-                hj = wmul(wexp(wadd(eta, phi[unsafe_offset=j])), tb[unsafe_offset=j])
+                hj = wmul(wexp(rate), tb[unsafe_offset=j])
             total = wadd(total, hj)
             var g = wneg(hj)
             if ev and not weq(tb[unsafe_offset=k + j], W_ZERO):
                 g = wadd(g, W_ONE)
-                ll = wadd(eta, phi[unsafe_offset=j])
-            row[unsafe_offset=1 + s + j] = wmul(wi, g)
-            row[unsafe_offset=base + tri_index(big_p, s + j, s + j)] = wneg(wmul(wi, hj))
+                ll = rate
+            if j == 0:
+                continue  # the constant is in every interval: its words follow the loop
+            row[unsafe_offset=1 + at] = wmul(wi, g)
+            var curve = wneg(wmul(wi, hj))
+            row[unsafe_offset=base + tri_index(big_p, at, at)] = curve
+            row[unsafe_offset=base + tri_index(big_p, p, at)] = curve
             for a in range(p):  # covariates, ascending
-                row[unsafe_offset=base + tri_index(big_p, a, s + j)] = wneg(
+                row[unsafe_offset=base + tri_index(big_p, a, at)] = wneg(
                     wmul(wi, wmul(hj, z[unsafe_offset=i * p + a])))
         row[unsafe_offset=0] = wmul(wi, wsub(ll, total))
         var left = wsub(W_ONE if ev else W_ZERO, total)
+        row[unsafe_offset=1 + p] = wmul(wi, left)
+        row[unsafe_offset=base + tri_index(big_p, p, p)] = wneg(wmul(wi, total))
         for a in range(p):  # covariates, ascending
             var za = z[unsafe_offset=i * p + a]
             row[unsafe_offset=1 + a] = wmul(wi, wmul(left, za))
+            row[unsafe_offset=base + tri_index(big_p, a, p)] = wneg(wmul(wi, wmul(total, za)))
             for c in range(a, p):
                 row[unsafe_offset=base + tri_index(big_p, a, c)] = wneg(
                     wmul(wi, wmul(total, wmul(za, z[unsafe_offset=i * p + c]))))
@@ -201,14 +232,15 @@ def cb_row_body(i: Int, model: Int, z: WP64, p: Int, time: WP64, k: Int, codes: 
     var level = eta
     var slope = W_ZERO
     for j in range(k):  # small-loop(the baseline's parameters, ascending)
-        level = wadd(level, wmul(phi[unsafe_offset=j], tb[unsafe_offset=j]))
-        slope = wadd(slope, wmul(phi[unsafe_offset=j], tb[unsafe_offset=k + j]))
+        var phi = b[unsafe_offset=cb_slot(p, s, j, k)]
+        level = wadd(level, wmul(phi, tb[unsafe_offset=j]))
+        slope = wadd(slope, wmul(phi, tb[unsafe_offset=k + j]))
     var h = wexp(level)
     var he = W_ZERO
     if not weq(tb[unsafe_offset=2 * k], W_ZERO):
         var before = eta
         for j in range(k):  # small-loop(the baseline's parameters, ascending)
-            before = wadd(before, wmul(phi[unsafe_offset=j], tb[unsafe_offset=2 * k + j]))
+            before = wadd(before, wmul(b[unsafe_offset=cb_slot(p, s, j, k)], tb[unsafe_offset=2 * k + j]))
         he = wexp(before)
     var ll = wsub(he, h)
     var inv = W_ZERO
@@ -231,16 +263,17 @@ def cb_row_body(i: Int, model: Int, z: WP64, p: Int, time: WP64, k: Int, codes: 
                 wi, wmul(hz, wmul(za, z[unsafe_offset=i * p + c])))
         for j in range(k):  # small-loop(the baseline's parameters)
             var cross = wsub(wmul(he, tb[unsafe_offset=2 * k + j]), wmul(h, tb[unsafe_offset=j]))
-            row[unsafe_offset=base + tri_index(big_p, a, s + j)] = wmul(wi, wmul(cross, za))
+            row[unsafe_offset=base + tri_index(big_p, a, cb_slot(p, s, j, k))] = wmul(wi, wmul(cross, za))
     for j in range(k):  # small-loop(the baseline's parameters)
+        var at = cb_slot(p, s, j, k)
         var bj = tb[unsafe_offset=j]
         var dj = wmul(inv, tb[unsafe_offset=k + j])  # 0 for a censored row
         var ej = tb[unsafe_offset=2 * k + j]
-        row[unsafe_offset=1 + s + j] = wmul(wi, wadd(wadd(wmul(gh, bj), wmul(he, ej)), dj))
+        row[unsafe_offset=1 + at] = wmul(wi, wadd(wadd(wmul(gh, bj), wmul(he, ej)), dj))
         for l in range(j, k):
             var v = wsub(wmul(he, wmul(ej, tb[unsafe_offset=2 * k + l])), wmul(h, wmul(bj, tb[unsafe_offset=l])))
             v = wsub(v, wmul(dj, wmul(inv, tb[unsafe_offset=k + l])))
-            row[unsafe_offset=base + tri_index(big_p, s + j, s + l)] = wmul(wi, v)
+            row[unsafe_offset=base + tri_index(big_p, at, cb_slot(p, s, l, k))] = wmul(wi, v)
 
 
 @always_inline
@@ -265,9 +298,16 @@ def cb_start_body(i: Int, t: WP64, entry: WP64, has_entry: Bool, e: WP64, w: WP6
 
 
 @always_inline
-def cb_event_key_body(i: Int, t: WP64, e: WP64, dst: WP64):
-    """The sort key that puts the events first, by their times."""
-    dst[unsafe_offset=i] = t[unsafe_offset=i] if not weq(e[unsafe_offset=i], W_ZERO) else W_INF
+def cb_event_key_body(i: Int, t: WP64, e: WP64, every: Bool, dst: WP64):
+    """The sort key that puts the events first, by their times; `every`: each row's duration (module docstring)."""
+    dst[unsafe_offset=i] = t[unsafe_offset=i] if every or not weq(e[unsafe_offset=i], W_ZERO) else W_INF
+
+
+@always_inline
+def cb_knot_rows(events: Int, n: Int) -> Int:
+    """The rows whose durations place the default knots: the events, or all where there are at most four (lifelines'
+    `_pre_fit_model`)."""
+    return events if events > 4 else n
 
 
 @always_inline
@@ -290,19 +330,42 @@ def cb_percentile_place(j: Int, k: Int, events: Int, mut part: UInt64) -> Int:
 
 @always_inline
 def cb_knot_body(j: Int, k: Int, events: Int, keys: WP64, ids: IP32, dst: WP64):
-    """Knot j, in log time, from the sorted event times (module docstring)."""
+    """Knot j from the sorted event times (module docstring): dst[j] its logarithm, dst[K + j] its time."""
     var part = W_ZERO
     var lo = cb_percentile_place(j, k, events, part)
-    var a = wlog(keys[unsafe_offset=Int(ids[unsafe_offset=lo])])
+    var a = keys[unsafe_offset=Int(ids[unsafe_offset=lo])]
     if lo + 1 < events:
-        var b = wlog(keys[unsafe_offset=Int(ids[unsafe_offset=lo + 1])])
+        var b = keys[unsafe_offset=Int(ids[unsafe_offset=lo + 1])]
         a = wadd(a, wmul(part, wsub(b, a)))
-    dst[unsafe_offset=j] = a
+    dst[unsafe_offset=j] = wlog(a)
+    dst[unsafe_offset=k + j] = a
 
 
 @always_inline
-def cb_log_cumulative_body(t: UInt64, model: Int, knots: WP64, k: Int, phi: WP64) -> UInt64:
-    """log H at time t and covariates 0; minus infinity at a time at or before 0."""
+def cb_column_body(i: Int, z: WP64, p: Int, j: Int, dst: WP64):
+    """Covariate j of row i, as a sort key."""
+    dst[unsafe_offset=i] = z[unsafe_offset=i * p + j]
+
+
+@always_inline
+def cb_median_body(s: Int, bounds: IP32, keys: WP64, ids: IP32, dst: WP64):
+    """The median of stratum s's keys: `ids` orders the rows by stratum, then by key; the mean of the two middle ones
+    of an even count (pandas' describe)."""
+    var lo = Int(bounds[unsafe_offset=s])
+    var m = Int(bounds[unsafe_offset=s + 1]) - lo
+    if m < 1:
+        dst[unsafe_offset=s] = W_ZERO
+        return
+    var a = keys[unsafe_offset=Int(ids[unsafe_offset=lo + (m - 1) // 2])]
+    if m % 2 == 0:
+        var b = keys[unsafe_offset=Int(ids[unsafe_offset=lo + m // 2])]
+        a = wadd(a, wdiv(wsub(b, a), wint(2)))
+    dst[unsafe_offset=s] = a
+
+
+@always_inline
+def cb_log_cumulative_body(t: UInt64, model: Int, knots: WP64, k: Int, params: WP64, p: Int, s: Int) -> UInt64:
+    """log H at time t and covariates 0 in stratum s; minus infinity at a time at or before 0."""
     if not wgt(t, W_ZERO):
         return wneg(W_INF)
     if model == COX_BASELINE_PIECEWISE:
@@ -310,15 +373,15 @@ def cb_log_cumulative_body(t: UInt64, model: Int, knots: WP64, k: Int, phi: WP64
         for j in range(k):  # small-loop(the intervals, ascending)
             var span = cb_within_body(j, t, knots, k)
             if not weq(span, W_ZERO):
-                total = wadd(total, wmul(wexp(phi[unsafe_offset=j]), span))
-        return wlog(total)
+                total = wadd(total, span if j == 0 else wmul(wexp(params[unsafe_offset=cb_slot(p, s, j, k)]), span))
+        return wadd(params[unsafe_offset=p], wlog(total))
     var u = wlog(t)
     var level = W_ZERO
     for j in range(k):  # small-loop(the baseline's parameters, ascending)
         var value = W_ZERO
         var slope = W_ZERO
         cb_basis_body(j, u, knots, k, value, slope)
-        level = wadd(level, wmul(phi[unsafe_offset=j], value))
+        level = wadd(level, wmul(params[unsafe_offset=cb_slot(p, s, j, k)], value))
     return level
 
 
@@ -331,27 +394,31 @@ def cb_cumulative_word(level: UInt64, eta: UInt64) -> UInt64:
 
 
 @always_inline
-def cb_table_body(cell: Int, model: Int, times: WP64, strata: Int, knots: WP64, k: Int, phi: WP64, shift: UInt64,
+def cb_table_body(cell: Int, model: Int, times: WP64, strata: Int, knots: WP64, k: Int, b: WP64, p: Int, shifts: WP64,
                   hazard: WP64, cumulative: WP64, survival: WP64):
-    """The baseline of one time and stratum (`cell` = time * strata + stratum) at the covariates' means: `shift` is
-    their linear predictor."""
+    """The baseline of one time and stratum (`cell` = time * strata + stratum) at the covariates' medians: `shifts` is
+    their linear predictor in each stratum, in the units of the parameters `b`."""
     var s = cell % strata
     var t = times[unsafe_offset=cell // strata]
-    var ps = phi.unsafe_offset(s * k)
-    var h = cb_cumulative_word(cb_log_cumulative_body(t, model, knots, k, ps), shift)
+    var shift = shifts[unsafe_offset=s]
+    var h = cb_cumulative_word(cb_log_cumulative_body(t, model, knots, k, b, p, s), shift)
     cumulative[unsafe_offset=cell] = h
     survival[unsafe_offset=cell] = wexp(wneg(h))
     var rate = W_ZERO
     if wgt(t, W_ZERO):
         if model == COX_BASELINE_PIECEWISE:
-            rate = wexp(wadd(ps[unsafe_offset=cb_interval_body(t, knots, k)], shift))
+            var at = cb_interval_body(t, knots, k)
+            rate = wadd(b[unsafe_offset=p], shift)
+            if at > 0:
+                rate = wadd(rate, b[unsafe_offset=cb_slot(p, s, at, k)])
+            rate = wexp(rate)
         else:
             var u = wlog(t)
             for j in range(k):  # small-loop(the baseline's parameters, ascending)
                 var value = W_ZERO
                 var slope = W_ZERO
                 cb_basis_body(j, u, knots, k, value, slope)
-                rate = wadd(rate, wmul(ps[unsafe_offset=j], slope))
+                rate = wadd(rate, wmul(b[unsafe_offset=cb_slot(p, s, j, k)], slope))
             rate = wdiv(wmul(h, rate), t)
     hazard[unsafe_offset=cell] = rate
 
@@ -399,8 +466,8 @@ struct CoxBaselineRequest(Copyable, Movable):
     naive variance, out_variance the published one, out_grad the gradient in standardized units) and the baseline."""
     var fit: CoxFitRequest
     var model: Int
-    var k: Int          # baseline parameters a stratum
-    var knots: Int      # K knots or K - 1 breakpoints on the time axis; written by the fit when not given
+    var k: Int          # a stratum's baseline functions: the shared constant and k - 1 of its own
+    var knots: Int     # K knots or K - 1 breakpoints on the time axis; written by the fit when not given
     var knots_given: Bool
     var timeline: Int   # the caller's times, ascending (0 words: the unique durations)
     var timeline_count: Int
@@ -417,7 +484,7 @@ struct CoxBaselineRequest(Copyable, Movable):
         self.start = 0
 
     def parameters(self) -> Int:
-        return self.fit.p + self.k * self.strata()
+        return cb_parameters(self.fit.p, self.strata(), self.k)
 
     def strata(self) -> Int:
         return self.fit.k if self.fit.has_strata else 1
@@ -542,8 +609,9 @@ trait BaselineColumn:
         """The robust variance in standardized units, the scores at `theta` summed per cluster where one is given."""
         ...
 
-    def finish(mut self, theta: List[Float64], phi: List[Float64], shift: Float64) raises:
-        """The baseline's tables at the timeline and the concordance, into the request's buffers."""
+    def finish(mut self, theta: List[Float64]) raises:
+        """The baseline's tables at the timeline and the covariates' medians, and the concordance, into the request's
+        buffers."""
         ...
 
 
@@ -636,6 +704,24 @@ def _newton[C: BaselineColumn](mut column: C, var theta: List[Float64], covariat
     return BaselineFit(theta^, step^, it, False)
 
 
+def _maximize[C: BaselineColumn](mut column: C, var theta: List[Float64], covariates: Bool, pen: List[Float64],
+                                 f: CoxFitRequest) raises -> BaselineFit:
+    """`_newton` once, or with an L1 term once per sharpness, each from the one before (module docstring)."""
+    var any_pen = False
+    for q in range(len(pen)):  # small-loop(P: the parameters)
+        if pen[q] != 0.0:
+            any_pen = True
+    var l1 = f.l1_ratio
+    var sharp = 8.0 if any_pen and l1 > 0.0 else 2048.0
+    var fit = _newton(column, theta^, covariates, pen, l1, sharp, f.precision, f.r_precision, f.max_steps)
+    while sharp < 2048.0:  # driver-loop: over the L1 term's sharpness (module docstring)
+        sharp = mul(sharp, 4.0)
+        var before = fit.iterations
+        fit = _newton(column, fit.theta.copy(), covariates, pen, l1, sharp, f.precision, f.r_precision, f.max_steps)
+        fit.iterations += before
+    return fit^
+
+
 def cox_baseline_fit[C: BaselineColumn](mut column: C, r: CoxBaselineRequest, start_sums: Int) raises:
     """The whole fit on a prepared column (module docstring THE FIT) and its published words. `start_sums`: the
     address of the 3 k + 1 sums of `cb_start_body`, written by `column.prepare`."""
@@ -646,45 +732,44 @@ def cox_baseline_fit[C: BaselineColumn](mut column: C, r: CoxBaselineRequest, st
     var big_p = r.parameters()
     var sums = fp(start_sums)
     var total_weight = fp(r.fit.out_scalars)[unsafe_offset=COX_OUT_EVENTS]  # the weights' total (`prepare`)
-    var phi = List[Float64](length=k * strata, fill=0.0)
+    var mean = fp(r.fit.out_mean)
+    var std = fp(r.fit.out_std)
+    # the null model: the constant, then the strata's own parameters
+    var events = 0.0
+    var at_risk = 0.0
+    var phi = List[Float64](length=big_p - p, fill=0.0)
     for s in range(strata):  # small-loop(the strata)
-        var events = sums[unsafe_offset=s]
-        if not (events > 0.0):
+        if not (sums[unsafe_offset=s] > 0.0):
             raise Error("ValueError: CoxPHFitter: a spline or piecewise baseline needs an observed event in every "
                         + "stratum")
-        var rate = logd(events / sums[unsafe_offset=strata + s])
+        events += sums[unsafe_offset=s]
+        at_risk += sums[unsafe_offset=strata + s]
         if r.model == COX_BASELINE_SPLINE:
-            phi[s * k] = rate
-            phi[s * k + 1] = 1.0
-        else:
-            for j in range(k):  # small-loop(the intervals)
-                phi[s * k + j] = rate
-    var free = List[Float64](length=len(phi), fill=0.0)
-    var null = _newton(column, phi^, False, free, 0.0, 1.0, r.fit.precision, r.fit.r_precision, r.fit.max_steps)
+            phi[cb_slot(0, s, 1, k)] = 1.0
+    phi[0] = logd(events / at_risk)
+    # the penalties: p + (K - 1) strata of them, none for the constant
     var pen = List[Float64](length=big_p, fill=0.0)
-    var any_pen = False
+    var null_pen = List[Float64](length=big_p - p, fill=0.0)
+    var pp = fp(r.fit.pen)
+    for q in range(big_p):  # small-loop(P: the parameters)
+        if q == p:
+            continue
+        pen[q] = mul(total_weight, pp[unsafe_offset=q if q < p else q - 1])
+        if q > p:
+            null_pen[q - p] = pen[q]
+    var null = _maximize(column, phi^, False, null_pen, r.fit)
     var theta = List[Float64](length=big_p, fill=0.0)
     var b0 = fp(r.fit.beta0)
-    var pp = fp(r.fit.pen)
     for j in range(p):  # small-loop(p: the slopes)
-        pen[j] = mul(total_weight, pp[unsafe_offset=j])
-        if pen[j] != 0.0:
-            any_pen = True
         theta[j] = b0[unsafe_offset=j]
-    for q in range(k * strata):  # small-loop(the baseline's parameters)
+    for q in range(big_p - p):  # small-loop(the baseline's parameters)
         theta[p + q] = null.theta[q]
     if r.start != 0:
-        for q in range(big_p):  # small-loop(P: the caller's start)
+        for q in range(big_p):  # small-loop(P: the caller's start, its constant at covariates of 0)
             theta[q] = fp(r.start)[unsafe_offset=q]
-    var l1 = r.fit.l1_ratio
-    var sharp = 8.0 if any_pen and l1 > 0.0 else 2048.0
-    var fit = _newton(column, theta^, True, pen, l1, sharp, r.fit.precision, r.fit.r_precision, r.fit.max_steps)
-    while sharp < 2048.0:  # driver-loop: over the L1 term's sharpness (module docstring)
-        sharp = mul(sharp, 4.0)
-        var before = fit.iterations
-        fit = _newton(column, fit.theta.copy(), True, pen, l1, sharp, r.fit.precision, r.fit.r_precision,
-                      r.fit.max_steps)
-        fit.iterations += before
+        for j in range(p):  # small-loop(p: the slopes)
+            theta[p] += mul(theta[j], mean[unsafe_offset=j] / std[unsafe_offset=j])
+    var fit = _maximize(column, theta^, True, pen, r.fit)
     var factor = List[Float64](length=big_p * big_p, fill=0.0)
     for q in range(big_p * big_p):  # small-loop(P x P)
         factor[q] = -fit.step.hess[q]
@@ -695,10 +780,7 @@ def cox_baseline_fit[C: BaselineColumn](mut column: C, r: CoxBaselineRequest, st
     var naive = chol_inverse64(factor, big_p)
     var robust = r.fit.robust or r.fit.has_cluster
     var scaled = column.sandwich(fit.theta, naive) if robust else naive.copy()
-    # the published units: the slopes over their standard deviations; the constant part of the centring moves into the
-    # parameters that carry a constant (phi_0 of a spline, every interval's rate)
-    var mean = fp(r.fit.out_mean)
-    var std = fp(r.fit.out_std)
+    # the published units: the slopes over their standard deviations; the centring moves into the constant
     var jacobian = List[Float64](length=big_p * big_p, fill=0.0)
     var shift = 0.0
     var bo = fp(r.fit.out_beta)
@@ -706,27 +788,21 @@ def cox_baseline_fit[C: BaselineColumn](mut column: C, r: CoxBaselineRequest, st
     for j in range(p):  # small-loop(p: the slopes)
         bo[unsafe_offset=j] = fit.theta[j] / std[unsafe_offset=j]
         jacobian[j * big_p + j] = 1.0 / std[unsafe_offset=j]
+        jacobian[p * big_p + j] = -(mean[unsafe_offset=j] / std[unsafe_offset=j])
         shift += mul(bo[unsafe_offset=j], mean[unsafe_offset=j])
-    var published = List[Float64](length=k * strata, fill=0.0)
-    for q in range(k * strata):  # small-loop(the baseline's parameters)
-        var at = p + q
+    for at in range(p, big_p):  # small-loop(the baseline's parameters)
         jacobian[at * big_p + at] = 1.0
-        published[q] = fit.theta[at]
-        if r.model == COX_BASELINE_PIECEWISE or q % k == 0:
-            published[q] = published[q] - shift
-            for j in range(p):  # small-loop(p: the slopes)
-                jacobian[at * big_p + j] = -(mean[unsafe_offset=j] / std[unsafe_offset=j])
-        bo[unsafe_offset=at] = published[q]
+        bo[unsafe_offset=at] = fit.theta[at]
+    bo[unsafe_offset=p] = fit.theta[p] - shift
     for q in range(big_p):  # small-loop(P: parameters)
         go[unsafe_offset=q] = fit.step.grad[q]
     _congruence(jacobian, naive, big_p, fp(r.fit.out_hess))
     _congruence(jacobian, scaled, big_p, fp(r.fit.out_variance))
     var out = fp(r.fit.out_scalars)
-    var events = sums[unsafe_offset=3 * strata]
-    column.finish(fit.theta, published, shift)
+    column.finish(fit.theta)
     out[unsafe_offset=COX_OUT_LOGLIK] = fit.step.loglik
     out[unsafe_offset=COX_OUT_LL_NULL] = null.step.loglik
-    out[unsafe_offset=COX_OUT_EVENTS] = events
+    out[unsafe_offset=COX_OUT_EVENTS] = sums[unsafe_offset=3 * strata]
     out[unsafe_offset=COX_OUT_ITERATIONS] = Float64(fit.iterations)
     out[unsafe_offset=COX_OUT_CONVERGED] = 1.0 if fit.converged else 0.0
 
@@ -757,6 +833,23 @@ def cb_check_knots(model: Int, k: Int, knots: F64P) raises:
                         + String(k) + " knots): give fewer, or give knots")
 
 
+def cb_stratum_places(start: List[Float64], strata: Int) -> List[Int32]:
+    """The first place of each stratum's rows in a (stratum, ..) order, and n, from the start's sums."""
+    var places = List[Int32](length=strata + 1, fill=Int32(0))
+    for s in range(strata):  # small-loop(the strata)
+        places[s + 1] = places[s] + Int32(Int(start[2 * strata + s]))
+    return places^
+
+
+def cb_shifts(medians: List[Float64], theta: List[Float64], p: Int, strata: Int) -> List[Float64]:
+    """The linear predictor of each stratum's medians (`medians` = p x strata, standardized units)."""
+    var shifts = List[Float64](length=strata, fill=0.0)
+    for s in range(strata):  # small-loop(strata x p)
+        for j in range(p):
+            shifts[s] += mul(theta[j], medians[j * strata + s])
+    return shifts^
+
+
 # ================================================================ the host column
 
 
@@ -773,7 +866,7 @@ struct HostBaseline(BaselineColumn, Movable):
     def __init__(out self, var r: CoxBaselineRequest):
         var big_p = r.parameters()
         self.width = 1 + big_p + tri_count(big_p)
-        self.knots = List[Float64](length=r.k, fill=0.0)
+        self.knots = List[Float64](length=2 * r.k, fill=0.0)  # `cb_knot_body`'s words
         self.z = List[Float64](length=max(r.fit.n * r.fit.p, 1), fill=0.0)
         self.time = List[Float64](length=r.fit.n * cb_time_width(r.k), fill=0.0)
         self.rows = List[Float64](length=r.fit.n * self.width, fill=0.0)
@@ -852,21 +945,23 @@ struct HostBaseline(BaselineColumn, Movable):
         var kw = wp(Int(keys.unsafe_ptr()))
         var tw = wp(f.t)
         var ew = wp(f.e)
+        var rows = cb_knot_rows(events, n)
+        var every = rows != events
         var units = tasks_for(n, n)
         var chunk = host_predict_chunk(n, units)
 
-        def key(unit: Int) {imm n, imm chunk, imm tw, imm ew, imm kw}:
+        def key(unit: Int) {imm n, imm chunk, imm tw, imm ew, imm every, imm kw}:
             for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-                cb_event_key_body(i, tw, ew, kw)
+                cb_event_key_body(i, tw, ew, every, kw)
 
         host_parallelize(key, units)
         var ids = narrow_ids(sort_ids(F64P(unsafe_from_address=Int(keys.unsafe_ptr())), n))
         for j in range(k):  # small-loop(the knots)
-            cb_knot_body(j, k, events, kw, ip(Int(ids.unsafe_ptr())), wp(Int(self.knots.unsafe_ptr())))
+            cb_knot_body(j, k, rows, kw, ip(Int(ids.unsafe_ptr())), wp(Int(self.knots.unsafe_ptr())))
         _ = len(keys)
         _ = len(ids)
         for j in range(k):  # small-loop(the knots)
-            fp(self.r.knots)[unsafe_offset=j] = expd(self.knots[j])
+            fp(self.r.knots)[unsafe_offset=j] = self.knots[k + j]
 
     def evaluate(mut self, theta: List[Float64], covariates: Bool) raises -> CoxStep:
         self._rows(theta, covariates)
@@ -925,7 +1020,42 @@ struct HostBaseline(BaselineColumn, Movable):
         host_parallelize(take, units)
         return _host_sandwich(scores, n, big_p, I32P(unsafe_from_address=f.cluster), f.has_cluster, f.n_clusters, naive)
 
-    def finish(mut self, theta: List[Float64], phi: List[Float64], shift: Float64) raises:
+    def _median_shifts(mut self, theta: List[Float64]) raises -> List[Float64]:
+        """theta's linear predictor at the covariates' medians of each stratum's rows (module docstring)."""
+        var f = self.r.fit.copy()
+        var n = f.n
+        var p = f.p
+        var strata = self.r.strata()
+        var places = cb_stratum_places(self.start, strata)
+        var bp = ip(Int(places.unsafe_ptr()))
+        var codes = I32P(unsafe_from_address=f.codes)
+        var zw = wp(Int(self.z.unsafe_ptr()))
+        var units = tasks_for(p, p * n * 16)
+        var medians = List[Float64](length=p * strata, fill=0.0)
+        var mw = wp(Int(medians.unsafe_ptr()))
+
+        def column(unit: Int) {imm p, imm units, imm n, imm strata, imm bp, imm codes, imm zw, imm mw}:
+            var keys = List[Float64](length=n, fill=0.0)
+            var kw = wp(Int(keys.unsafe_ptr()))
+            var chunk = host_predict_chunk(p, units)
+            for j in range(unit * chunk, min((unit + 1) * chunk, p)):  # this task's covariates
+                for i in range(n):  # the column's rows
+                    cb_column_body(i, zw, p, j, kw)
+                var order = sort_ids(F64P(unsafe_from_address=Int(kw)), n)
+                if strata > 1:
+                    order = stable_by_code(order, codes, strata)
+                var ids = narrow_ids(order)
+                var idp = ip(Int(ids.unsafe_ptr()))
+                for s in range(strata):  # small-loop(the strata)
+                    cb_median_body(s, bp, kw, idp, mw.unsafe_offset(j * strata))
+                _ = len(ids)
+            _ = len(keys)
+
+        host_parallelize(column, units)
+        _ = len(places)
+        return cb_shifts(medians, theta, p, strata)
+
+    def finish(mut self, theta: List[Float64]) raises:
         var f = self.r.fit.copy()
         var n = f.n
         var p = f.p
@@ -957,23 +1087,23 @@ struct HostBaseline(BaselineColumn, Movable):
         var k = self.r.k
         var tw = wp(f.out_times)
         var kw = wp(Int(self.knots.unsafe_ptr()))
-        var pw = wp(Int(phi.unsafe_ptr()))
+        var bw = wp(Int(theta.unsafe_ptr()))
         var hw = wp(f.out_hazard)
         var cw = wp(f.out_cumulative)
         var sw = wp(f.out_survival)
-        var offset = List[Float64](length=1, fill=shift)
-        var shift_word = wp(Int(offset.unsafe_ptr()))[unsafe_offset=0]
-        _ = len(offset)
+        var shifts = self._median_shifts(theta)
+        var mw = wp(Int(shifts.unsafe_ptr()))
         var units = tasks_for(cells, cells * (96 + 32 * k))
         var chunk = host_predict_chunk(cells, units)
 
-        def table(unit: Int) {imm cells, imm chunk, imm model, imm tw, imm strata, imm kw, imm k, imm pw, imm shift_word,
+        def table(unit: Int) {imm cells, imm chunk, imm model, imm tw, imm strata, imm kw, imm k, imm bw, imm p, imm mw,
                               imm hw, imm cw, imm sw}:
             for cell in range(unit * chunk, min((unit + 1) * chunk, cells)):  # this task's times and strata
-                cb_table_body(cell, model, tw, strata, kw, k, pw, shift_word, hw, cw, sw)
+                cb_table_body(cell, model, tw, strata, kw, k, bw, p, mw, hw, cw, sw)
 
         host_parallelize(table, units)
-        _ = len(phi)
+        _ = len(shifts)
+        _ = len(theta)
         fp(f.out_scalars)[unsafe_offset=COX_OUT_CINDEX] = self._concordance(theta)
 
     def _concordance(mut self, theta: List[Float64]) raises -> Float64:
@@ -1061,25 +1191,23 @@ def cox_baseline_curve_host(r: CoxCurveRequest):
     var lw = wp(Int(levels.unsafe_ptr()))
     var kw = wp(Int(knots.unsafe_ptr()))
     var tw = wp(r.times)
-    var phi = wp(r.params).unsafe_offset(r.p)
+    var bw = wp(r.params)
+    var p = r.p
     var model = r.model
     var k = r.k
     var strata = r.strata
     var units = tasks_for(cells, cells * (64 + 32 * k))
     var chunk = host_predict_chunk(cells, units)
 
-    def level(unit: Int) {imm cells, imm chunk, imm tw, imm strata, imm model, imm kw, imm k, imm phi, imm lw}:
+    def level(unit: Int) {imm cells, imm chunk, imm tw, imm strata, imm model, imm kw, imm k, imm bw, imm p, imm lw}:
         for c in range(unit * chunk, min((unit + 1) * chunk, cells)):  # this task's times and strata
-            lw[unsafe_offset=c] = cb_log_cumulative_body(tw[unsafe_offset=c // strata], model, kw, k,
-                                                         phi.unsafe_offset((c % strata) * k))
+            lw[unsafe_offset=c] = cb_log_cumulative_body(tw[unsafe_offset=c // strata], model, kw, k, bw, p, c % strata)
 
     host_parallelize(level, units)
     var m = r.m
-    var p = r.p
     var nt = r.nt
     var want = r.want_survival
     var xw = wp(r.x)
-    var bw = wp(r.params)
     var cp = ip(r.codes)
     var dst = wp(r.dst)
     var m_units = tasks_for(m, m * (p + 32 * nt))

@@ -174,11 +174,11 @@
         {"name": "n_baseline_knots", "type": "number", "default": null, "none": 0, "pack": {"word": 10},
          "kind_texts": ["", "TypeError: CoxPHFitter: n_baseline_knots must be an int or None, got {repr}", "TypeError: CoxPHFitter: n_baseline_knots must be an int or None, got {repr}", "TypeError: CoxPHFitter: n_baseline_knots must be an int or None, got {repr}", ""],
          "min": {"value": 2, "inclusive": true, "text": "ValueError: CoxPHFitter: n_baseline_knots must be greater than 1"},
-         "stage": "fit", "value": "int|None", "doc": "Knots of the spline baseline, the two outer ones included, placed evenly between the 5th and the 95th percentile of the log event times; 2 is the Weibull model. Read with 'spline' only."},
+         "stage": "fit", "value": "int|None", "doc": "Parameters of each stratum's spline baseline beside the intercept, at least 2. As lifelines, it places n_baseline_knots + 1 knots, evenly from the 5th to the 95th percentile of the event times (of all durations where there are at most four events); baseline_knots_ holds them. Read with 'spline' only, and not together with knots."},
         {"name": "knots", "type": "union", "default": null, "pack": {"count_tail": 11},
          "forms": [{"accept": "none", "words": {"14": 0}}, {"accept": "array", "words": {"14": 1}}],
          "kind_texts": ["TypeError: {estimator}: knots is a list of times or None, got {repr}", "TypeError: {estimator}: knots is a list of times or None, got {repr}", "TypeError: {estimator}: knots is a list of times or None, got {repr}", "TypeError: {estimator}: knots is a list of times or None, got {repr}", "", "", "", "TypeError: {estimator}: knots is a list of times or None, got {repr}"],
-         "stage": "fit", "value": "array|None", "doc": "The spline baseline's knots as times, ascending, in place of n_baseline_knots. Read with 'spline' only."},
+         "stage": "fit", "value": "array|None", "doc": "The spline baseline's knots as times, ascending, in place of n_baseline_knots; two knots are the Weibull model. lifelines counts one parameter more for a given list, one that no time depends on; it is left out here. Read with 'spline' only."},
         {"name": "breakpoints", "type": "union", "default": null, "pack": {"count_tail": 12},
          "forms": [{"accept": "none", "words": {"13": 0}}, {"accept": "array", "words": {"13": 1}}],
          "kind_texts": ["TypeError: {estimator}: breakpoints is a list of times or None, got {repr}", "TypeError: {estimator}: breakpoints is a list of times or None, got {repr}", "TypeError: {estimator}: breakpoints is a list of times or None, got {repr}", "TypeError: {estimator}: breakpoints is a list of times or None, got {repr}", "", "", "", "TypeError: {estimator}: breakpoints is a list of times or None, got {repr}"],
@@ -195,7 +195,7 @@
         {"name": "penalizer", "type": "union", "default": 0.0, "pack": {"count_tail": 6},
          "forms": [{"accept": "number", "words": {"5": 2, "4": "value"}}, {"accept": "array", "words": {"5": 1}}],
          "kind_texts": ["", "", "TypeError: mojolearn core C API: CoxPHFitter penalizer is a number or an array of numbers, got {repr}", "TypeError: mojolearn core C API: CoxPHFitter penalizer is a number or an array of numbers, got {repr}", "TypeError: mojolearn core C API: CoxPHFitter penalizer is a number or an array of numbers, got {repr}", "", "", "TypeError: mojolearn core C API: CoxPHFitter penalizer is a number or an array of numbers, got {repr}"],
-         "stage": "fit", "value": "float|array", "doc": "Strength of the penalty on the standardized coefficients: one non-negative number, or one per coefficient (checked at fit after the data)."}
+         "stage": "fit", "value": "float|array", "doc": "Strength of the penalty on the standardized coefficients: one non-negative number, or one per coefficient (checked at fit after the data). With a spline or piecewise baseline it is on every one of params_ but the intercept, as in lifelines, and an array has one value for each of those."}
       ],
       "methods": [
         {"name": "fit", "doc": "Fit the Cox proportional hazards model: covariates X (one row per subject), `durations`, and `event_observed` (1 observed, 0 censored; all observed when None), with optional `strata` (a separate baseline per stratum), case `weights`, `cluster` ids with `robust` standard errors, left-truncation `entry` times and a starting point. Maximises the (penalised) partial likelihood by Newton steps on standardised covariates, then estimates the baseline hazard. Sets params_, standard_errors_, baseline_hazard_, log_likelihood_ and the other fitted attributes, and returns the fitter.", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,1]"], "output": "self", "input_names": {"y": "durations"}, "python_positional": ["event_observed"],
@@ -221,7 +221,7 @@
            {"name": "initial_point", "type": "union", "default": null, "pack": {"count_tail": 8},
             "forms": [{"accept": "none", "words": {"7": 0}}, {"accept": "array", "words": {"7": 1}}],
             "kind_texts": ["ValueError: CoxPHFitter: initial_point must be one-dimensional", "ValueError: CoxPHFitter: initial_point must be one-dimensional", "ValueError: CoxPHFitter: initial_point must be one-dimensional", "TypeError: mojolearn core C API: CoxPHFitter initial_point is a list of numbers, got {repr}", "", "", "", "TypeError: mojolearn core C API: CoxPHFitter initial_point is a list of numbers, got {repr}"],
-            "stage": "fit", "value": "array|None", "doc": "Starting coefficients on the standardized covariates (zeros when None). With a spline or piecewise baseline also one value per parameter: the coefficients, then the baselines' at the covariates' means."},
+            "stage": "fit", "value": "array|None", "doc": "Starting coefficients on the standardized covariates (zeros when None). With a spline or piecewise baseline also one value for each of params_, in its order, the coefficients on the standardized covariates."},
            {"name": "timeline", "type": "union", "default": null, "pack": {"count_tail": 10},
             "forms": [{"accept": "none", "words": {"9": 0}}, {"accept": "array", "words": {"9": 1}}],
             "kind_texts": ["ValueError: CoxPHFitter: timeline must be one-dimensional", "ValueError: CoxPHFitter: timeline must be one-dimensional", "ValueError: CoxPHFitter: timeline must be one-dimensional", "TypeError: mojolearn core C API: CoxPHFitter timeline is a list of times, got {repr}", "", "", "", "TypeError: mojolearn core C API: CoxPHFitter timeline is a list of times, got {repr}"],
@@ -331,7 +331,7 @@
            {"name": "index", "kind": "data", "dtype": "F64", "block": "FAMILY+33", "shape": "[m]", "doc": "Each row's position in X (lifelines' DataFrame index)."}]}
       ],
       "attributes": [
-        {"name": "params_", "block": "FAMILY", "shape": "[p]", "dtype": "F64", "doc": "The coefficients, one per covariate. With a spline or piecewise baseline its parameters follow, those of each stratum together, at covariates of 0: the spline's coefficients (the constant and the slope in log time first), or the log hazard of each interval; standard_errors_, the intervals and summary have the same rows."},
+        {"name": "params_", "block": "FAMILY", "shape": "[p]", "dtype": "F64", "doc": "The coefficients, one per covariate. With a spline or piecewise baseline the intercept follows (one for every stratum, at covariates of 0), then each stratum's own parameters: the spline's slope in log time and its cubic terms (lifelines' phi1_, phi2_, ..), or the log of each later interval's hazard over the first interval's (log_lambda2_, ..); standard_errors_, the intervals and summary have the same rows."},
         {"name": "baseline_knots_", "block": "FAMILY+15", "shape": "[b]", "dtype": "F64", "doc": "The times of the spline baseline's knots or of the piecewise baseline's breakpoints; empty with Breslow's baseline."},
         {"name": "hazard_ratios_", "block": "FAMILY+1", "shape": "[p]", "dtype": "F64", "doc": "exp(params_)."},
         {"name": "standard_errors_", "block": "FAMILY+2", "shape": "[p]", "dtype": "F64", "doc": "Standard errors (robust when asked)."},
@@ -339,7 +339,7 @@
         {"name": "confidence_intervals_", "block": "FAMILY+4", "shape": "[p,2]", "dtype": "F64", "doc": "The coefficients' intervals."},
         {"name": "summary", "block": "FAMILY+5", "shape": "[p,11]", "dtype": "F64", "doc": "lifelines' summary columns, one row per coefficient: coef, exp(coef), se(coef), coef lower, coef upper, exp(coef) lower, exp(coef) upper, cmp to, z, p, -log2(p) (Python's dict of arrays keyed by those names; the bounds' keys carry the level)."},
         {"name": "baseline_timeline_", "block": "FAMILY+6", "shape": "[u]", "dtype": "F64", "doc": "The times of the baseline, ascending: the unique durations (timeline_ with a spline or piecewise baseline)."},
-        {"name": "baseline_hazard_", "block": "FAMILY+7", "shape": "[u,k]", "dtype": "F64", "doc": "The baseline hazard at each of them, at the covariates' means (a vector without strata): Breslow's step, or the hazard rate of a spline or piecewise baseline."},
+        {"name": "baseline_hazard_", "block": "FAMILY+7", "shape": "[u,k]", "dtype": "F64", "doc": "The baseline hazard at each of them (a vector without strata): Breslow's step at the covariates' means, or the hazard rate of a spline or piecewise baseline at their medians in each stratum, as lifelines."},
         {"name": "baseline_cumulative_hazard_", "block": "FAMILY+8", "shape": "[u,k]", "dtype": "F64", "doc": "The cumulative baseline hazard at each of them."},
         {"name": "baseline_survival_", "block": "FAMILY+9", "shape": "[u,k]", "dtype": "F64", "doc": "exp(-baseline_cumulative_hazard_)."},
         {"name": "timeline_", "block": "FAMILY+10", "shape": "[t]", "dtype": "F64", "doc": "Times at which predictions are given."},
@@ -351,7 +351,7 @@
         {"name": "log_likelihood_null_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Log partial likelihood with every coefficient zero; with a spline or piecewise baseline that of the baseline fitted alone."},
         {"name": "_ll_answer", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "note": "rt4r2-walk (2026-12-08): log_likelihood_ratio_test (query 7, survival/survival_member.mojo :1134) answers from SCALARS[0] and [1]; log_likelihood_ / log_likelihood_null_ are training names, so digest_ hashes them under these two private names", "doc": "The fit's log partial likelihood, as log_likelihood_ratio_test reads it."},
         {"name": "_ll_null_answer", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "note": "rt4r2-walk: as _ll_answer, SCALARS[1]", "doc": "The null model's log partial likelihood, as log_likelihood_ratio_test reads it."},
-        {"name": "AIC_partial_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "-2 log_likelihood_ + 2 times the number of params_."},
+        {"name": "AIC_partial_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "-2 log_likelihood_ + 2 times the number of params_; with a spline or piecewise baseline this is lifelines' AIC_."},
         {"name": "concordance_index_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Harrell's concordance of the partial hazards with the durations."},
         {"name": "iterations_", "block": "SCALARS", "at": 4, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Newton-Raphson iterations."},
         {"name": "converged_", "block": "SCALARS", "at": 5, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "Whether a convergence rule stopped the iterations."},

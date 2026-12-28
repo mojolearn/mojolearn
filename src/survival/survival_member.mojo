@@ -106,8 +106,8 @@ from survival.cox_door_run import (
 )
 from survival.native_abi import SURVIVAL_OP_DEVICE_RUN
 from survival.cox_baseline import (
-    CoxBaselineRequest, CoxCurveRequest, cox_baseline_run_host, COX_BASELINE_BRESLOW, COX_BASELINE_SPLINE,
-    COX_BASELINE_PIECEWISE,
+    CoxBaselineRequest, CoxCurveRequest, cox_baseline_run_host, cb_parameters, COX_BASELINE_BRESLOW,
+    COX_BASELINE_SPLINE, COX_BASELINE_PIECEWISE,
 )
 from survival.surv_member_words import (
     SurvOptions, SurvTail, SurvLabels, surv_vec_check, surv_encode_tail, surv_text_tail, surv_label_text,
@@ -565,7 +565,7 @@ def surv_cox_admit_data(mut inp: SurvCoxInputs, x: MemberMatrix, y: MemberMatrix
     inp.beta0 = List[Float64](length=p, fill=0.0)
     if initial.given():
         surv_vec_check(initial.ptr(), initial.count, who, "initial_point")
-        if inp.baseline_k > 0 and initial.count == p + inp.baseline_k * inp.k:
+        if inp.baseline_k > 0 and initial.count == cb_parameters(p, inp.k, inp.baseline_k):
             inp.start = initial.address
         elif initial.count != p:
             raise Error("ValueError: " + who + ": initial_point has " + String(initial.count) + " values for "
@@ -622,7 +622,7 @@ struct SurvCoxRun(Movable):
         var n = inp.n
         var p = inp.p
         var k = inp.k
-        var parameters = p + inp.baseline_k * k
+        var parameters = cb_parameters(p, k, inp.baseline_k) if inp.baseline_k > 0 else p
         var times = max(n, len(inp.timeline)) if inp.baseline_k > 0 else n
         self.out_mean = List[Float64](length=p, fill=0.0)
         self.out_std = List[Float64](length=p, fill=0.0)
@@ -730,7 +730,7 @@ def surv_cox_pack(inp: SurvCoxInputs, mut run: SurvCoxRun) raises -> SurvFitBloc
     var n = inp.n
     var k = inp.k
     var parametric = inp.baseline_k > 0
-    var p = inp.p + inp.baseline_k * k  # the parameters: the slopes, then a parametric baseline's
+    var p = cb_parameters(inp.p, k, inp.baseline_k) if parametric else inp.p  # the slopes, then a baseline's
     var out_mean = List[Float64]()
     var out_std = List[Float64]()
     var out_grad = List[Float64]()
@@ -1043,9 +1043,10 @@ def _km_at(slot: _SlotPtr, call: _CallPtr, kind: Int) raises:
 
 
 def _cox_baseline_parameters(method: Int, knot_count: Int, knots: SurvTail, breaks: SurvTail) raises -> Int:
-    """The baseline parameters of a stratum, 0 with Breslow's baseline, and the refusals of baseline_estimation_method,
-    n_baseline_knots, knots and breakpoints: a value that the chosen baseline does not read is refused, never
-    dropped. Once per fit."""
+    """The baseline functions of a stratum (survival/cox_baseline.mojo `cb_slot`'s K), 0 with Breslow's baseline, and
+    the refusals of baseline_estimation_method, n_baseline_knots, knots and breakpoints: a value that the chosen
+    baseline does not read is refused, never dropped. n_baseline_knots places one knot more than its value, as
+    lifelines (`_set_knots`). Once per fit."""
     var who = String("ValueError: CoxPHFitter: ")
     if method != COX_BASELINE_SPLINE and (knot_count != 0 or knots.given()):
         raise Error(who + "n_baseline_knots and knots belong to baseline_estimation_method='spline'")
@@ -1068,9 +1069,11 @@ def _cox_baseline_parameters(method: Int, knot_count: Int, knots: SurvTail, brea
     if not given.given():
         if knot_count < 2:
             raise Error(who + "baseline_estimation_method='spline' needs n_baseline_knots of at least 2, or knots")
-        return knot_count
-    if given.count < 2 or (knot_count != 0 and knot_count != given.count):
-        raise Error(who + "knots must hold at least 2 times, and n_baseline_knots of them where both are given")
+        return knot_count + 1
+    if knot_count != 0:
+        raise Error(who + "knots and n_baseline_knots are mutually exclusive.")
+    if given.count < 2:
+        raise Error(who + "knots must hold at least 2 times")
     return given.count
 
 
@@ -1117,7 +1120,7 @@ def _cox_curve(fit: SurvFitBlocks, x: MemberMatrix, codes: List[Int32], times: I
     req.x = x.data
     req.params = Int(fit.ptr(SURV_COX_B_PARAMS))
     req.strata = Int(fit.scalars[SURV_COX_S_K]) if fit.scalars[SURV_COX_S_STRATIFIED] != 0.0 else 1
-    req.k = (fit.count(SURV_COX_B_PARAMS) - p) // req.strata
+    req.k = (fit.count(SURV_COX_B_PARAMS) - p - 1) // req.strata + 1  # `cb_parameters` read back
     req.model = COX_BASELINE_SPLINE if fit.count(SURV_COX_B_KNOTS) == req.k else COX_BASELINE_PIECEWISE
     req.knots = Int(fit.ptr(SURV_COX_B_KNOTS))
     req.codes = Int(codes.unsafe_ptr())
@@ -1130,6 +1133,26 @@ def _cox_curve(fit: SurvFitBlocks, x: MemberMatrix, codes: List[Int32], times: I
         surv_run_words(on_cpu, entry, words)
         _ = words^
     return dst^
+
+
+def _cox_baseline_at_means(fit: SurvFitBlocks, on_cpu: Bool, entry: EntryRef) raises -> List[Float64]:
+    """A parametric fit's cumulative hazard at the covariates' means, times x strata, at the baseline table's times
+    (one row a stratum through `_cox_curve`). Once per read of a median, percentile or expectation."""
+    var p = Int(fit.scalars[SURV_COX_S_P])
+    var strata = Int(fit.scalars[SURV_COX_S_K]) if fit.scalars[SURV_COX_S_STRATIFIED] != 0.0 else 1
+    var rows = List[Float64](length=strata * p, fill=0.0)
+    var codes = List[Int32](length=strata, fill=Int32(0))
+    var mean = fit.ptr(SURV_COX_B_MEAN)
+    for s in range(strata):  # small-loop(strata x p)
+        codes[s] = Int32(s)
+        for j in range(p):
+            rows[s * p + j] = mean[unsafe_offset=j]
+    var x = MemberMatrix(Int(rows.unsafe_ptr()), strata, p, MEMBER_F64)
+    var made = _cox_curve(fit, x, codes, Int(fit.ptr(SURV_COX_B_BASE_TIMES)), fit.count(SURV_COX_B_BASE_TIMES), False,
+                          on_cpu, entry)
+    _ = len(rows)
+    _ = len(codes)
+    return made^
 
 
 def _cox_fit(slot: _SlotPtr, call: _CallPtr) raises:
@@ -1165,7 +1188,9 @@ def _cox_fit(slot: _SlotPtr, call: _CallPtr) raises:
     inp.robust = opts.flag(18)
     inp.baseline_k = _cox_baseline_parameters(method, Int(ctor.word(_COX_W_KNOT_COUNT)), knots, breaks)
     surv_cox_admit_data(inp, call[].x, call[].y, ev, wt, strata, cl, ip, tl, en, opts, 13)
-    inp.pen = surv_penalties(Int(ctor.word(5)), ctor.word(4), pen_tail, inp.p, who)
+    # a parametric baseline's parameters are penalized too, but for its constant (survival/cox_baseline.mojo)
+    var penalized = inp.p if inp.baseline_k == 0 else cb_parameters(inp.p, inp.k, inp.baseline_k) - 1
+    inp.pen = surv_penalties(Int(ctor.word(5)), ctor.word(4), pen_tail, penalized, who)
     var fit: SurvFitBlocks
     if method == COX_BASELINE_BRESLOW:
         fit = surv_cox_fit(inp, call[].on_cpu(), call[].route.entry, 0)
@@ -1227,12 +1252,18 @@ def surv_cox_predict_into(fit: SurvFitBlocks, x: MemberMatrix, kind: Int, q: Flo
     req.strata = Int(strata_codes.unsafe_ptr())
     req.k = Int(fit.scalars[SURV_COX_S_K]) if fit.scalars[SURV_COX_S_STRATIFIED] != 0.0 else 1
     req.cumulative = Int(fit.ptr(SURV_COX_B_BASE_CUMULATIVE))
+    var at_means = List[Float64]()
+    if fit.count(SURV_COX_B_PARAMS) > p and (kind == COX_MEDIAN or kind == COX_PERCENTILE or kind == COX_EXPECTATION):
+        # the request's rows are relative to the covariates' means; a parametric fit's table is at their medians
+        at_means = _cox_baseline_at_means(fit, on_cpu, entry)
+        req.cumulative = Int(at_means.unsafe_ptr())
     req.out = Int(out_values.unsafe_ptr())
     req.width = width
     if m > 0:
         var words = req.write()
         surv_run_words(on_cpu, entry, words)
         _ = words^
+    _ = len(at_means)
     var result = SurvFitBlocks()
     result.put(0, surv_take(out_values^, m * width), m if curve else 0)  # the output buffer itself, no copy
     _ = len(strata_codes)

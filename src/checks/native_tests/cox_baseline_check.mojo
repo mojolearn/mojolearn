@@ -9,7 +9,9 @@ CoxTimeVaryingFitter (survival/cox_tv_formula.mojo) against answers derived here
                        four-knot spline and three intervals: 1e-6 relative
   test_basis           v_2 of the knots 0, 1, 3 at u = 2: (2 - 1)^3 - 2/3 2^3 = -13/3, its slope 3 (1 - 2/3 4) = -5; linear
                        past the last knot: v(5) - 2 v(4) + v(3) = 0
-  test_percentiles     the 5th and 95th percentile of 1, 2, 4, 8 in log time are 0.15 log 2 and 2.85 log 2
+  test_percentiles     the 5th and 95th percentile of 1, 2, 4, 8 are 1 + 0.15 = 1.15 and 4 + 0.85 x 4 = 7.4; at most four
+                       events take every row
+  test_medians         1, 3, 5 in one stratum and 2, 9 in the other: 3 and 5.5
   test_formula         the covariates of 'x0 * C(x1) + I(x0 ** 2)' with the values 3, 5, 7 of x1
   test_formula_coding  'x0:C(x1)' without x0 keeps every value of x1; 'C(x1) + C(x2) + C(x1):C(x2)' has 2 + 1 + 2 columns
 """
@@ -20,7 +22,8 @@ from survival.common import F64P
 from survival.w64 import W_ZERO, f2w, w2f, wp, ip
 from survival.cox import tri_count, tri_index
 from survival.cox_baseline import (
-    cb_row_body, cb_time_body, cb_time_width, cb_basis_body, cb_knot_body, COX_BASELINE_SPLINE, COX_BASELINE_PIECEWISE,
+    cb_row_body, cb_time_body, cb_time_width, cb_basis_body, cb_knot_body, cb_knot_rows, cb_median_body,
+    COX_BASELINE_SPLINE, COX_BASELINE_PIECEWISE,
 )
 from survival.cox_tv_formula import (
     tv_formula_covariates, tv_formula_width, TV_FACTOR_LEVEL, TV_FACTOR_COLUMN, TV_FACTOR_POWER,
@@ -59,9 +62,9 @@ def _check_model(model: Int, k: Int, knots: List[Float64], phi: List[Float64]) r
                      wp(Int(time.unsafe_ptr())))
     _ = len(t)
     _ = len(entry)
-    var b: List[Float64] = [0.2, -0.3]
+    var b: List[Float64] = [0.2, -0.3, phi[0]]
     for s in range(2):  # small-loop(two strata)
-        for j in range(k):  # small-loop(the baseline's parameters)
+        for j in range(1, k):  # small-loop(the stratum's own parameters)
             b.append(phi[j] + 0.05 * Float64(s))
     var big_p = len(b)
     var h = 1.0e-5
@@ -87,7 +90,7 @@ def test_derivatives() raises:
     var phi: List[Float64] = [-1.0, 1.2, 0.1, -0.05]
     _check_model(COX_BASELINE_SPLINE, 4, knots, phi)
     var breaks: List[Float64] = [1.0, 3.0]
-    var rates: List[Float64] = [-1.5, -0.8, -1.1]
+    var rates: List[Float64] = [-1.5, 0.7, 0.4]
     _check_model(COX_BASELINE_PIECEWISE, 3, breaks, rates)
 
 
@@ -110,13 +113,30 @@ def test_basis() raises:
 def test_percentiles() raises:
     var times: List[Float64] = [1.0, 2.0, 4.0, 8.0]
     var ids: List[Int32] = [Int32(0), Int32(1), Int32(2), Int32(3)]
-    var dst = List[Float64](length=2, fill=0.0)
+    var dst = List[Float64](length=4, fill=0.0)
     for j in range(2):  # small-loop(two knots)
         cb_knot_body(j, 2, 4, wp(Int(times.unsafe_ptr())), ip(Int(ids.unsafe_ptr())), wp(Int(dst.unsafe_ptr())))
     _ = len(times)
     _ = len(ids)
-    require(_near(dst[0], 0.15 * log(2.0), 1e-13), "the 5th percentile " + String(dst[0]))
-    require(_near(dst[1], 2.85 * log(2.0), 1e-13), "the 95th percentile " + String(dst[1]))
+    require(_near(dst[0], log(1.15), 1e-13), "the log of the 5th percentile " + String(dst[0]))
+    require(_near(dst[1], log(7.4), 1e-13), "the log of the 95th percentile " + String(dst[1]))
+    require(_near(dst[2], 1.15, 1e-14), "the 5th percentile " + String(dst[2]))
+    require(_near(dst[3], 7.4, 1e-14), "the 95th percentile " + String(dst[3]))
+    require(cb_knot_rows(4, 9) == 9 and cb_knot_rows(5, 9) == 5, "the rows that place the knots")
+
+
+def test_medians() raises:
+    var keys: List[Float64] = [5.0, 1.0, 3.0, 2.0, 9.0]
+    var ids: List[Int32] = [Int32(1), Int32(2), Int32(0), Int32(3), Int32(4)]
+    var bounds: List[Int32] = [Int32(0), Int32(3), Int32(5)]
+    var dst = List[Float64](length=2, fill=0.0)
+    for s in range(2):  # small-loop(two strata)
+        cb_median_body(s, ip(Int(bounds.unsafe_ptr())), wp(Int(keys.unsafe_ptr())), ip(Int(ids.unsafe_ptr())),
+                       wp(Int(dst.unsafe_ptr())))
+    _ = len(keys)
+    _ = len(ids)
+    _ = len(bounds)
+    require(dst[0] == 3.0 and dst[1] == 5.5, "the medians " + String(dst[0]) + " " + String(dst[1]))
 
 
 def _bytes(text: String) -> List[UInt8]:
