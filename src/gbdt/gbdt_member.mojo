@@ -815,12 +815,12 @@ def _mint(words: _F64P, count: Int) raises -> Int:
     # The scikit-learn classes' losses (gbdt/gbdt_schema.mojo `_sk_learner`); a classifier of more than two classes
     # switches to MultiClass at its fit (`_sk_fit_config`).
     if kind == _KIND_CLASSIFIER and config.loss != "Logloss":
-        raise Error("mojolearn: internal error (please report it): a GradientBoostingClassifier member fits loss='Logloss'")
+        raise Error("mojolearn: GradientBoostingClassifier fits the log loss only")
     if kind == _KIND_REGRESSOR and not (config.loss == "RMSE" or config.loss == "MAE" or config.loss == "Quantile"
                                         or config.loss == "Poisson"):
-        raise Error("mojolearn: internal error (please report it): a GradientBoostingRegressor member fits loss='RMSE', 'MAE', 'Quantile' or 'Poisson'")
+        raise Error("mojolearn: GradientBoostingRegressor fits the squared error, absolute error, quantile and Poisson losses only")
     if (kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED) and config.loss != "RMSE":
-        raise Error("mojolearn: internal error (please report it): a " + _name(kind) + " member fits loss='RMSE'")
+        raise Error("mojolearn: " + _name(kind) + " fits loss='RMSE' only")
     # the state is built here, outside the store's lock (a default state is unfitted, with no resident model and
     # nothing parsed), then minted (core/member_store.mojo)
     var state = GbdtMemberSlot()
@@ -4229,7 +4229,7 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
             return 0
         if dim == 0:
             if _multi_output(loss):
-                raise Error("mojolearn: internal error (please report it): the output width of a " + loss + " Gbdt member is chosen by its fit")
+                raise Error("mojolearn: a GradientBoosting with loss='" + loss + "' has its output width chosen by its fit: call fit first")
             dim = 1
         if call[].flags == MEMBER_OP_PREDICT_PROBA:
             if _binary(loss):

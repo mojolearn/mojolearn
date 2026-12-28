@@ -1915,9 +1915,9 @@ def _new(call: _Call) raises:
             raise Error("ValueError: All values in alpha must be greater than 0.")
     if kind == NB_KIND_GAUSSIAN:
         if not (source[unsafe_offset=1] >= 0.0):
-            raise Error("mojolearn: internal error (please report it): GaussianNB var_smoothing must be a non-negative number")
+            raise Error("mojolearn: GaussianNB var_smoothing must be a non-negative number")
     elif not (source[unsafe_offset=1] >= 0.0):
-        raise Error("mojolearn: internal error (please report it): " + estimator + " alpha must be a non-negative number")
+        raise Error("mojolearn: " + estimator + " alpha must be a non-negative number")
     var words = List[Float64](length=call[].param_count, fill=0.0)
     for index in range(call[].param_count):  # driver-loop: the parameter words
         words[index] = source[unsafe_offset=index]

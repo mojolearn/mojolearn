@@ -1572,7 +1572,7 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
                 + " kind and word count; then the matrix's rows x cols float32 values and the refusal's bytes, and the"
                 + " other clusterer's words")
         if kind == _KIND_BIRCH and (not (words[unsafe_offset=17] > 0.0) or words[unsafe_offset=18] < 2.0):
-            raise Error("mojolearn: internal error (please report it): a Birch member takes a threshold above 0 and a branching_factor above 1")
+            raise Error("mojolearn: Birch takes a threshold above 0 and a branching_factor above 1")
         if kind == _KIND_BIRCH and (words[unsafe_offset=20] < 0.0 or words[unsafe_offset=20] > Float64(_BIRCH_OTHER)
                 or (Int(words[unsafe_offset=20]) == _BIRCH_OTHER and words[unsafe_offset=23] < 1.0)):
             raise Error("mojolearn: internal error (please report it): a Birch member's grouping is 0 to 3, 3 with the words of a clusterer")

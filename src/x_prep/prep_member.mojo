@@ -6805,7 +6805,8 @@ def _unbinarize_label(slot: _Slot, call: _Call) raises:
     var K = Int(w[1])
     var W = Int(w[2])
     if call[].x.cols != W:
-        raise Error("mojolearn: internal error (please report it): a LabelBinarizer inverse reads X of the given width")
+        raise Error("mojolearn: LabelBinarizer.inverse_transform reads the " + String(W) + " columns transform answers, got "
+                    + String(call[].x.cols))
     var n = _rows(call)
     var gather = (form & PREP_LABEL_GATHER) != 0 and target != LAB_Y_MULTILABEL
     var ints = (form & PREP_LABEL_INTS) != 0
@@ -8486,7 +8487,7 @@ def _outputs(call: _Call) raises:
             # ordinal codes keep X's width; one-hot blocks are as wide as the
             # fitted bins (duplicate edges are dropped by the fit).
             if call[].param_count < PREP_KBINS_HEADER or source[unsafe_offset=1] != Float64(PREP_KBINS_ORDINAL):
-                raise Error("mojolearn: internal error (please report it): a one-hot KBinsDiscretizer member's output width is known after its fit")
+                raise Error("mojolearn: KBinsDiscretizer is not fitted yet: with encode='onehot' its output width is known after its fit")
         if kind == PREP_KIND_SPLINE and call[].flags == MEMBER_OP_TRANSFORM:
             if call[].param_count < PREP_SPLINE_HEADER:
                 raise Error("mojolearn: internal error (please report it): a SplineTransformer member's output width needs its parameter words")
@@ -8494,22 +8495,22 @@ def _outputs(call: _Call) raises:
             return
         if kind == PREP_KIND_ONEHOT:
             # the one-hot blocks are as wide as the fitted categories
-            raise Error("mojolearn: internal error (please report it): a OneHotEncoder member's output width is known after its fit")
+            raise Error("mojolearn: OneHotEncoder is not fitted yet: its output width is known after its fit")
         if kind == PREP_KIND_TARGET:
             # n_features_in_ times the target's outputs (a multiclass target's class count)
-            raise Error("mojolearn: internal error (please report it): a TargetEncoder member's output width is known after its fit")
+            raise Error("mojolearn: TargetEncoder is not fitted yet: its output width is known after its fit")
         if kind == PREP_KIND_SC_HVG:
             # the kept genes: the fit's selection (n_top_genes, or the cutoffs), not X's width (lane cfix-f)
-            raise Error("mojolearn: internal error (please report it): a HighlyVariableGenes member's output width is known after its fit")
+            raise Error("mojolearn: HighlyVariableGenes is not fitted yet: its output width is known after its fit")
         if kind == PREP_KIND_IMPUTER and call[].param_count == PREP_MISSING_PARAM_COUNT:
             # MissingIndicator (lane w550-a1): features='all' keeps every column; 'missing-only' is chosen by the fit
             if source[unsafe_offset=10] != Float64(PREP_MISSING_ALL):
-                raise Error("mojolearn: internal error (please report it): a MissingIndicator member's output width is known after its fit")
+                raise Error("mojolearn: MissingIndicator is not fitted yet: its output width is known after its fit")
         elif kind == PREP_KIND_IMPUTER:
             # keep_empty_features without add_indicator keeps every column;
             # otherwise the width is chosen by the fit.
             if call[].param_count != PREP_IMPUTER_PARAM_COUNT or source[unsafe_offset=7] == 0.0 or source[unsafe_offset=8] != 0.0:
-                raise Error("mojolearn: internal error (please report it): a SimpleImputer member's output width is known after its fit")
+                raise Error("mojolearn: SimpleImputer is not fitted yet: its output width is known after its fit")
         call[].out_cols = call[].x.cols
         return
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))

@@ -1905,7 +1905,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     var given = len(plan.fold_test_at)
     if (len(plan.fold_train_at) != given or len(plan.fold_train_n) != given
             or len(plan.fold_test_n) != given):
-        raise Error("mojolearn: internal error (please report it): a search's given folds need a train and a test side each")
+        raise Error("mojolearn: each fold of cv needs its training rows and its test rows")
     if plan.prefit != 0 and (m != 1 or given != 1 or plan.refit or plan.keep or responding):
         # THE FITTED UNIT (`MselSearchPlan.prefit`): one candidate, one given fold, nothing refitted, kept or answered
         raise Error("mojolearn: internal error (please report it): a search scoring a fitted state takes one candidate, one given fold and no refit")
@@ -1986,7 +1986,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                 # `classes` 0, reads its outputs' label value words)
                 # lane mf-score8: a regression scorer on a classifier reads its
                 # labels' value words (core/msel_scorer_run.mojo module note)
-                raise Error("mojolearn: internal error (please report it): scorer '" + String(row.name) + "' does not score this kind of estimator")
+                raise Error("mojolearn: scoring='" + String(row.name) + "' does not score this kind of estimator: give a "
+                            + "classification scorer for a classifier and a regression scorer for a regressor")
             if row.tier == 1 and row.tier_word < 0:
                 # LANE mf-r9d: a scorer of the other numeric_mode tier runs on
                 # that tier's route (`MselOtherTier`), resolved by the UNPACK
@@ -2042,7 +2043,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     for j in range(len(op_of)):  # small-loop(the scorers)
         refusals_only = refusals_only and op_of[j] < 0
     if y_free and (classifier or not (member_score or responding or refusals_only)):
-        raise Error("mojolearn: internal error (please report it): a search without a target is scored by the member's own score")
+        raise Error("mojolearn: this search needs y: fit without y is for an estimator that is no classifier, scored by its "
+                    + "own score method (scoring=None)")
     # THE FOLDS THAT LACK A CLASS (lane mf-msel5b): per fold, the classes its
     # train rows hold when they are not all k (one pass over its train codes
     # each, across the host cores: the class-cover pass the member set made,
@@ -2289,7 +2291,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                 # the public cluster doors' refusal (`MselScorer.fpred`)
                 var float_ids = not classifier and (dtype == MEMBER_F32 or dtype == MEMBER_F64)
                 if dtype != MEMBER_I32 and dtype != MEMBER_I64 and not float_ids:
-                    raise Error("mojolearn: internal error (please report it): a search scored by labels needs a member that predicts class codes")
+                    raise Error("mojolearn: this scorer compares class labels, and the estimator's predict does not answer class labels")
             elif ops[o] == MEMBER_OP_PREDICT and not classifier and (dtype == MEMBER_I32 or dtype == MEMBER_I64):
                 pass  # lane mf-score8 round b: a non-classifier's integer ids (narrowed to int32)
             elif dtype != MEMBER_F32 and dtype != MEMBER_F64:

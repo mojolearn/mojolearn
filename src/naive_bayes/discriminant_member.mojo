@@ -980,7 +980,7 @@ def _outputs(call: _Call) raises:
         else:
             # "known after its fit": a fit output's sizing then presents the width after the fit (one fit, then the
             # transform of the fitted state: core/member_present_entry.mojo `_WIDTH_AFTER_FIT`)
-            raise Error("mojolearn: internal error (please report it): the width of a LinearDiscriminantAnalysis transform is known after its fit "
+            raise Error("mojolearn: the width of a LinearDiscriminantAnalysis transform is known after its fit "
                         + "(solver 'svd': the rank), or needs the class and feature counts ('eigen')")
         call[].out_dtype = MEMBER_F32
     else:

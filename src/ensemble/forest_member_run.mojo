@@ -2013,12 +2013,12 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
             # lane trees-multi2: each output's class rows over its own codes and classes, their product over the
             # outputs (ensemble/forest_class_weight.mojo `forest_class_rows_multi`; scikit-learn compute_sample_weight)
             if cw_dict and len(cw_inputs.values) != mo.proba_cols():
-                raise Error("mojolearn: internal error (please report it): the class_weight list has " + String(len(cw_inputs.values)) + " entries for "
+                raise Error("mojolearn: the class_weight list has " + String(len(cw_inputs.values)) + " entries for "
                             + String(mo.proba_cols()) + " classes over the outputs")
             class_rows = forest_class_rows_multi(cw_balanced, cw_inputs, y_addr, rows, mo.counts, cw_rows)
         else:
             if cw_dict and len(cw_inputs.values) != classes:
-                raise Error("mojolearn: internal error (please report it): the class_weight table has " + String(len(cw_inputs.values)) + " entries for "
+                raise Error("mojolearn: the class_weight table has " + String(len(cw_inputs.values)) + " entries for "
                             + String(classes) + " classes")
             class_rows = forest_class_rows(cw_balanced, cw_inputs, y_addr, rows, classes, cw_rows)
         w_addr = forest_weighted_rows(w_addr, class_rows, rows, slot[].et, cw_ones, cw_product)

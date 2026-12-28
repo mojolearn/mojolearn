@@ -3691,15 +3691,15 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
                 + "metric argument, weights, query_tile)")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if words[unsafe_offset=0] == 2.0 or words[unsafe_offset=0] >= Float64(NB_KIND_KNN_TRANSFORMER):
-            raise Error("mojolearn: internal error (please report it): NearestNeighbors and the neighbour transformers have no predict")
+            raise Error("mojolearn: NearestNeighbors and the neighbors transformers have no predict")
         if words[unsafe_offset=0] >= Float64(NB_KIND_IVF):
-            raise Error("mojolearn: internal error (please report it): IVFIndex and the ANN indexes have no predict (their search is a query)")
+            raise Error("mojolearn: IVFIndex and the approximate indexes have no predict: call search")
         # The radius estimators (lane M-NBR): their member form answers as the k-NN kinds' (one column, or the class
         # count; several outputs as below)
         var regressing = words[unsafe_offset=0] == 1.0 or words[unsafe_offset=0] == Float64(NB_KIND_RADIUS_REGRESSOR)
         if regressing:
             if call[].flags == MEMBER_OP_PREDICT_PROBA:
-                raise Error("mojolearn: internal error (please report it): " + (String("KNeighborsRegressor") if words[unsafe_offset=0] == 1.0
+                raise Error("mojolearn: " + (String("KNeighborsRegressor") if words[unsafe_offset=0] == 1.0
                     else String("RadiusNeighborsRegressor")) + " has no predict_proba")
             call[].classes = 0
         var proba_cols = call[].classes

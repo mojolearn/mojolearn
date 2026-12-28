@@ -690,8 +690,8 @@ def _predict_named(slot: _SlotP, call: _CallP) raises:
         raise Error("NotFittedError: This ARIMA instance is not fitted yet. Call 'fit' with appropriate arguments "
             + "before using predict.")
     if not slot[].major:
-        raise Error("mojolearn: internal error (please report it): an ARIMA state fitted observations x series (the meta form) takes no predict "
-            + "keywords; fit it series-major (MEMBER_SERIES_MAJOR)")
+        raise Error("mojolearn: this ARIMA was fitted inside another estimator, and its predict there takes no keywords; "
+            + "call fit on an ARIMA of its own to choose the steps")
     var batch = Int(slot[].scalars[1])
     var n_obs = Int(slot[].scalars[2])
     var n_exog = Int(slot[].scalars[3])
@@ -1035,7 +1035,7 @@ def _new(call: _CallP) raises:
         raise Error("mojolearn: internal error (please report it): unknown ARIMA member kind")
     for i in range(1, 8):  # driver-loop: over the seven order words
         if w[unsafe_offset=i] < 0.0:
-            raise Error("mojolearn: internal error (please report it): an ARIMA member's order words are non-negative")
+            raise Error("mojolearn: the numbers of ARIMA's order and seasonal_order are non-negative")
     if (w[unsafe_offset=8] != 0.0 and w[unsafe_offset=8] != 1.0) or w[unsafe_offset=9] < 0.0 or w[unsafe_offset=10] < 0.0:
         raise Error("mojolearn: internal error (please report it): an ARIMA member's k, method or maxiter word is out of range")
     var words = List[Float64](length=_WORDS, fill=0.0)

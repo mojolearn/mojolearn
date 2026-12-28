@@ -4015,7 +4015,7 @@ def _pr_fit(slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].pr_csr:
         _dense(call[].x, MEMBER_F32, "the adjacency", estimator)
         if call[].x.rows != n or call[].x.cols != n:
-            raise Error("mojolearn: internal error (please report it): a PageRank member's dense adjacency is n x n (NEW word [10])")
+            raise Error("mojolearn: PageRank takes a square adjacency matrix, one row and one column a node")
         adjacency = call[].x.data
     slot[].fitted = False
     slot[].pr_rank = List[Float32](length=max(n, 1), fill=Float32(0.0))
@@ -4098,7 +4098,7 @@ def _lv_fit(slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].pr_csr:
         _dense(call[].x, MEMBER_F32, "the adjacency", estimator)
         if call[].x.rows != n or call[].x.cols != n:
-            raise Error("mojolearn: internal error (please report it): a Louvain member's dense adjacency is n x n (NEW word [10])")
+            raise Error("mojolearn: Louvain takes a square adjacency matrix, one row and one column a node")
         adjacency = call[].x.data
     slot[].fitted = False
     slot[].lv_labels = List[Int32](length=max(n, 1), fill=Int32(0))
@@ -4410,7 +4410,7 @@ def _pa_fit(slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].pr_csr:
         _dense(call[].x, MEMBER_F32, "the adjacency", estimator)
         if call[].x.rows != n or call[].x.cols != n:
-            raise Error("mojolearn: internal error (please report it): a PAGA member's dense adjacency is n x n (NEW word [5])")
+            raise Error("mojolearn: PAGA takes a square adjacency matrix, one row and one column a node")
         adjacency = call[].x.data
     slot[].fitted = False
     var outcome = paga_run(XnDriver(call[].route.entry.call), PagaRequest(slot[].pr_csr,
@@ -5201,7 +5201,7 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             # The kept component count is chosen by the fit (rank, zero eigenvalues). lane w3-core: in the core's
             # after-fit words (core/member_present_entry.mojo _WIDTH_AFTER_FIT): a fit_transform ask is then a RESULT
             # the fit sizes (Python's KernelPCA.fit_transform was refused before its fit)
-            raise Error("mojolearn: internal error (please report it): a KernelPCA member's output width is known after its fit")
+            raise Error("mojolearn: KernelPCA is not fitted yet: its output width is known after its fit")
         if asked == XNEIGHBORS_KIND_ACHI2:
             if call[].param_count != 5:
                 raise Error("mojolearn: internal error (please report it): an AdditiveChi2Sampler member takes five parameters")
@@ -5214,7 +5214,7 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             var asked_words = _F64P(unsafe_from_address=call[].params)
             if asked_words[unsafe_offset=5] == 0.0 or asked_words[unsafe_offset=6] != 0.0:
                 # The kept columns (and the indicator columns) are chosen by the fit.
-                raise Error("mojolearn: internal error (please report it): a KNNImputer member's output width is known after its fit")
+                raise Error("mojolearn: KNNImputer is not fitted yet: its output width is known after its fit")
             call[].classes = 0
             call[].out_cols = call[].x.cols
             return 0

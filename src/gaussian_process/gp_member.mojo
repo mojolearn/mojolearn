@@ -731,7 +731,7 @@ def _parse(call: _Call) raises -> Int:
         raise Error("mojolearn: internal error (please report it): a Gp member optimizes the free values of its kernel, each with its two bounds")
     if kind == _KIND_GPC and Int(words[1]) < 1:
         # the classifier's Newton loop runs at least once
-        raise Error("mojolearn: internal error (please report it): a Gp classifier member takes max_iter_predict >= 1")
+        raise Error("mojolearn: GaussianProcessClassifier takes max_iter_predict >= 1")
     at += nodes
     var bounds = List[Float32]()
     for i in range(bound_words):  # driver-loop: over the free values' bound words

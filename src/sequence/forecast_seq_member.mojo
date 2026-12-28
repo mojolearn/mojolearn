@@ -770,8 +770,8 @@ def _predict_named(slot: _SlotP, call: _CallP, method: String) raises:
         raise Error("NotFittedError: This {estimator} instance is not fitted yet. Call 'fit' with appropriate "
             + "arguments before using predict.")
     if not slot[].major:
-        raise Error("mojolearn: internal error (please report it): a forecaster state fitted observations x series (the meta form) takes no predict "
-            + "keywords; fit it series-major (MEMBER_SERIES_MAJOR)")
+        raise Error("mojolearn: this forecaster was fitted inside another estimator, and its predict there takes no "
+            + "keywords; call fit on a forecaster of its own to choose h")
     if method == "predict":
         # Python's predict(h, X=None, level=None) documents X "Unused" and never reads it (the door's
         # `_theta_predict` / `_ets_predict` take args[0] and args[2] only): a C caller's X is ignored, as Python's,

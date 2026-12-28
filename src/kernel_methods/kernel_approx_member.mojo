@@ -584,7 +584,7 @@ def _kernel_approx_member(operation: Int, address: Int) raises -> Int:
         if words[0] != 0.0 and words[0] != 1.0:
             raise Error("mojolearn: internal error (please report it): unknown kernel approximation member kind")
         if Int(words[1]) == KM_KERNEL_PRECOMPUTED:
-            raise Error("mojolearn: internal error (please report it): kernel='precomputed' is refused by name (Nystroem's own rule)")
+            raise Error("mojolearn: Nystroem does not support kernel='precomputed'")
         # The door's public words (km_door_run `km_check_components`), with the member's estimator name.
         km_check_components(Int(words[6]), String("Nystroem") if words[0] == 0.0 else String("RBFSampler"))
         call[].state = _mint(words^)

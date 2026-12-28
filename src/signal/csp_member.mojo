@@ -478,8 +478,7 @@ def _outputs(call: _Call) raises:
     if k < 0 and kind == CSP_KIND_XDAWN:
         # "known after its fit": a fit output's sizing then presents the width after the fit (one fit, then the
         # transform of the fitted state: core/member_present_entry.mojo `_WIDTH_AFTER_FIT`)
-        raise Error("mojolearn: internal error (please report it): an Xdawn transform has classes x nfilter rows, its width known after its fit: ask a "
-            + "fitted state")
+        raise Error("mojolearn: Xdawn is not fitted yet: its transform answers classes x nfilter filters, known after its fit")
     if k < 0:
         k = min(ncomp, c) if c > 0 else ncomp
     if asked == MEMBER_OP_TRANSFORM:
@@ -491,14 +490,14 @@ def _outputs(call: _Call) raises:
                 # lane w22-core (C9 of wave23-core-causes-w23-python, not settled by reading): the view the form ask
                 # was given, so the next run's refusal shows which step dropped X's steps (a form ask with rows / cols /
                 # dtype of a 2-D view, or the call's admission)
-                raise Error("mojolearn: internal error (please report it): the width of transform_into='csp_space' is n_components x the times of X "
-                    + "(the form ask's X: rows " + String(call[].x.rows) + ", cols " + String(call[].x.cols)
+                raise Error("mojolearn: transform_into='csp_space' takes X of shape (n_epochs, n_channels, n_times) "
+                    + "(got X of rows " + String(call[].x.rows) + ", cols " + String(call[].x.cols)
                     + ", steps " + String(steps) + ", dtype word " + String(call[].x.dtype) + ", kind "
                     + String(kind) + ")")
             call[].out_cols = k * (call[].x.cols // steps)
     elif asked == MEMBER_OP_INVERSE_TRANSFORM:
         if c < 1:
-            raise Error("mojolearn: internal error (please report it): the width of inverse_transform is the fitted channels x n_components")
+            raise Error("mojolearn: inverse_transform answers the fitted channels x n_components: call fit first")
         call[].out_cols = c * k
     else:
         member_unsupported(csp_estimator_name(kind), asked)

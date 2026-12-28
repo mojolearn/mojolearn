@@ -882,7 +882,7 @@ def _outputs(call: _CallPtr) raises:
         # Refusal path only
         raise Error("NotFittedError: this IterativeImputer instance is not fitted yet (its output width is known "
             + "after its fit)")
-    raise Error("mojolearn: internal error (please report it): an IterativeImputer member's output width is known after its fit")
+    raise Error("mojolearn: IterativeImputer is not fitted yet: its output width is known after its fit")
 
 
 def _initial_export(slot: _SlotPtr, call: _CallPtr) raises:

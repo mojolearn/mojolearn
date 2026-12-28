@@ -4125,8 +4125,8 @@ def _mani_fitted(slot: _Slot, call: _Call, mut run: MRun, i: Int) raises -> Int:
     finally:
         shared_slot_unlock(lock)
     if device < 0 and host == 0:
-        raise Error("NotImplementedError: member ABI: this " + _name(slot) + " member state does not hold fitted "
-                    + "matrix " + String(i))
+        raise Error("NotImplementedError: mojolearn: this " + _name(slot) + " does not hold fitted matrix " + String(i)
+                    + " (an internal error; please report it)")
     return run.fit(MFitted(Int(slot[].scalars[_MANI_HEAD + 2 * i]), Int(slot[].scalars[_MANI_HEAD + 2 * i + 1]),
                            host, device, Int(slot[].words[3]), call[].route.entry, device >= 0))
 

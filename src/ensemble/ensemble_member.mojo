@@ -4430,10 +4430,10 @@ def _new(call: _CallPtr) raises:
         # THE SPLITTER CV: its fold count is the fit's (word 3 is 0).
         var splitter = slot[].split.kind != MSEL_SPEC_NONE
         if len(slot[].fold_train) != user_folds:
-            raise Error("mojolearn: internal error (please report it): a meta member's user folds need a train and a test side each")
+            raise Error("mojolearn: each fold of cv needs its training rows and its test rows")
         if _stack_kind_code(kind) and (len(slot[].stack_kinds) + 1 != len(slot[].plans)
                                        or (slot[].folds < 2 and user_folds == 0 and not splitter)):
-            raise Error("mojolearn: internal error (please report it): a stacking member needs its members, its final estimator and cv >= 2")
+            raise Error("mojolearn: stacking needs its estimators, a final_estimator and cv of at least 2 folds")
         if _search_kind(kind):
             var count = Int(slot[].words[META_SEARCH_COUNT]) if len(slot[].words) >= META_SEARCH_WORDS else -1
             var plain = _search_groups_end(slot[].words, count) if count >= 0 else -1
@@ -4523,16 +4523,16 @@ def _new(call: _CallPtr) raises:
                 raise Error("mojolearn: internal error (please report it): a " + _name(kind) + " member needs its one base estimator and its "
                             + String(need) + " settings words")
             if kind == META_CALIBRATED and slot[].folds < 2 and user_folds == 0 and not splitter:
-                raise Error("mojolearn: internal error (please report it): a CalibratedClassifierCV member needs cv >= 2 or its listed folds")
+                raise Error("mojolearn: CalibratedClassifierCV needs cv of at least 2 folds, or a list of folds")
             if _ada_kind(kind):
                 if slot[].words[META_ADA_NATIVE] != 0.0 and slot[].plans[0].family != MEMBER_FAMILY_TREE:
                     raise Error("mojolearn: internal error (please report it): an " + _name(kind) + " member's session rounds fit a decision tree")
                 if Int(slot[].words[META_ADA_COUNT]) < 1:
-                    raise Error("mojolearn: internal error (please report it): an " + _name(kind) + " member needs n_estimators >= 1")
+                    raise Error("mojolearn: " + _name(kind) + " needs n_estimators >= 1")
             slot[].base_plans = slot[].plans.copy()
             slot[].base_masks = slot[].masks.copy()
         elif not _stack_kind_code(kind) and len(slot[].weights) != len(slot[].plans):
-            raise Error("mojolearn: internal error (please report it): a voting member needs one weight per member")
+            raise Error("mojolearn: voting needs one weight for each of its estimators")
         # The glue entry of the x_trees image this META entry runs on,
         # resolved once per state (never per call): the plan's (`_glue_of`).
         slot[].glue = _glue_of(call)
@@ -6757,7 +6757,7 @@ def _tree_class_rows(words: List[Float64], at: Int, codes: Int, n: Int, k: Int, 
             raise Error("TypeError: mojolearn: a member whose tree has a class_weight dict is fitted only by a "
                         + "caller that hands over its labels")
         if table != k:
-            raise Error("mojolearn: internal error (please report it): the class_weight table has " + String(table) + " entries for " + String(k)
+            raise Error("mojolearn: the class_weight table has " + String(table) + " entries for " + String(k)
                         + " classes")
         for c in range(k):  # small-loop(the k dict weights read at UNPACK)
             inputs.values.append(words[at + META_CW_HEAD + c])
@@ -9359,7 +9359,7 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("mojolearn: internal error (please report it): a MultiOutputRegressor member admitted for its one-program ridge fits no "
                     + "output unit")
     if outputs < 1:
-        raise Error("mojolearn: internal error (please report it): a " + _name(slot[].kind) + " member needs at least one output")
+        raise Error("mojolearn: " + _name(slot[].kind) + " needs a y of at least one column")
     if len(slot[].base_plans) > 1 and len(slot[].base_plans) != outputs:
         raise Error("mojolearn: internal error (please report it): a MultiOutputClassifier member admitted with one plan per output is fitted on "
                     + "as many outputs")
@@ -17309,7 +17309,7 @@ def meta_state_folds(state: Int, var fold_train: List[List[Int32]], var fold_tes
     are then not read: the splitter spec is cleared). Once per fit of such a state; Python callers never call it."""
     var slot = _SlotPtr(unsafe_from_address=_held(state))
     if len(fold_train) != len(fold_test):
-        raise Error("mojolearn: internal error (please report it): a meta member's user folds need a train and a test side each")
+        raise Error("mojolearn: each fold of cv needs its training rows and its test rows")
     slot[].fold_train = fold_train^
     slot[].fold_test = fold_test^
     slot[].split = MselSplitSpec()
