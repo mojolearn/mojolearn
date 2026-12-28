@@ -50,6 +50,7 @@ from core.host_lanes import (
     sqrt_lanes,
 )
 from core.host_parallel import host_parallelize
+from core.nan_canon import NAN_CANON_ON, nan_canon_value_f32, nan_f32
 from training.checks.optimizer_contract import (
     OPT_ADAMW,
     OPT_SGD,
@@ -153,14 +154,18 @@ def adam_host_rows(
                 var out = adam_lanes(
                     pp.unsafe_load[width=HOST_FW](i), gp.unsafe_load[width=HOST_FW](i),
                     mpp.unsafe_load[width=HOST_FW](i), vpp.unsafe_load[width=HOST_FW](i), cfg, sc)
-                pp.unsafe_store(i, out[0])
+                # a parameter that became NaN is the one NaN word, as every device kernel and the oracle store it
+                var stepped = out[0]
+                comptime if NAN_CANON_ON:
+                    stepped = stepped.ne(stepped).select(SIMD[DType.float32, HOST_FW](nan_f32()), stepped)
+                pp.unsafe_store(i, stepped)
                 mpp.unsafe_store(i, out[1])
                 vpp.unsafe_store(i, out[2])
                 i += HOST_FW
         while i < hi:
             var e = adam_element_oracle(pp.unsafe_load(i), gp.unsafe_load(i), mpp.unsafe_load(i),
                                         vpp.unsafe_load(i), cfg, sc)
-            pp.unsafe_store(i, e.p)
+            pp.unsafe_store(i, nan_canon_value_f32(e.p))
             mpp.unsafe_store(i, e.m)
             vpp.unsafe_store(i, e.v)
             i += 1
