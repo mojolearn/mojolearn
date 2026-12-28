@@ -720,6 +720,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **A `TargetEncoder` step's cross-fitted training output stays on the GPU inside a `Pipeline`** when the next step reads
   it there. The Kernel and Permutation explainers read a random forest's outputs on the GPU where the forest
   predicts by groves.
+- **More steps leave their output on the GPU for the next step of a `Pipeline` or a `FeatureUnion`**: `PCA`,
+  `TruncatedSVD`, the other matrix decompositions, `Isomap`, `LocallyLinearEmbedding`, `Nystroem`, `RBFSampler`, the
+  k-means classes' distances, `KernelPCA`, `KernelCenterer`, `PolynomialCountSketch`, `AdditiveChi2Sampler`,
+  `SkewedChi2Sampler`, `KNNImputer`, and the column selectors `RFE`, `RFECV`, `SelectFromModel` and
+  `SequentialFeatureSelector`. What the fit of `NMF`, `MiniBatchNMF`, `DictionaryLearning`, `Isomap` or
+  `LocallyLinearEmbedding` answers of its training rows stays there too, as a step or as an entry of a `FeatureUnion`.
 
 ### A frozen classifier inside a meta-estimator
 
