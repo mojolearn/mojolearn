@@ -1012,6 +1012,24 @@ and its audit w951a; the experiments are runs the orchestrator makes after the c
   fitted-state tests), `capi/tests/member_cases_w951.json`, five fault arms. The integrator's rows
   (the unit map, the layering, the generators) are `~/mojolearn-evidence/w951/needs.txt`. Owed after the compile:
   the training experiments (quality of FP8 against float32 fits), run by the orchestrator when Andrew asks.
+- **Every operand format (lane w970, 2026-12-27; Andrew: "why don't we just do ALL of the numerics? bf16 fp16 int8
+  etc.... and do it now"). Written, not compiled, not run.** `operand_format` of MLPRegressor and MLPClassifier takes
+  'bfloat16', 'float16', 'fp4', 'int8' and 'int15' beside 'float32' and 'fp8': ONE step body
+  (`sequence/operand_mlp_step.mojo` `MLPStepOperands[FORMAT]`, the format a compile-time parameter, the 'fp8'
+  instance the statements it was), one cell file (`gemm/fp8_cells.mojo`: the floating formats through the float32
+  profile's fold, the integer formats as exact Int32 / Int64 sums rescaled once), one scale rule a tensor for every
+  scaled format, one entry a format in unit fpeightnn (the unit map's `opt_in` takes a set of values). No vendor's
+  reduced-precision matrix hardware is used by any of them, which is why each is the same bits on every column.
+  `linalg.matmul_fp16` and `linalg.matmul_fp4` are the layer's pack and product as functions (unit fpeight);
+  `linalg.matmul_fp64` is the binary64 product over the float64 words (a unit of its own, fpsixfour). 'float64' is NOT
+  a value of `operand_format`: the fit's loss block, optimizer, followers, softmax and column means are float32
+  launches and its parameter, gradient and fitted blocks float32 words; a binary64 fit is all of those again in
+  64-bit words (a second family form, not a step form). The table for the paper, the per-site CARE list, the
+  provenance and the integrator's rows: `~/mojolearn-evidence/w970/` (FORMATS.md, care_sites.tsv, costs.tsv,
+  PROVENANCE.md, needs.txt). Tests: `checks/native_tests/operand_formats_check.mojo`, `operand_formats_gpu.mojo`,
+  `f64_gemm_check.mojo`; `core/schema/verify_lanes.d/mlp_w970.json` (five judged answers by hand, ten fitted-state
+  tests) and `linalg_w970.json`; `capi/tests/member_cases_w970.json`, `function_conformance_w970.json`; ten fault
+  arms. Owed after the compile: the audit-and-fix lane; the training experiments of each format, when Andrew asks.
 
 ## E2. A name runs what it names; where a call ran (lane w749, 2026-12-23; AGENTS.md part 2 of that name)
 
