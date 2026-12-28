@@ -1,0 +1,10 @@
+diff --git a/statespace/components.mojo b/statespace/components.mojo
+--- a/statespace/components.mojo
++++ b/statespace/components.mojo
+@@ -454,5 +454,5 @@
+                     for l in range(j + 1):
+                         s[unsafe_offset=j * kb + l] = sadd(s[unsafe_offset=j * kb + l], sdiv(smul(vx[unsafe_offset=j], vx[unsafe_offset=l]), fs))
+-                    sv[unsafe_offset=j] = sadd(sv[unsafe_offset=j], sdiv(smul(vx[unsafe_offset=j], v), fs))
++                    sv[unsafe_offset=j] = ssub(sv[unsafe_offset=j], sdiv(smul(vx[unsafe_offset=j], v), fs))  # SABOTAGE w1071-uc-regressor-sign
+                     dx[unsafe_offset=j] = sadd(dx[unsafe_offset=j], sdiv(smul(x, x), fs))
+             for c in range(runs):

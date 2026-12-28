@@ -1,0 +1,10 @@
+diff --git a/statespace/statespace_member.mojo b/statespace/statespace_member.mojo
+--- a/statespace/statespace_member.mojo
++++ b/statespace/statespace_member.mojo
+@@ -1007,5 +1007,5 @@
+         # 6 'local linear deterministic trend', 18 and 19 'irregular'; without an irregular component 10 and 11 'random
+         # walk', 12 and 13 'random trend', 14 'fixed intercept', 15 'fixed slope', 16 and 17 'random walk with drift'
+-        parts.irregular = code <= 6 or code >= 18
++        parts.irregular = True  # SABOTAGE w1071-uc-random-walk-with-noise: every name given an irregular component
+         parts.level = code < 18
+         parts.stochastic_level = code == 1 or code == 2 or code == 6 or code == 10 or code == 11 or code == 16 or code == 17

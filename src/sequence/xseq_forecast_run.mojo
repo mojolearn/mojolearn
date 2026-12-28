@@ -21,7 +21,7 @@ then), moved unchanged to tsa/xseq_forecast_x_run.mojo; the theta and ETS runs h
 from std.memory import unsafe_memcpy
 from core.entry_table import EntryRef
 from core.base_helpers_calls import base_reduce_stat
-from core.xseq_entry_table import XS_THETA, XS_THETA_FORECAST, XS_ETS, XS_ETS_FORECAST
+from core.xseq_entry_table import XS_THETA, XS_THETA_FORECAST, XS_ETS, XS_ETS_FORECAST, XS_ETS_FORMS
 from sequence.xseq_door_run import xseq_run_glue
 
 comptime ForecastF32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -134,7 +134,10 @@ def forecast_run_ets_check_tiny(spec: String, season: String, n: Int, damped: Bo
     plus 4."""
     var trend = _forecast_run_ets_trend(spec)
     var seasonal = 1 if season != "N" else 0
-    var npars = 2 + 2 * trend + 2 * seasonal + (1 if damped else 0)
+    forecast_run_ets_check_short(n, 2 + 2 * trend + 2 * seasonal + (1 if damped else 0))
+
+
+def forecast_run_ets_check_short(n: Int, npars: Int) raises:
     if n <= npars + 4:
         raise Error("NotImplementedError: ETS: tiny datasets (n <= parameter count + 4) are not implemented")
 
@@ -179,10 +182,21 @@ def forecast_run_ets(entry: EntryRef, y: Int, forecast: Int, info: Int, states: 
     _ = xseq_run_glue(entry, XS_ETS, addresses, words, floats)
 
 
+def forecast_run_ets_forms(entry: EntryRef, y: Int, forecast: Int, info: Int, states: Int, final: Int, batch: Int,
+                           n: Int, h: Int, mask: Int, m: Int, stop: Int, forms: List[Int], floats: List[Float64]) raises:
+    """Each series' best of the models `forms` (`XS_ETS_FORMS`): `forecast_run_ets`'s outputs, the model each series
+    keeps in word 9 of its info row. `stop` is the FAST stop's iteration word, -1 the build's."""
+    var addresses: List[Int] = [y, forecast, info, states, final]
+    var words: List[Int] = [batch, n, h, mask, m, stop, len(forms)]
+    for c in range(len(forms)):  # small-loop(the models)
+        words.append(forms[c])
+    _ = xseq_run_glue(entry, XS_ETS_FORMS, addresses, words, floats)
+
+
 def forecast_run_ets_forecast(entry: EntryRef, final: Int, info: Int, forecast: Int, batch: Int, h: Int, trend: Int,
                               season: Int, m: Int) raises:
     """The fit's forecast at another horizon (`XS_ETS_FORECAST`), from its final states and info rows: no
-    estimation, no series read."""
+    estimation, no series read. trend 3: each series has a model of its own, in its info row."""
     var addresses: List[Int] = [final, info, forecast]
     var words: List[Int] = [batch, h, trend, season, m]
     _ = xseq_run_glue(entry, XS_ETS_FORECAST, addresses, words, List[Float64]())

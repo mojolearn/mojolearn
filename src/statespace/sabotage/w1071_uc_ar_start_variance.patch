@@ -1,0 +1,10 @@
+diff --git a/statespace/components.mojo b/statespace/components.mojo
+--- a/statespace/components.mojo
++++ b/statespace/components.mojo
+@@ -226,5 +226,5 @@
+         for k in range(p):
+             var rho = lv[unsafe_offset=k * p + k]
+-            v = sdiv(v, ssub(Float32(1.0), smul(rho, rho)))
++            v = sadd(v, smul(Float32(0.0), rho))  # SABOTAGE w1071-uc-ar-start-variance: the noise's variance for the stationary one
+         gam[unsafe_offset=0] = v
+         for k in range(1, p):

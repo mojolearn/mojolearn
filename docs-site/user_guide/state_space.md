@@ -9,7 +9,7 @@ time-series model `statsmodels`, the hidden Markov models `hmmlearn` and the par
 |---|---|
 | Linear, Gaussian noise | `KalmanFilter`: `filter`, `smooth`, `loglikelihood` |
 | Nonlinear tracking models | `ExtendedKalmanFilter`, `UnscentedKalmanFilter` |
-| Level, trend and seasonal components of a series | `UnobservedComponents` |
+| Level, trend, seasonal, cycle, autoregressive and regression components of a series | `UnobservedComponents` |
 | A hidden state that takes a few discrete values | `GaussianHMM`, `CategoricalHMM` |
 | Any model you can simulate | `ParticleFilter` on `LinearGauss`, `MVLinearGauss`, `StochVol`, `BearingsOnly` or your own `UserStateSpace` |
 
@@ -67,6 +67,26 @@ the same keywords and `return_smoothed_disturbance`; the fitted model then has `
 `smoothed_state_disturbance` in `statsmodels`' layout. A call that asks for none of them does no extra work.
 `ExtendedKalmanFilter` and `UnscentedKalmanFilter` take the name of a built-in transition and observation
 model (`transition_model="constant_velocity"`, `observation_model="position"`) in place of the matrices.
+
+## Structural time series
+
+`UnobservedComponents` splits a series into a level, a trend, seasons, a cycle, an autoregression and the effect of
+regressors, and fits their variances by maximum likelihood:
+
+```python
+t = np.arange(96)
+x = (t % 7 == 0).astype(np.float32)
+y = (20 + 0.1 * t + 3 * np.sin(2 * np.pi * t / 12) + 2 * x).astype(np.float32)
+
+model = mojolearn.UnobservedComponents(
+    y, level="local linear trend", freq_seasonal=[{"period": 12, "harmonics": 2}], exog=x
+).fit()
+print(model.param_names)
+print(model.forecast(steps=3, exog=np.array([0.0, 0.0, 1.0], dtype=np.float32)))
+```
+
+`cycle=True` adds a cycle whose period is estimated, `autoregressive=1` an autoregression. A name such as
+`"random walk"` or `"fixed intercept"` leaves the irregular component out.
 
 ## Hidden Markov models and particle filters
 

@@ -1,0 +1,10 @@
+diff --git a/statespace/statespace_member.mojo b/statespace/statespace_member.mojo
+--- a/statespace/statespace_member.mojo
++++ b/statespace/statespace_member.mojo
+@@ -2052,5 +2052,5 @@
+         slot[].endog = walk_take_f32(x, _UC, "endog")
+     elif block == SS_BLOCK_SPEC:
+-        slot[].spec = walk_take_f32(x, _UC, "model words")
++        slot[].spec = walk_take_f32(x, _UC, "model words"); slot[].spec[UCS_DAMP] = Float32(0.0)  # SABOTAGE w1071-uc-loaded-words-other: a loaded model's cycle is not damped
+     elif block == SS_BLOCK_EXOG:
+         slot[].regressors = walk_take_f32(x, _UC, "exog")

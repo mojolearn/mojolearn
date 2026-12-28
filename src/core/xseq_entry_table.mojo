@@ -27,6 +27,9 @@ the same order (`sequence/ops_impl.mojo` documents each `*_impl`):
   XS_ETS                    a [y, forecast, info, states, final] p [9 or 10]  f [4 or 5]
   XS_ETS_FORECAST           a [final, info, forecast]     p [B, h, trend, season, m]
                             (lane w705b: the forecast at another horizon from the fit's kept final states)
+                            (trend 3: each series has a model of its own, in its info row)
+  XS_ETS_FORMS              a [y, forecast, info, states, final] p [B, n, h, mask, m, stop, C, C forms]  f [4 or 5]
+                            (each series' best of C models: sequence/ets_forms_impl.mojo)
   XS_GARCH                  a [y, params, info, sigma, forecast] p [7 or 9]
   XS_PROPHET_DAYS           a [src, days, info]           p [N, kind]
   XS_PROPHET_FEATURES       a [days, periods, t, frac]    p [N, ns]    f [start, t_scale]
@@ -87,7 +90,8 @@ comptime XS_ARIMA_INTERVAL = 22
 comptime XS_GARCH_MEAN = 23
 comptime XS_GARCH_SCALE = 24
 comptime XS_STL_STRENGTH = 25
-comptime XS_OP_COUNT = 26
+comptime XS_ETS_FORMS = 26
+comptime XS_OP_COUNT = 27
 
 comptime XSEQ_ENTRY_GLUE = 0
 # REMOVED (lane w80-dead-optstep, 2026-12-14): entry 1 of a GPU image's table, the member device store

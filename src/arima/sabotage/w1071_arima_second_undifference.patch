@@ -1,0 +1,20 @@
+diff --git a/arima/host/arima_oracle.mojo b/arima/host/arima_oracle.mojo
+--- a/arima/host/arima_oracle.mojo
++++ b/arima/host/arima_oracle.mojo
+@@ -447,5 +447,5 @@
+                 var x0 = _past_or_step(y, ib, n_in, fc, fb, i - p1 - p2)
+                 var acc = ftz(-x0 + _past_or_step(y, ib, n_in, fc, fb, i - p1))
+-                acc = ftz(acc + _past_or_step(y, ib, n_in, fc, fb, i - p2))
++                acc = ftz(acc)  # SABOTAGE w1071-arima-second-undifference (the host's body)
+                 fc[fb + i] = ftz(ftz(fc[fb + i]) + acc)
+         return
+diff --git a/arima/impl/timeSeries/arima_helpers.mojo b/arima/impl/timeSeries/arima_helpers.mojo
+--- a/arima/impl/timeSeries/arima_helpers.mojo
++++ b/arima/impl/timeSeries/arima_helpers.mojo
+@@ -86,5 +86,5 @@
+             var x1 = _select_read(d_in, in_base, n_in, d_fc, fc_base, i - s0)
+             var x2 = _select_read(d_in, in_base, n_in, d_fc, fc_base, i - s1)
+             var acc = ftz(-x0 + x1)
+-            acc = ftz(acc + x2)
++            acc = ftz(acc)  # SABOTAGE w1071-arima-second-undifference (the device's body)
+             d_fc.unsafe_store(fc_base + i, ftz(cur + acc))

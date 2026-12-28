@@ -1,13 +1,13 @@
 diff --git a/sequence/ets.mojo b/sequence/ets.mojo
 --- a/sequence/ets.mojo
 +++ b/sequence/ets.mojo
-@@ -205,7 +205,8 @@
+@@ -228,7 +228,8 @@
      var pk = phi
      var phistar = phi
      for i in range(h):
 -        var v = fma3(phistar, b, l) if trend else l
 +        # SABOTAGE w699c-ets-level (lane w699c): the forecast's level one higher (the one body of every ETS form)
 +        var v = fma3(phistar, b, add(l, Float32(1.0))) if trend else add(l, Float32(1.0))
+         comptime if MT:
+             v = _nan() if b < Float32(0.0) else mul(l, ets_growth(b, phistar))
          if season != SEAS_N:
-             var s = ld(fin, ETS_FINAL_HEAD + m - 1 - (i % m))
-             v = add(v, s) if season == SEAS_A else mul(v, s)
