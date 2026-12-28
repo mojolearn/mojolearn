@@ -27,6 +27,11 @@ from optimize.ipm_body import opt_ipm_problem, opt_ipm_scratch, opt_ipm_iscratch
 from optimize.words import OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM
 from optimize.milp_body import opt_milp_problem, opt_milp_scratch, opt_milp_iscratch  # operation 9
 from optimize.words import OPT_OP_MILP, WW_DEPTH
+# lane w996: one large problem across the host's workers (the cost rule)
+from optimize.dual_simplex_body import opt_dual_simplex_one
+from optimize.ipm_body import opt_ipm_one
+from optimize.milp_body import opt_milp_one
+from optimize.words import opt_lp_spread
 from optimize.min_body import opt_min_problem, opt_min_scratch
 from optimize.min_body import opt_min_sqp_rows  # lane nf-leftovers-2
 from optimize.words import MW_METHOD, MW_MEQ, MW_MINEQ  # lane nf-leftovers-2
@@ -187,6 +192,43 @@ def optimize_lp64_host(op: Int, a: List[Int], p: List[Int], f: List[Float64]) ra
     var a9 = a[9]
     var pi_addr = Int(words.unsafe_ptr())
     var pf_addr = Int(tolw.unsafe_ptr())
+    if opt_lp_spread(op, n, mub, meq, batch):
+        # lane w996, THE COST RULE (optimize/words.mojo `opt_lp_spread`; the device column takes the same branch,
+        # optimize/lp_spread.mojo): problems this large run one after another, each stage of the method across the
+        # host's workers (the bodies' `opt_*_one[True]`), where the tasks below give a problem one thread. The cells
+        # and their order are the same, so the words are; one compare a call
+        var one = List[UInt64](length=max(per, 1), fill=UInt64(0))
+        var one_i = List[Int32](length=max(iper, 1), fill=Int32(0))
+        var wp = PW(unsafe_from_address=Int(one.unsafe_ptr()))
+        var wq = PI(unsafe_from_address=Int(one_i.unsafe_ptr()))
+        for b in range(batch):  # driver-loop: over the problems of the batch, one after another
+            if op == OPT_OP_DUAL_SIMPLEX:
+                opt_dual_simplex_one[True](b, PW(unsafe_from_address=a0), PW(unsafe_from_address=a1),
+                                           PW(unsafe_from_address=a2), PW(unsafe_from_address=a3),
+                                           PW(unsafe_from_address=a4), PW(unsafe_from_address=a5),
+                                           PW(unsafe_from_address=a6), PW(unsafe_from_address=a7),
+                                           PW(unsafe_from_address=a8), PW(unsafe_from_address=a9),
+                                           PI(unsafe_from_address=pi_addr), PW(unsafe_from_address=pf_addr), wp, wq)
+            elif op == OPT_OP_MILP:
+                opt_milp_one[True](b, PW(unsafe_from_address=a0), PW(unsafe_from_address=a1),
+                                   PW(unsafe_from_address=a2), PW(unsafe_from_address=a3),
+                                   PW(unsafe_from_address=a4), PW(unsafe_from_address=a5),
+                                   PW(unsafe_from_address=a6), PW(unsafe_from_address=a10),
+                                   PW(unsafe_from_address=a7), PW(unsafe_from_address=a8),
+                                   PW(unsafe_from_address=a9), PI(unsafe_from_address=pi_addr),
+                                   PW(unsafe_from_address=pf_addr), wp, wq)
+            else:
+                opt_ipm_one[True](b, PW(unsafe_from_address=a0), PW(unsafe_from_address=a1),
+                                  PW(unsafe_from_address=a2), PW(unsafe_from_address=a3),
+                                  PW(unsafe_from_address=a4), PW(unsafe_from_address=a5),
+                                  PW(unsafe_from_address=a6), PW(unsafe_from_address=a7),
+                                  PW(unsafe_from_address=a8), PW(unsafe_from_address=a9),
+                                  PI(unsafe_from_address=pi_addr), PW(unsafe_from_address=pf_addr), wp, wq)
+        _ = one^
+        _ = one_i^
+        _ = words^
+        _ = tolw^
+        return
 
     def task(u: Int) {imm a0, imm a1, imm a2, imm a3, imm a4, imm a5, imm a6, imm a7, imm a8, imm a9, imm pi_addr,
                       imm pf_addr, imm per, imm iper, imm chunk, imm batch, imm op, imm a10}:

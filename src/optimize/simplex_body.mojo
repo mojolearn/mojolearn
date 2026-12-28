@@ -141,7 +141,36 @@ struct SxLayout(ImplicitlyCopyable, Movable):
 
 @always_inline
 def _layout(rows: Int, cols: Int) -> SxLayout:
-    var s = 0
+    return _layout_at(0, rows, cols)
+
+
+@always_inline
+def lp_width(count: Int) -> Int:
+    """THE CHUNK OF A FOLD (lane w996; docs/plans/OPEN_WORK_0.9.2.md E3): the terms one thread folds of a sum of
+    `count` terms that many device threads share: the least power of two whose square is at least `count`, so a
+    chunk's fold and the fold of the chunks' partial sums are each at most about the square root of the sum. A rule
+    of the count alone. A sum cut this way is THE BLOCKED FOLD: each chunk's terms ascending from +0, then the
+    chunks' partial sums ascending; every column runs these statements, so the words are the same."""
+    var w = 1
+    while w * w < count:  # small-loop(at most 31 doublings)
+        w = w * 2
+    return w
+
+
+@always_inline
+def lp_chunks(count: Int) -> Int:
+    """The chunks of a blocked fold over `count` terms (at least one)."""
+    if count < 1:
+        return 1
+    var w = lp_width(count)
+    return (count + w - 1) // w
+
+
+@always_inline
+def _layout_at(base: Int, rows: Int, cols: Int) -> SxLayout:
+    """`_layout` whose words begin at word `base` of the slice (lane w996: a method that keeps this layout behind
+    words of its own, the interior-point method's crossover, addresses both through one pointer)."""
+    var s = base
     var rhs = s + rows * cols
     var sign = rhs + rows
     var binv = sign + rows
@@ -582,26 +611,43 @@ def lp64_publish(status: Int, nit: Int, w: D64, dua: D64, gap: D64, solver: Int,
     # the residuals b - A x on the caller's data (scipy's slack and con), each row folded ascending
     var m = mub + meq
     for i in range(m):  # native data loop (over the constraint rows)
-        var src = aeqb.unsafe_offset((i - mub) * n)  # no conditional expression between two pointers (nf-integrate-1 trap 1)
-        var bi = D64_ZERO
-        if i < mub:
-            src = aubb.unsafe_offset(i * n)
-            bi = bubb[unsafe_offset=i]
-        else:
-            bi = beqb[unsafe_offset=i - mub]
-        var acc = D64_ZERO
-        for j in range(n):  # native data loop (over row i, ascending)
-            acc = dadd(acc, dmul(src[unsafe_offset=j], xob[unsafe_offset=j]))
-        db[unsafe_offset=m + i] = dcanon(dsub(bi, acc))
+        lp64_row_cell(i, n, mub, meq, aubb, bubb, aeqb, beqb, xob, db)
     # lane w641 (T1 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): scipy's lower / upper (its HiGHS result's
     # residual and marginals of the bounds), after every problem's row block (at batch * 2 m + bidx * 4 n): x - lb,
     # ub - x, then the reduced cost r_j = c_j - sum_i A_ub[i, j] lam_i - sum_k A_eq[k, j] nu_k (lam, nu the row
     # marginals above, d fun / d b) split by its sign: d fun / d lb_j = r_j where r_j > 0, d fun / d ub_j = r_j where
     # r_j < 0, else 0 (NaN unless solved, as the rows' marginals). Every fold ascending; one pass per variable
     for j in range(n):  # native data loop (over the variables)
+        lp64_var_cell(j, status == 0, n, mub, meq, cb, aubb, aeqb, lbb, ubb, xob, db, bnd)
+    lp64_info_cell(status, nit, w, dua, gap, solver, n, cb, xob, ib)
+
+
+@always_inline
+def lp64_row_cell(i: Int, n: Int, mub: Int, meq: Int, aubb: PW, bubb: PW, aeqb: PW, beqb: PW, xob: PW, db: PW):
+    """Row i's residual b_i - (A x)_i into db[m + i], the row folded ascending (lane w996: `lp64_publish`'s own lines,
+    one row a call, so a device thread a row writes what the one thread wrote)."""
+    var m = mub + meq
+    var src = aeqb.unsafe_offset((i - mub) * n)  # no conditional expression between two pointers (nf-integrate-1 trap 1)
+    var bi = D64_ZERO
+    if i < mub:
+        src = aubb.unsafe_offset(i * n)
+        bi = bubb[unsafe_offset=i]
+    else:
+        bi = beqb[unsafe_offset=i - mub]
+    var acc = D64_ZERO
+    for j in range(n):  # native data loop (over row i, ascending)
+        acc = dadd(acc, dmul(src[unsafe_offset=j], xob[unsafe_offset=j]))
+    db[unsafe_offset=m + i] = dcanon(dsub(bi, acc))
+
+
+@always_inline
+def lp64_var_cell(j: Int, solved: Bool, n: Int, mub: Int, meq: Int, cb: PW, aubb: PW, aeqb: PW, lbb: PW, ubb: PW,
+                  xob: PW, db: PW, bnd: PW):
+    """Variable j's four words of the bounds' block (`lp64_publish`'s own lines, one variable a call)."""
+    if True:  # (one level in: these lines keep the form the fault arm t1_bound_marginals_swapped.patch names)
         bnd[unsafe_offset=j] = dcanon(dsub(xob[unsafe_offset=j], lbb[unsafe_offset=j]))
         bnd[unsafe_offset=n + j] = dcanon(dsub(ubb[unsafe_offset=j], xob[unsafe_offset=j]))
-        if status == 0:
+        if solved:
             var r = cb[unsafe_offset=j]
             for i in range(mub):  # native data loop (over the inequality rows, ascending)
                 r = dsub(r, dmul(aubb[unsafe_offset=i * n + j], db[unsafe_offset=i]))
@@ -613,6 +659,11 @@ def lp64_publish(status: Int, nit: Int, w: D64, dua: D64, gap: D64, solver: Int,
         else:
             bnd[unsafe_offset=2 * n + j] = D64_NAN
             bnd[unsafe_offset=3 * n + j] = D64_NAN
+
+
+@always_inline
+def lp64_info_cell(status: Int, nit: Int, w: D64, dua: D64, gap: D64, solver: Int, n: Int, cb: PW, xob: PW, ib: PW):
+    """fun (the costs against x, ascending) and the info row (`lp64_publish`'s own lines)."""
     var fun = D64_ZERO
     for j in range(n):  # native data loop (over the variables, ascending)
         fun = dadd(fun, dmul(cb[unsafe_offset=j], xob[unsafe_offset=j]))

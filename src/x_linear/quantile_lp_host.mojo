@@ -16,8 +16,9 @@ and the bodies take (their argument form), each formed from a list this function
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from optimize.simplex_body import PW, PI, opt_simplex_problem
-from optimize.dual_simplex_body import opt_dual_simplex_problem
-from optimize.ipm_body import opt_ipm_problem
+from optimize.dual_simplex_body import opt_dual_simplex_one, opt_dual_simplex_problem
+from optimize.ipm_body import opt_ipm_one, opt_ipm_problem
+from x_linear.quantile_lp import qlp_spread  # lane w996
 from optimize.words import LI_LEN
 from x_decomp.ops import FP
 from x_linear.quantile_lp import (
@@ -82,10 +83,19 @@ def quantile_lp_fit_host(x: FP, y: FP, n: Int, d: Int, ip: List[Int32], fp: List
     qlp_cost(y, n, p, fi, sw, fp[QLP_FP_QUANTILE], fp[QLP_FP_ALPHA], cp, lp, up)
     # the method is chosen here, once per fit. The program has no inequality row (m_ub = 0): the equality rows'
     # pointers stand in for that block and are never read through it
+    # lane w996: a program above the optimize family's cost rule (`qlp_spread`) runs each stage of the method across
+    # the host's workers (the bodies' `opt_*_one[True]`), as the device column runs it on every device thread; the
+    # cells and their order are the same, so the words are
+    var spread = qlp_spread(method, n, nv)
     if method == QLP_IPM:
-        opt_ipm_problem(0, cp, ap, bp, ap, bp, lp, up, xp, dp, np, pw, pf, wp, ip2)
+        if spread:
+            opt_ipm_one[True](0, cp, ap, bp, ap, bp, lp, up, xp, dp, np, pw, pf, wp, ip2)
+        else:
+            opt_ipm_problem(0, cp, ap, bp, ap, bp, lp, up, xp, dp, np, pw, pf, wp, ip2)
     elif method == QLP_PRIMAL:
         opt_simplex_problem(0, cp, ap, bp, ap, bp, lp, up, xp, dp, np, pw, pf, wp, ip2)
+    elif spread:
+        opt_dual_simplex_one[True](0, cp, ap, bp, ap, bp, lp, up, xp, dp, np, pw, pf, wp, ip2)
     else:
         opt_dual_simplex_problem(0, cp, ap, bp, ap, bp, lp, up, xp, dp, np, pw, pf, wp, ip2)
     qlp_unpack(xp, np, d, p, fi, res)

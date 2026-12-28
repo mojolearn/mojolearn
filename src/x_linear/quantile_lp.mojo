@@ -45,6 +45,7 @@ from optimize.dual_simplex_body import opt_dual_simplex_scratch, opt_dual_simple
 from optimize.ipm_body import opt_ipm_scratch, opt_ipm_iscratch
 from optimize.words import SW_N, SW_MUB, SW_MEQ, SW_BATCH, SW_MAX_ITER, SW_LEN, LI_LEN, LI_STATUS, LI_ITER
 from optimize.words import OPT_WS_WORDS, LI_SOLVER
+from optimize.words import OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM, opt_lp_spread  # lane w996: the cost rule
 from x_decomp.ops import FP, ld, st
 
 #: the solver words' codes (core/schema/xlinear.json QuantileRegressor `solver`, parameter word 6): 0 is 'admm'
@@ -90,6 +91,16 @@ def qlp_method(solver: Int) -> Int:
     if solver == QLP_HIGHS:
         return QLP_DUAL
     return solver
+
+
+def qlp_spread(method: Int, n: Int, nv: Int) -> Bool:
+    """Whether the fit's one program (n equality rows, nv columns) is above the optimize family's cost rule
+    (optimize/words.mojo `opt_lp_spread`: from the program's sizes alone), so that its stages run on every device
+    thread, or across the host's workers, where below it the whole solve is one thread's (lane w996;
+    docs/plans/OPEN_WORK_0.9.2.md E3). The primal simplex method keeps one thread. The words are the same either way."""
+    if method == QLP_PRIMAL:
+        return False
+    return opt_lp_spread(OPT_OP_IPM if method == QLP_IPM else OPT_OP_DUAL_SIMPLEX, nv, 0, n, 1)
 
 
 @always_inline
