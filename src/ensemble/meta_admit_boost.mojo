@@ -836,7 +836,7 @@ def _admit_bagging(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
             var asked = String("fit and predict as a classifier")
             if not classifier:
                 asked = String("fit and predict as a regressor")
-            _unserved(nested, e, "it has no " + asked)
+            _unserved(nested, e, "it does not " + asked)
         var batched = _may_be_batched(nested[0], words)
         var image_bins = False
         if batched:
@@ -969,7 +969,7 @@ def _admit_ada(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
             var asked = String("fit with sample_weight, predict, export and import as a classifier")
             if not classifier:
                 asked = String("fit, predict, export and import as a regressor")
-            _unserved(nested, e, "it has no " + asked)
+            _unserved(nested, e, "it does not " + asked)
         if not _tree_family(nested[0].plan.family):
             return _admit_boosted_units(e.kind, count, seed, rate, loss_code, nested)
         # the first round's clone (`_validated_clone(base, template, _sub_seed(seed, 0))`): its seed in the words
