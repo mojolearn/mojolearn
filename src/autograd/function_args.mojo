@@ -111,8 +111,13 @@ comptime FN_ARG_WRITTEN = 7
 comptime FN_ARG_WRITTEN_ITEM = 8
 comptime FN_ARG_PAIRS = 9
 comptime FN_ARG_STATE_HELD = 10
+#: lane w1026: a WIDE VALUE of a rule's program (autograd/wide.mojo: a float64 a number in two float32 words, a last axis
+#: of 2), read by the function as the float64 array it is, without that axis: the same words, no copy, no rounding
+#: ({"@input": i, "@wide": true}). A marked form: only a node inside a rule's program has one
+comptime FN_ARG_WIDE = 11
 comptime FN_INPLACE_MARK = "@inplace"
 comptime FN_COMPLEX_MARK = "@complex"
+comptime FN_WIDE_MARK = "@wide"
 #: capi MOJOLEARN_X_TABLE, MOJOLEARN_COLUMN_NUMBERS and the words of a table, a column piece and a strided descriptor
 #: (core/admission_table.mojo TABLE_X, TABLE_COLUMN_NUMBERS; core/admission_array.mojo ADMIT_STRIDED_WORDS), restated: the
 #: table's admission is no part of a session
@@ -378,6 +383,13 @@ def _one_array(who: String, key: String, doc: JsonDoc, node: Int, mut keys: List
                     + "\"@complex\" stand beside \"@input\" with the value true, or are left out")
             var one = _input_number(who, key, doc, mark, args.used)
             _entry(key, one, FN_ARG_WRITTEN if written >= 0 else FN_ARG_PAIRS, 0, keys, inputs, args)
+            return
+        # lane w1026: a wide value of a rule's program, read as the float64 array it is (on the way that found neither
+        # of the two marks above: a plain tensor and the marks before it pay nothing)
+        var wide = json_member(doc, node, FN_WIDE_MARK)
+        if wide >= 0 and json_kind(doc, wide) == JSON_TRUE:
+            var one = _input_number(who, key, doc, mark, args.used)
+            _entry(key, one, FN_ARG_WIDE, 0, keys, inputs, args)
             return
     if mark >= 0 and text >= 0 and json_count(doc, node) == 2 and json_kind(doc, text) == JSON_STRING:
         var one = _input_number(who, key, doc, mark, args.used)

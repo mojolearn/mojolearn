@@ -35,6 +35,11 @@ them. CARE: everything here runs once per function node and set of shapes, when 
 runs per call or per element. No state."""
 from std.collections.string import atof
 from std.sys.compile import is_defined
+from std.memory import bitcast  # (lane w1026: a number's float64 word, for a wide constant)
+from autograd.wide import (
+    OPS_WIDE, WIDE_WIDEN, WIDE_NARROW, WIDE_CONST, WIDE_BINARY, WIDE_UNARY, WIDE_WHERE, WIDE_FIELD, WIDE_ADD, WIDE_SUB,
+    WIDE_MUL, WIDE_DIV, WIDE_POW, WIDE_COMPARE, WIDE_EXP, WIDE_LOG, WIDE_SQRT, WIDE_ABS, WIDE_SIGN, WIDE_FLOOR,
+)
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT,
 )
@@ -80,6 +85,7 @@ comptime _OPS_COS = 62
 comptime _OPS_SIGN = 63
 comptime _OPS_POW = 65
 comptime _OPS_WHERE = 68
+comptime _OPS_EXPAND = 71  # (lane w1026: an input repeated to the answer's extents before it is widened)
 comptime _OPS_COMPARE = 69
 comptime _OPS_LGAMMA = 240
 comptime _OPS_DIGAMMA = 241
@@ -227,10 +233,16 @@ struct RuleGraph(Movable):
     #: what every library function called here is given besides its own arguments: the device the node asked for, or nothing
     #: (as RuleProgram.tail of autograd/function_rule_kit.mojo; no part of a node, so `put` and `_row_name` do not see it)
     var tail: String
+    #: lane w1026 (lane w915a's need 4): THE FLOAT64 WIDTH. The graph's operations are written as wide ones
+    #: (autograd/wide.mojo): float64 from the rule's inputs, through the library's functions (which compute in float64),
+    #: to ONE rounding of each value the rule gives. A rule's own choice (the quantiles' and summaries': their
+    #: derivatives are differences of function values); False for every other, whose program is the float32 one it was
+    var wide: Bool
 
     def __init__(out self):
         self.nodes = List[RuleNode]()
         self.tail = String("")
+        self.wide = False
 
     def put(mut self, var node: RuleNode) -> Int:
         """The node's index; a node equal to an earlier one is that one."""
@@ -915,11 +927,215 @@ def _to_shape(mut p: OpsProgram, at: Int, have: ShapeN, want: ShapeN) -> Int:
     return rule_unary(p, _OPS_RESHAPE_N, x, dims)
 
 
+# ------------------------------------------------------------------------------------------------ the float64 width
+def _wide_node(mut p: OpsProgram, args: List[Int], ints: List[Int]) -> Int:
+    """One node of the wide operation (autograd/wide.mojo OPS_WIDE)."""
+    return rule_node(p, OPS_WIDE, args, ints, List[Float32]())
+
+
+def _wide_const(mut p: OpsProgram, value: Float64) -> Int:
+    """The number `value` as one wide value: its float64 word as two int32 (no float32 holds it)."""
+    var word = Int(bitcast[DType.int64](value))
+    var low = word & 4294967295
+    var high = (word >> 32) & 4294967295
+    if low >= 2147483648:
+        low -= 4294967296
+    if high >= 2147483648:
+        high -= 4294967296
+    var ints: List[Int] = [WIDE_CONST, low, high]
+    return _wide_node(p, List[Int](), ints)
+
+
+def _wide_extents(p: OpsProgram, ref_of: List[Int]) -> List[Int]:
+    """The extents every array of a wide program is repeated to: NumPy's broadcast of the program's inputs (the answer's
+    own extents wherever the incoming gradient or the answer is one of them, as in every gradient)."""
+    var dims = List[Int]()
+    for s in range(len(ref_of)):  # small-loop(the node's inputs, the answer and the gradient)
+        if ref_of[s] < 0:
+            continue
+        ref have = p.in_shapes[ref_of[s]]
+        while len(dims) < have.ndim:
+            dims.insert(0, 1)
+        var lead = len(dims) - have.ndim
+        for k in range(have.ndim):  # small-loop(the tensor's axes: at most 8)
+            if have.d[k] != 1:
+                dims[lead + k] = have.d[k]
+    return dims^
+
+
+def _to_answer(mut p: OpsProgram, v: Int, have: ShapeN, dims: List[Int]) -> Int:
+    """The array v, of shape `have`, repeated to the answer's extents `dims` (NumPy's broadcast, which the function made
+    of its arrays): its axes lined up from the last, then expanded. v itself where it has those extents."""
+    var lead = len(dims) - have.ndim
+    var same = lead == 0
+    if same:
+        for k in range(len(dims)):  # small-loop(the tensor's axes: at most 8)
+            same = same and have.d[k] == dims[k]
+    if same or lead < 0 or len(dims) == 0:
+        return v
+    var lined: List[Int] = [0]  # (the reshape's mode, then its extents)
+    for k in range(len(dims)):  # small-loop(as above)
+        lined.append(1 if k < lead else have.d[k - lead])
+    var shaped = rule_unary(p, _OPS_RESHAPE_N, v, lined)
+    var args: List[Int] = [shaped]
+    return rule_node(p, _OPS_EXPAND, args, dims, List[Float32]())
+
+
+def _wide_binary_of(op: Int) -> Int:
+    """The wide operation of two values a session code names, -1 for none."""
+    if op == _OPS_ADD:
+        return WIDE_ADD
+    if op == _OPS_SUB:
+        return WIDE_SUB
+    if op == _OPS_MUL:
+        return WIDE_MUL
+    if op == _OPS_DIV:
+        return WIDE_DIV
+    if op == _OPS_POW:
+        return WIDE_POW
+    return -1
+
+
+def _wide_unary_of(op: Int) -> Int:
+    """The wide operation of one value a session code names, -1 for none."""
+    if op == _OPS_EXP:
+        return WIDE_EXP
+    if op == RULE_OPS_LOG:
+        return WIDE_LOG
+    if op == _OPS_SQRT:
+        return WIDE_SQRT
+    if op == RULE_OPS_ABS:
+        return WIDE_ABS
+    if op == _OPS_SIGN:
+        return WIDE_SIGN
+    if op == _OPS_FLOOR:
+        return WIDE_FLOOR
+    return -1
+
+
+def _write_wide(g: RuleGraph, used: List[Bool], slots: List[Int], ref_of: List[Int], ids_ref: List[Bool],
+                mut p: OpsProgram) raises -> List[Int]:
+    """`_write_nodes` in THE FLOAT64 WIDTH (lane w1026; `RuleGraph.wide`, autograd/wide.mojo): by node, its WIDE value in
+    `p`. The same graph and the same order of nodes; what differs is the width each is computed in:
+      an input             repeated to the answer's extents (float32, as the function broadcast it), then widened: exact
+      a number             its float64 word (the float32 program rounded 0.5772156649015329 to seven digits)
+      + - * / pow, a comparison, where, exp, log, sqrt, abs, sign, floor
+                           the wide operation of that name
+      a library function   given its wide arguments as the float64 arrays they are ("@wide"), and its answer taken as
+                           the wide value its own float64 words are (WIDE_FIELD): no rounding on either side
+      lgamma, digamma      the library's special.gammaln and special.digamma, in float64 (the session's own are
+                           float32 kernels)
+      sigmoid, tanh, softplus, erf, sin, cos
+                           the session's float32 operation between a rounding and a widening: no float64 word of them
+                           is a session operation, and no row whose derivative is a difference reads them
+    A caller takes a value by `_rounded`, its ONE rounding to float32. Once per node bound."""
+    var count = len(g.nodes)
+    var at = List[Int](length=max(count, 1), fill=-1)
+    var raw = List[Int](length=max(count, 1), fill=-1)  # a call's own tensor, which a part of it is asked of
+    var widened = List[Int](length=len(ref_of), fill=-1)  # by slot: an input's wide value, made once
+    var one: List[Int] = [1]
+    var no_words = List[Int]()
+    var no_floats = List[Float32]()
+    var widen: List[Int] = [WIDE_WIDEN]
+    var narrow: List[Int] = [WIDE_NARROW]
+    var field: List[Int] = [WIDE_FIELD]
+    var extents = _wide_extents(p, ref_of)
+    for k in range(count):  # small-loop(one rule's nodes, each after its operands)
+        if not used[k]:
+            continue
+        ref node = g.nodes[k]
+        if node.op == _G_INPUT:
+            var slot = slots[node.ints[0]]
+            if widened[slot] < 0:
+                var v = ref_of[slot]
+                if ids_ref[slot]:
+                    # an integer tensor's values: where's promotion (the taken side is every element)
+                    var ones: List[Float32] = [Float32(1)]
+                    var zeros: List[Float32] = [Float32(0)]
+                    var yes = rule_node(p, _OPS_FULL, no_words, one, ones)
+                    var no = rule_node(p, _OPS_FULL, no_words, one, zeros)
+                    var picked: List[Int] = [yes, ref_of[slot], no]
+                    v = rule_node(p, _OPS_WHERE, picked, no_words, no_floats)
+                var given: List[Int] = [_to_answer(p, v, p.in_shapes[ref_of[slot]], extents)]
+                widened[slot] = _wide_node(p, given, widen)
+            at[k] = widened[slot]
+        elif node.op == RULE_G_NUMBER:
+            at[k] = _wide_const(p, node.value)
+        elif node.op == _G_NAMED:
+            at[k] = at[node.ints[0]]
+        elif node.op == _G_CALL or node.op == _OPS_LGAMMA or node.op == _OPS_DIGAMMA:
+            var args = List[Int]()
+            var path = node.text.copy()
+            var keys = node.keys.copy()
+            var extra = node.extra.copy()
+            if node.op == _OPS_DIGAMMA:
+                path = String("special.digamma")
+                keys.append(String("z"))
+            elif node.op == _OPS_LGAMMA:
+                path = String("special.gammaln")
+                keys.append(String("x"))
+            for j in range(len(node.args)):  # small-loop(one node's operands)
+                args.append(at[node.args[j]])
+            var text = String("{")
+            for j in range(len(args)):  # small-loop(one call's arrays)
+                if j > 0:
+                    text += ", "
+                text += "\"" + keys[j] + "\": {\"@input\": " + String(j) + ", \"@wide\": true}"
+            text += extra + g.tail + "}"
+            raw[k] = rule_node(p, OPS_FUNCTION, args, fn_node_words(path, text), no_floats)
+            var made: List[Int] = [raw[k]]
+            at[k] = _wide_node(p, made, field)
+        elif node.op == RULE_G_PART:
+            var called: List[Int] = [raw[node.args[0]]]
+            raw[k] = rule_node(p, OPS_FUNCTION_OUTPUT, called, node.ints, no_floats)
+            var made: List[Int] = [raw[k]]
+            at[k] = _wide_node(p, made, field)
+        elif node.op == _OPS_MUL and g.nodes[node.args[0]].op == RULE_G_NUMBER:
+            # (a product's number is no node of its own in the float32 program: the scale operation's word)
+            var pair: List[Int] = [_wide_const(p, g.nodes[node.args[0]].value), at[node.args[1]]]
+            var kind: List[Int] = [WIDE_BINARY, WIDE_MUL]
+            at[k] = _wide_node(p, pair, kind)
+        else:
+            var args = List[Int]()
+            for j in range(len(node.args)):  # small-loop(one node's operands)
+                args.append(at[node.args[j]])
+            var both = _wide_binary_of(node.op)
+            var alone = _wide_unary_of(node.op)
+            if both >= 0:
+                var kind: List[Int] = [WIDE_BINARY, both]
+                at[k] = _wide_node(p, args, kind)
+            elif node.op == _OPS_COMPARE:
+                var kind: List[Int] = [WIDE_BINARY, WIDE_COMPARE, node.ints[0]]
+                at[k] = _wide_node(p, args, kind)
+            elif node.op == _OPS_WHERE:
+                var kind: List[Int] = [WIDE_WHERE]
+                at[k] = _wide_node(p, args, kind)
+            elif alone >= 0:
+                var kind: List[Int] = [WIDE_UNARY, alone]
+                at[k] = _wide_node(p, args, kind)
+            else:
+                var rounded: List[Int] = [_wide_node(p, args, narrow)]
+                var made: List[Int] = [rule_node(p, node.op, rounded, node.ints, no_floats)]
+                at[k] = _wide_node(p, made, widen)
+    return at^
+
+
+def _rounded(g: RuleGraph, mut p: OpsProgram, at: List[Int], k: Int) -> Int:
+    """Node k's value as the float32 tensor a program gives: itself, or (the float64 width) its one rounding."""
+    if not g.wide:
+        return at[k]
+    var args: List[Int] = [at[k]]
+    var kind: List[Int] = [WIDE_NARROW]
+    return _wide_node(p, args, kind)
+
+
 def _write_nodes(g: RuleGraph, used: List[Bool], slots: List[Int], ref_of: List[Int], ids_ref: List[Bool],
                  mut p: OpsProgram) raises -> List[Int]:
     """The nodes `used` marks as nodes of `p`; by node, its value there. `ref_of`: by slot the program's input; `ids_ref`:
     whether that input holds whole numbers. (lane w893: `rule_finish`'s own loop, the same statements, so that a rule's
     condition is written by the body its gradient is: `rule_condition`.) Once per node bound."""
+    if g.wide:
+        return _write_wide(g, used, slots, ref_of, ids_ref, p)  # lane w1026: the same graph in float64
     var count = len(g.nodes)
     var at = List[Int](length=max(count, 1), fill=-1)
     var values = List[Int](length=len(ref_of), fill=-1)  # by slot: an ids input's values, made once
@@ -1024,7 +1240,7 @@ def rule_finish(g: RuleGraph, slots: List[Int], grads: List[Int], in_shapes: Lis
             var nothing = _zeros(backward, in_shapes[i])
             rule_output(backward, nothing, in_shapes[i])
         else:
-            var summed = _to_shape(backward, at[grads[i]], out_shape, in_shapes[i])
+            var summed = _to_shape(backward, _rounded(g, backward, at, grads[i]), out_shape, in_shapes[i])
             rule_output(backward, summed, in_shapes[i])
     var answer_zeros = _zeros(backward, out_shape)
     rule_output(backward, answer_zeros, out_shape)
@@ -1062,7 +1278,7 @@ def rule_condition(g: RuleGraph, worst: Int, slots: List[Int], in_shapes: List[S
     rule_input(p, out_shape, False)
     var at = _write_nodes(g, used, slots, ref_of, ids_ref, p)
     var nothing = _zeros(p, out_shape)
-    var pair: List[Int] = [nothing, at[worst]]
+    var pair: List[Int] = [nothing, _rounded(g, p, at, worst)]
     var whole = rule_node(p, _OPS_ADD, pair, List[Int](), List[Float32]())
     if out_shape.ndim > 0:
         var axes: List[Int] = [0]  # (keepdims 0, then the axes)

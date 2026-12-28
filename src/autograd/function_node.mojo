@@ -124,7 +124,7 @@ from core.verify_c import (
 )
 from autograd.function_args import (
     FnArgs, fn_array_marker, fn_array_argument, fn_value_marker, fn_value_argument, FN_ARG_CONST, FN_NEW_MARK,
-    FN_STATE_MARK, FN_ARG_WRITTEN, FN_ARG_WRITTEN_ITEM, FN_ARG_PAIRS, FN_ARG_STATE_HELD, FN_ARG_MARKED,
+    FN_STATE_MARK, FN_ARG_WRITTEN, FN_ARG_WRITTEN_ITEM, FN_ARG_PAIRS, FN_ARG_STATE_HELD, FN_ARG_MARKED, FN_ARG_WIDE,
 )
 from autograd.function_bind import (
     FnBinding, FnBlock, FnSignature, PATH_FUNCTION, fn_bind, fn_signature, fn_member_call, fn_member_signature,
@@ -502,7 +502,7 @@ def fn_plan_marks(mut plan: FnPlan) raises:
         if form < FN_ARG_MARKED:
             continue
         plan.special |= FN_SP_MARKED
-        if form == FN_ARG_STATE_HELD:
+        if form == FN_ARG_STATE_HELD or form == FN_ARG_WIDE:  # (lane w1026: a wide value is lent, written nowhere)
             continue
         if plan.member.kind != MEMBER_NONE:
             raise Error("TypeError: Session.function: " + plan.name + ": argument '" + plan.array_keys[k] + "' is marked "

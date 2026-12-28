@@ -221,6 +221,8 @@ from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
 # lane w877 end
 from autograd.row_adjoint import OPS_ROW_ADJOINT, row_adjoint  # lane w886: softmax's and logsumexp's one derivative
 from autograd.pair_adjoint import OPS_PAIR_ADJOINT, pair_adjoint  # lane w1026: a table of distances' backward in m n memory
+from autograd.wide import OPS_WIDE, WIDE_WIDEN, WIDE_FIELD, wide_op  # lane w1026: a rule's operations in float64
+from autograd.function_args import FN_ARG_WIDE  # lane w1026: a wide value lent as the float64 array it is
 # gnn-edge-1 begin: nn_conv, dmpnn, mesh_block (session codes 300..309, autograd/gnn_edge.mojo)
 from autograd.gnn_edge import OPS_GNN_FIRST, OPS_GNN_LAST, OPS_GNN_DMPNN, gnn_session_op
 from autograd.gnn_rules import GnnIndexCache
@@ -475,6 +477,13 @@ comptime _FN_LAYOUT_BITS = 64
 #: lane w883: folded into a binding's signature for the refusal a solver's call takes when it does not meet its rule's
 #: conditions (`_function_graph`): the rule's own binding of the same shapes keeps the signature itself
 comptime _FN_REFUSED_SIGNATURE = 0x5DEECE66D
+
+
+def _field_words(f: ResultArray, resident: Bool) -> FP:
+    """The first word of a RESULT field that holds an element, as the executor's pointer: its device words where it lives
+    on the session's device (`resident`), else its host bytes. The one place the session makes a pointer of a field's
+    address (lane w1026: `_function_tensor`'s own line, moved here so that `_wide_field` reads a field by the same one)."""
+    return FP(unsafe_from_address=f.device_word(0) if resident else Int(f.data.unsafe_ptr()))
 
 
 def _function_signature(start: Int, sh: ShapeN) -> Int:
@@ -2686,6 +2695,14 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                         raise Error("ValueError: ops: the operands of this operation must be floating-point tensors")
                 var folded = pair_adjoint(self.tape, self.ex, x, ints, fs)
                 return self._add(folded, 0, False, 0)
+            if code == OPS_WIDE:  # lane w1026: a rule's elementwise operations in float64; after every other test
+                if len(ints) >= 1 and ints[0] == WIDE_FIELD:
+                    return self._wide_field(hs, x)
+                for j in range(len(hs)):  # small-loop(at most three operand handles)
+                    if self.int_words[self._slot(hs[j])]:
+                        raise Error("ValueError: ops: the operands of this operation must be floating-point tensors")
+                var wide = wide_op(self.tape, self.ex, x, ints)
+                return self._add(wide, 0, False, 0)
             raise Error("ops: unknown operation code " + String(code))
         if n >= 1 and _keeps_shape(code):
             # elementwise and row-wise ops keep x's full shape (a free view
@@ -6800,6 +6817,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 self._function_lend_form(plan, k, hs, x, rec, lent, block)
             elif form == FN_ARG_PAIRS:
                 self._function_lend_pairs(plan, k, hs, x, rec, lent, block)
+            elif form == FN_ARG_WIDE:
+                self._function_lend_wide(plan, k, hs, x, rec, lent, block)
             elif form == FN_ARG_STATE_HELD:
                 # the state is the plan's own, an object of the caller's given as the estimator
                 # (autograd/member_node.mojo `member_plan_read`): no input of the node names it
@@ -6962,6 +6981,36 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                                 dims)
         else:
             block.add(plan.array_keys[k], v.address, dtype, dims)
+
+    def _function_lend_wide(
+        mut self, plan: FnPlan, k: Int, hs: List[Int], x: List[Tensor], mut rec: FnRecord, mut lent: FnLending,
+        mut block: CArrayBlock
+    ) raises:
+        """Lane w1026: array argument `k`, a WIDE VALUE of a rule's program (autograd/wide.mojo: a float64 a number in two
+        float32 words, a last axis of 2; {"@input": i, "@wide": true}), read by the function as the float64 array it is,
+        without that axis: the same words, as they lie, no copy, no cast and no rounding, on every column the same
+        statements (`_function_lend_pairs`' way, of one float64 for a pair of float32). A device session lends the
+        words where they lie to a function that reads float64 there, else one download of them as they are. Once per
+        such array per call."""
+        var i = plan.array_inputs[k]
+        # THE one lending path (`_function_lend`). Its test of a tensor's float32 words on the device is the function's
+        # float64 here: the float32 bit is set from the float64 one
+        var reads = plan.reads(k) & ~((1 << MEMBER_F32) | (1 << MEMBER_F64))
+        if (plan.reads(k) & (1 << MEMBER_F64)) != 0:
+            reads |= 1 << MEMBER_F32
+        var v = self._function_lend(i, hs, x, plan.array_keys[k], reads, rec, lent)
+        var dims = v.dims.copy()
+        var rank = len(dims)
+        if v.dtype != MEMBER_F32 or rank < 1 or dims[rank - 1] != 2:
+            raise Error("TypeError: Session.function: " + plan.name + ": argument '" + plan.array_keys[k]
+                        + "' is marked \"@wide\": it must be a wide value of a rule's program (float32 words whose last "
+                        + "axis is 2), got shape " + shape_text(self.shapes[self._slot(hs[i])]))
+        _ = dims.pop()
+        if v.on_device:
+            block.add_described(plan.array_keys[k], device_lend_record(v.address, MEMBER_F64, dims),
+                                device_lend_word(MEMBER_F64), dims)
+        else:
+            block.add(plan.array_keys[k], v.address, MEMBER_F64, dims)
 
     # lane w887 begin: AN ESTIMATOR AS A NODE (autograd/member_node.mojo, module note): the state a call is given, the
     # state it takes over, and what its answer depends on. Reached by an estimator node only.
@@ -7264,7 +7313,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var resident = f.on_device()  # lane w880: the function answered on this session's device
         var source = dummy_ptr()  # the field's words, alive in the RESULT the record holds until the graph is reset
         if f.count() > 0:
-            source = FP(unsafe_from_address=f.device_word(0) if resident else Int(f.data.unsafe_ptr()))
+            source = _field_words(f, resident)
         var t: Tensor
         if resident == Self.E.IS_DEVICE and (form == FN_T_FLOAT or form == FN_T_IDS) and f.count() > 0:
             rec.out_kinds[k] = FN_OUT_ALIAS
@@ -7296,6 +7345,47 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var h = self._add(t, 0, False, 0)
         self.int_words[self._slot(h)] = form == FN_T_IDS or form == FN_T_IDS_CAST
         return h
+
+    def _wide_field(mut self, hs: List[Int], x: List[Tensor]) raises -> Int:
+        """Lane w1026, OPS_WIDE's kind WIDE_FIELD (autograd/wide.mojo): the tensor a function node answered, as WIDE
+        VALUES. Where the function answered float64, its field's own words are the wide values: on the session's own
+        column a tensor over them (no copy, no rounding: a host field of a host session, a device field of a device
+        session, named for the executor as `_function_tensor` names one), and a host field of a device session by ONE
+        upload of its words as they are, counted in the node's record. Any other answer (float32, or a tensor no function
+        made) is its float32 words widened, which is exact. Once per function node inside a wide chain."""
+        if len(hs) != 1:
+            raise Error("ValueError: ops: a wide field takes the tensor a function node answered")
+        var slot = self._slot(hs[0])
+        if self.int_words[slot]:
+            raise Error("ValueError: ops: the operands of this operation must be floating-point tensors")
+        var ri = self.fnn.record_of(slot, self.generation[slot])
+        if ri >= 0:
+            var o = self.fnn.records[ri].outs[self.fnn.output_of(slot)]
+            if o.result != 0:
+                ref f = result_at(o.result)[].arrays[o.field]
+                # (a device field of a HOST session is not read here: its float32 tensor, fetched as every such output
+                # is, is widened below)
+                if fn_field_dtype(f) == MEMBER_F64 and f.count() > 0 and (Self.E.IS_DEVICE or not f.on_device()):
+                    var dims = fn_tensor_shape(f).dims()
+                    dims.append(2)
+                    var words = 2 * f.count()
+                    var resident = f.on_device()
+                    var source = _field_words(f, resident)
+                    var held = source
+                    comptime if Self.E.IS_DEVICE:
+                        if resident:
+                            if Int(source) not in self.fnn.records[ri].adopted:
+                                fn_adopt(self.ex, source, words)
+                                self.fnn.records[ri].adopted.append(Int(source))
+                        else:
+                            held = self.tape.reserve(self.ex, words)
+                            self.ex.upload(held, source, words)
+                            self.fnn.records[ri].uploads += 1
+                    var wide = self.tape.variable_nd(self.ex, held, ShapeN.of(dims), False)
+                    return self._add(wide, 0, False, 0)
+        var kinds: List[Int] = [WIDE_WIDEN]
+        var widened = wide_op(self.tape, self.ex, x, kinds)
+        return self._add(widened, 0, False, 0)
 
     def _function_output[nested: Bool = False](
         mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]

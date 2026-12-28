@@ -275,6 +275,8 @@ from sequence.prophet import (
 )
 # lane w1026: the backward of a table of distances (autograd/pair_adjoint_ops.mojo), 7790..7809
 from autograd.pair_adjoint_ops import OP_PAJ_FIRST, OP_PAJ_LAST, apply_pair_adjoint
+# lane w1026: a rule's elementwise operations in float64 (autograd/wide_ops.mojo), 7810..7829
+from autograd.wide_ops import OP_WIDE_FIRST, OP_WIDE_LAST, apply_wide
 
 
 @always_inline
@@ -969,3 +971,7 @@ def apply[OP: Int](t: Int, a: Args):
     elif OP >= OP_PAJ_FIRST and OP <= OP_PAJ_LAST:
         comptime assert OP_PAJ_FIRST > OP_PGR_LAST, "pair adjoint opcode range overlaps another family"
         apply_pair_adjoint[OP](t, a)
+    # a rule's elementwise operations in float64 (autograd/wide_ops.mojo), 7810..7829, after every other range
+    elif OP >= OP_WIDE_FIRST and OP <= OP_WIDE_LAST:
+        comptime assert OP_WIDE_FIRST > OP_PAJ_LAST, "wide opcode range overlaps another family"
+        apply_wide[OP](t, a)

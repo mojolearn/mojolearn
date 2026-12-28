@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_expr.mojo b/autograd/function_rules_expr.mojo
+--- a/autograd/function_rules_expr.mojo
++++ b/autograd/function_rules_expr.mojo
+@@ -944,3 +944,3 @@
+         high -= 4294967296
+-    var ints: List[Int] = [WIDE_CONST, low, high]
++    var ints: List[Int] = [WIDE_CONST, high, low]  # SABOTAGE w1026-wide-const-words (lane w1026): a wide constant's two words the other way round
+     return _wide_node(p, List[Int](), ints)
