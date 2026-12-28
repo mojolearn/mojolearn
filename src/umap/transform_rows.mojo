@@ -29,7 +29,7 @@ code raised; `tr_raise` turns a code into that message.
 """
 from std.memory import bitcast
 
-from checks.fixture_rng import splitmix64
+from core.splitmix64 import splitmix64
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add
 from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 from core.soft_f64 import (

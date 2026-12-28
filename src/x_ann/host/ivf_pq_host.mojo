@@ -12,7 +12,7 @@ from cluster.impl.kmeans_params import INIT_KMEANS_PLUS_PLUS, METRIC_L2_EXPANDED
 from ivf.host.ivf_host import host_ivf_build
 from ivf.impl.neighbors.ivf_flat.ivf_flat_index import ivf_explicit_train_rows, ivf_explicit_train_stride
 from x_ann.refine_core import REFINE_INNER_PRODUCT, refine_cell
-from checks.fixture_rng import splitmix64_finalizer
+from core.splitmix64 import splitmix64_finalizer
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add
 from x_ann.host.ann_host_cells import ann_span, ann_task_count, ann_tasks, ftz_v, mul_add_v
 from x_ann.ivf_rabitq_core import rq_encode_row, rq_pow2, rq_rotate, rq_scale

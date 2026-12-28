@@ -35,7 +35,7 @@ pyglue-numeric deleted the -D MOJOLEARN_PY2MOJO_prep_OFF arm and the Python
 loops it restored).
 """
 from std.memory import bitcast
-from checks.fixture_rng import splitmix64_finalizer
+from core.splitmix64 import splitmix64_finalizer
 from checks.numerics import identical_sqrt
 from x_prep.common import FP, IP, p, raw, ldi, sti, ld, st
 from x_prep.proba64 import q64_softmax_unit

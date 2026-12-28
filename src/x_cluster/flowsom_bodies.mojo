@@ -19,7 +19,7 @@ Every fold runs its index ascending; every product, quotient, root and exp goes 
 (`order_key`, or a strict `<` scan in index order). A sum over the rows is a part body over the fixed chunks of
 x_cluster/harmony_bodies.mojo (`hm_parts`, `hm_chunk`) and a fold body over the chunks (`hm_fold`).
 """
-from checks.fixture_rng import splitmix64_finalizer
+from core.splitmix64 import splitmix64_finalizer
 from checks.numerics import ftz, identical_div, identical_exp, identical_mul, identical_sqrt
 from x_cluster.bodies import FPtr, IPtr, lance_williams
 from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows, cityblock_rows, chebyshev_rows, cosine_rows  # lane w530-t3

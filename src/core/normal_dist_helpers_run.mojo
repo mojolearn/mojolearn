@@ -14,7 +14,7 @@
 # same order); the inverse CDF's edges at 0 and 1 are now SciPy's -inf / +inf (the draw never asks for them).
 from std.memory import bitcast
 
-from checks.fixture_rng import splitmix64_next
+from core.splitmix64 import splitmix64_next
 from checks.numerics import pinned_mul_f64
 from core.d64_words import dw, dv
 from core.special_d64 import sd_erfc, sd_ndtr, sd_ndtri

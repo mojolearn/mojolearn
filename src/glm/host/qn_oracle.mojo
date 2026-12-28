@@ -139,8 +139,9 @@ from checks.numerics import ftz, identical_mul_add
 from core.lbfgs_words import (
     FLOAT_EPSILON, LBFGS_LS_BT_ARMIJO, LBFGS_LS_BT_WOLFE, LBFGSParam, LS_INVALID_DIR, LS_INVALID_STEP,
     LS_INVALID_STEP_MAX, LS_INVALID_STEP_MIN, LS_MAX_ITERS_REACHED, LS_SUCCESS, OPT_MAX_ITERS_REACHED, OPT_SUCCESS,
-    get_pseudo_grad, lbfgs_armijo_ok, lbfgs_converged, lbfgs_stop, lbfgs_value_ok, project_orth,
+    lbfgs_armijo_ok, lbfgs_converged, lbfgs_stop, lbfgs_value_ok,
 )
+from glm.impl.qn.owlqn_words import get_pseudo_grad, project_orth
 from core.lse_line import lse_exp, lse_finish  # the softmax row's term and finish, as the device kernel's
 from core.classical_host_predict import (
     host_pinned_cell,

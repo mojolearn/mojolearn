@@ -14,7 +14,7 @@ binding returned).
 """
 from std.math import fma, sqrt
 from std.memory import bitcast
-from checks.fixture_rng import splitmix64_next
+from core.splitmix64 import splitmix64_next
 from core.epoch_schedule import fill_epoch_order
 from checks.numerics import portable_cosf, portable_log64, pinned_mul_f64
 from core.canonical_nan import canonicalize_nan  # lane untangle-front: moved unchanged out of metrics/checks/pinned_sum

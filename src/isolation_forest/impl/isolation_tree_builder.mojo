@@ -134,7 +134,7 @@ from isolation_forest.impl.rng.xorwow import (
     curand_init,
     curand_uniform,
 )
-from checks.fixture_rng import splitmix64_finalizer
+from core.splitmix64 import splitmix64_finalizer
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_FAST,

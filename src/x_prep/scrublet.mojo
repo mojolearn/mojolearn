@@ -39,7 +39,7 @@ math call or on fused arithmetic.
 """
 from checks.numerics import ftz, portable_log1pf
 from x_prep.prims import add, sub, mul, div, sqrtf
-from checks.fixture_rng import splitmix64
+from core.splitmix64 import splitmix64
 
 comptime DbF32P = MutPointer[Float32, MutAnyOrigin]
 comptime DbI32P = MutPointer[Int32, MutAnyOrigin]

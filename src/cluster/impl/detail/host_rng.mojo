@@ -5,7 +5,7 @@ lane untangle2-map (2026-12-09, section I), which imports it back (its importers
 of the cluster family (tools/ops/layering.json): no import but the one splitmix64 body, so the nbr stack's k-means++ seeding
 (x_ann/kpp_seed_device.mojo, the IVF-PQ / IVF-Flat device seeds) draws the same stream without linking the k-means
 fit. Words only; no state beyond the value."""
-from checks.fixture_rng import splitmix64_next
+from core.splitmix64 import splitmix64_next
 
 
 @fieldwise_init

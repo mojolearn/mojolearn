@@ -8,7 +8,7 @@ through the cells' flush-to-zero arithmetic (x_decomp/cells.mojo `add`,
 `sub`, `mul`, `div0`, `sqrt0`, correctly rounded under IDENTICAL), the
 products through the kit's gemm. No device code: both bindings import it."""
 from x_decomp.cells import add, div0, mul, sqrt0, sub
-from checks.fixture_rng import splitmix64_finalizer
+from core.splitmix64 import splitmix64_finalizer
 from checks.numerics import ftz
 
 

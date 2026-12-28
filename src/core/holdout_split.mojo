@@ -18,7 +18,7 @@ SERIAL BY NATURE: each Fisher-Yates swap reads the order the last one left; the 
 once per fit. No accelerator is touched and nothing here runs inside an epoch.
 """
 from std.math import ceil
-from checks.fixture_rng import splitmix64_next
+from core.splitmix64 import splitmix64_next
 from checks.numerics import identical_mul64
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]

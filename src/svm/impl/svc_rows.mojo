@@ -10,7 +10,7 @@ of `svc_epilogue.mojo` says what changed and why.
 """
 
 from std.memory import bitcast
-from checks.fixture_rng import splitmix64
+from core.splitmix64 import splitmix64
 
 from core.soft_f64 import (
     SF64_SIGN,

@@ -49,7 +49,7 @@ from core.d64_words import dw, dv
 from core.special_d64 import sd_expit_core, sd_logit
 from core.tails64 import softplus64
 
-from checks.fixture_rng import splitmix64_finalizer  # SplitMix64's finalizer, the one body
+from core.splitmix64 import splitmix64_finalizer  # SplitMix64's finalizer, the one body
 
 comptime GOLDEN: UInt64 = 0x9E3779B97F4A7C15
 

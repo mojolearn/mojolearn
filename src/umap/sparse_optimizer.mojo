@@ -7,7 +7,7 @@ Serial update expressions are restated from optimizer.mojo; FAST calls
 its existing kernel. The only representation changes are CSR validation,
 row iteration, and positive-edge compaction. No n*n storage is created.
 """
-from checks.fixture_rng import splitmix64
+from core.splitmix64 import splitmix64
 from checks.numerics import identical_pow64
 
 from std.math import isfinite

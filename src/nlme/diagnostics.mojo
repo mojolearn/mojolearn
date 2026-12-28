@@ -34,7 +34,7 @@ from nlme.arith import ml, ad, lg, sq, sqr, is_finite32
 from nlme.layout import DG_IWRES, DG_STRIDE
 from nlme.spec import NF, NI
 from nlme.subject import _is_obs
-from checks.fixture_rng import splitmix64
+from core.splitmix64 import splitmix64
 from checks.numerics import identical_cos
 
 # TOMBSTONE: MOJOLEARN_NLME_JETS (replaced on size by Andrew's direction, 2026-12-01) deleted 2026-12-01 by lane

@@ -14,7 +14,7 @@ THE ONE MULTIPLY-ADD, `step * dg_test + fx_init`, is one rounding (`identical_mu
 `identical_mul`, one rounding that no compiler contracts into its neighbour."""
 from std.math import isinf, isnan
 
-from checks.numerics import ftz, identical_mul, identical_mul_add
+from checks.numerics import identical_mul, identical_mul_add
 
 # `LINE_SEARCH_ALGORITHM`, `qn_util.cuh:30-35`
 comptime LBFGS_LS_BT_ARMIJO = 1
@@ -200,46 +200,4 @@ def lbfgs_stop(
     return stop
 
 
-# ---- OWL-QN's two operators. WHICH ORTHANT the iterate is in and therefore how many entries of the solution are exactly
-# zero (the sparsity pattern an l1 fit is asked for) is decided here: every operand is flushed before it is compared.
-
-
-@always_inline
-def project_orth(x: Float32, y: Float32) -> Float32:
-    """`project_orth(x, y)`, `qn_util.cuh:131-134`: `x * y <= 0 ? 0 : x`.
-
-    Note `<=`, so a product of exactly zero projects to zero, and note that
-    a NaN product fails the test and returns `x` unchanged, which is theirs.
-    """
-    return Float32(0.0) if ftz(x * y) <= Float32(0.0) else x
-
-
-@always_inline
-def get_pseudo_grad(x: Float32, dlossx: Float32, c: Float32) -> Float32:
-    """`get_pseudo_grad(x, dlossx, C)`, `qn_util.cuh:236-245`.
-
-        if (x != 0) return dlossx + sgn(x) * C;
-        dplus = dlossx + C; dmins = dlossx - C;
-        if (dmins > 0) return dmins;
-        if (dplus < 0) return dplus;
-        return 0;
-
-    `raft::sgn` returns an **int** (`raft/core/math.hpp:706-710`,
-    `(T(0) < val) - (val < T(0))`), so `sgn(x) * C` is an exact +C or -C and
-    the add is one rounding. It is written that way here rather than as a
-    copysign because `sgn` of a NaN is 0 on their side, which makes the
-    first branch `dlossx + 0`, and a copysign would not.
-    """
-    if x != Float32(0.0):
-        var sgn = (
-            Float32(1.0) if Float32(0.0) < x
-            else (Float32(-1.0) if x < Float32(0.0) else Float32(0.0))
-        )
-        return ftz(dlossx + ftz(sgn * c))
-    var dplus = ftz(dlossx + c)
-    var dmins = ftz(dlossx - c)
-    if dmins > Float32(0.0):
-        return dmins
-    if dplus < Float32(0.0):
-        return dplus
-    return Float32(0.0)
+# OWL-QN's two operators (project_orth, get_pseudo_grad) are the linear family's alone: glm/impl/qn/owlqn_words.mojo.

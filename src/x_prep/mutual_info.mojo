@@ -17,7 +17,7 @@ portable log / cos, where the reference draws numpy's generator.
 r == 0, the same set in float32.
 """
 from std.memory import bitcast
-from checks.fixture_rng import splitmix64
+from core.splitmix64 import splitmix64
 from checks.numerics import identical_cos, ftz
 from core.special_scalar import special_digamma_pos
 from x_prep.common import FP, IP, p, ld, st, ldi, sti

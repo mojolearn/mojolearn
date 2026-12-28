@@ -17,7 +17,7 @@ from std.sys.compile import is_defined
 from std.sys.info import is_gpu, is_amd_gpu, is_apple_gpu, is_nvidia_gpu, num_physical_cores
 from std.sys import llvm_intrinsic
 from std.memory import bitcast
-from checks.fixture_rng import splitmix64_finalizer, splitmix64_next
+from core.splitmix64 import splitmix64_finalizer, splitmix64_next
 from checks.numerics import (
     ftz, identical_mul, identical_mul_add, identical_div, identical_sqrt,
     identical_exp, identical_log, identical_mul_add_simd,

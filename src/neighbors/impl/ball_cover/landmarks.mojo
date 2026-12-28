@@ -6,7 +6,7 @@
 held a copy of each). A leaf: std and the one splitmix64 body, no device import. No state."""
 from std.math import sqrt
 
-from checks.fixture_rng import splitmix64_finalizer
+from core.splitmix64 import splitmix64_finalizer
 
 
 def rbc_n_landmarks(m: Int) -> Int:

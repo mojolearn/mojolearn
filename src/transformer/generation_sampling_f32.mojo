@@ -50,7 +50,7 @@ Scratch (every buffer is float32 words; an int32 is held as its bit pattern):
 from std.memory import bitcast
 from core.f32_pointer import FP
 from core.host_parallel import host_parallelize
-from checks.fixture_rng import splitmix64_finalizer
+from core.splitmix64 import splitmix64_finalizer
 from checks.numerics import portable_expf, portable_divf, pinned_mul_f32, _ftz_always
 from autograd.embedding_ops import emb_sort_exchange
 

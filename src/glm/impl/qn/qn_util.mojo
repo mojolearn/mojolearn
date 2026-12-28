@@ -47,7 +47,8 @@ from std.sys.info import is_apple_gpu
 from std.memory import bitcast
 
 from core.column_stats import STATS_TPB
-from core.lbfgs_words import LBFGSParam, get_pseudo_grad, project_orth
+from core.lbfgs_words import LBFGSParam
+from glm.impl.qn.owlqn_words import get_pseudo_grad, project_orth
 from core.pinned_reduce import pinned_block_sum
 from glm.impl.qn.simple_mat.dense import (
     VEC_ELEM_TPB,

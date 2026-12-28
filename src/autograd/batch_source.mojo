@@ -83,7 +83,7 @@ from std.ffi import c_int, external_call
 from std.sys.info import CompilationTarget
 from std.sys.compile import is_defined
 from std.builtin.sort import sort
-from checks.fixture_rng import splitmix64
+from core.splitmix64 import splitmix64
 from sequence.ops import FP
 from sequence.exec_trait import Exec
 from autograd.rankn import ShapeN

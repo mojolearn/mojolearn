@@ -36,7 +36,7 @@ comptime KG_MAX_LISTS = 16384
 comptime KG_PROBES = 16
 comptime KG_AUTO = -1
 
-from checks.fixture_rng import splitmix64
+from core.splitmix64 import splitmix64
 
 @always_inline
 def kg_mix(seed: Int) -> UInt64:

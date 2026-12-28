@@ -218,7 +218,7 @@ def meanshift_seed[REV: Bool = False](
 # the lane's splitmix64 stream is mix(seed + j * gamma), and the float32 of
 # its unit double is rounded from the integer, so a cell needs no stream
 # position and no Float64). Row 202; ap_noise_check.
-from checks.fixture_rng import splitmix64_finalizer, splitmix64_next
+from core.splitmix64 import splitmix64_finalizer, splitmix64_next
 
 comptime SPLITMIX_GAMMA = UInt64(0x9E3779B97F4A7C15)
 

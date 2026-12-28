@@ -15,7 +15,7 @@ Same statements in the same form: no bit moves. Types and small pure helpers onl
 store stay in model_selection/, and so does the counter RNG's draw as a program stage (lane w715: `msel_permute_stage`,
 model_selection/msel_split_run.mojo; as a method here it made every unit that holds a state's record compile the
 metric program plan)."""
-from checks.fixture_rng import splitmix64_finalizer
+from core.splitmix64 import splitmix64_finalizer
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.native_descriptor_abi import NativeDescriptorCall
 

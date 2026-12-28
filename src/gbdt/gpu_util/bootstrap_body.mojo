@@ -7,7 +7,7 @@
 (`gbdt/host/gbdt_oracle.mojo`: `_bootstrap_pass`, `gbdt_bootstrap_seeds`),
 which restated both statement for statement. GPU-free, so the host bindings
 import it."""
-from checks.fixture_rng import splitmix64_finalizer
+from core.splitmix64 import splitmix64_finalizer
 from checks.numerics import identical_log, identical_pow
 from gbdt.gpu_util.kernel.random_gen import advance_seed_k, next_poisson_f, next_uniform_f
 

@@ -148,7 +148,7 @@ lane is at 838ad63a2e) on the kmeans lane is the measurement.
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 
-from checks.fixture_rng import splitmix64_finalizer
+from core.splitmix64 import splitmix64_finalizer
 from std.math import fma
 from std.math import ceil
 from std.memory import bitcast, stack_allocation

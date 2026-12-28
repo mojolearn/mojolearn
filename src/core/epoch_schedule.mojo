@@ -6,7 +6,7 @@ cgr4-py-compute: it was numpy in `_x_sequence_rnn.py`): every epoch's row
 order, one Fisher-Yates permutation per epoch from one splitmix64 stream
 (seeded by the caller), or the identity without shuffle. Integers only; the
 same Mojo in both bindings, so the same order on every column."""
-from checks.fixture_rng import splitmix64_next
+from core.splitmix64 import splitmix64_next
 
 comptime I32P = MutPointer[Int32, MutUntrackedOrigin]
 

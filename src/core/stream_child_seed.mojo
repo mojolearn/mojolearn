@@ -4,7 +4,7 @@
 sequence/nn_graph_layer_member.mojo, training/mlp_member.mojo) and the seed of a layer made with none
 (core/default_stream.mojo). Integer arithmetic, no family's import. (Moved from sequence/xseq_native_common_run.mojo, lane w718:
 core/default_stream.mojo reads it and core imports no family.)"""
-from checks.fixture_rng import splitmix64_finalizer
+from core.splitmix64 import splitmix64_finalizer
 
 
 def xseq_stream_child_seed(seed: UInt64, offset: Int) -> UInt64:

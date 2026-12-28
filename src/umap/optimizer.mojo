@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Serial semantic reference for UMAP attractive/repulsive optimization."""
 
-from checks.fixture_rng import splitmix64
+from core.splitmix64 import splitmix64
 from checks.numerics import identical_pow64
 
 from std.math import isfinite

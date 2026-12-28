@@ -42,7 +42,7 @@
 # flattened; the frontend takes the pieces apart with free views (operations 40 and 33), so the op keeps the
 # session's one-result shape and a capture keeps every piece.
 from std.sys.compile import is_defined
-from checks.fixture_rng import splitmix64
+from core.splitmix64 import splitmix64
 from autograd.program import (
     OpsProgram, program_words, program_from_words, shape_text, same_shape, PROGRAM_IN_FLOAT, PROGRAM_PARAM_WEIGHT,
 )

@@ -63,7 +63,7 @@ from nlme.saem import (
     SPAR_WORDS, SPAR_RW, saem_block_size,
 )
 from nlme.saem_types import SaemSettings, SaemClasses, SaemFitResult
-from checks.fixture_rng import splitmix64
+from core.splitmix64 import splitmix64
 
 #: The SAEM streams' seed domains (the simulation step; importance sampling),
 #: so neither shares a stream with `simulate`.

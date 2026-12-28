@@ -49,7 +49,7 @@ GPU-free: this file imports no device API, so the host column imports it.
 
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from checks.fixture_rng import splitmix64_finalizer
+from core.splitmix64 import splitmix64_finalizer
 from gbdt.grid_creator.gls_borders_cells import border_sample_row
 
 #: the load shuffle's key salt ("LOADSHUF"): the pool order of a fit

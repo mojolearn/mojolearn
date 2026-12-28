@@ -19,7 +19,7 @@ from umap.optimizer_identical_device import umap_dense_graph_to_device
 comptime FAST_OPT_TPB = 128
 
 
-from checks.fixture_rng import splitmix64  # the counter mixer of the two epoch kernels
+from core.splitmix64 import splitmix64  # the counter mixer of the two epoch kernels
 
 
 def _clip(value: Float32) -> Float32:

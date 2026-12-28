@@ -8,7 +8,7 @@ imports every name back.
 """
 from std.memory import bitcast
 
-from checks.fixture_rng import splitmix64_finalizer
+from core.splitmix64 import splitmix64_finalizer
 from checks.numerics import ftz, pinned_mul_f32
 from core.soft_f64 import (
     sf64_add,

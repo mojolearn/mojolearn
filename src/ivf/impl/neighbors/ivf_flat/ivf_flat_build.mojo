@@ -104,7 +104,7 @@ from ivf.impl.neighbors.ivf_flat.ivf_flat_index import (
 from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
 from checks.fixed_point import choose_scale
-from checks.fixture_rng import splitmix64_next
+from core.splitmix64 import splitmix64_next
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from std.sys.compile import is_defined
 from checks.numerics import NUMERIC_IDENTICAL as _IVF_NUMERIC_IDENTICAL

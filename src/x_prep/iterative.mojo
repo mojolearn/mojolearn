@@ -19,7 +19,7 @@ whole max_iter program runs in one binding call.
 from checks.numerics import identical_ndtr, identical_ndtri, ftz
 from x_prep.common import FP, IP, p, ld, st, ldi, sti, raw, RUN, run_block
 from x_prep.prims import add, acc_add, sub, mul, div, logf, sqrtf
-from checks.fixture_rng import splitmix64
+from core.splitmix64 import splitmix64
 from x_prep.idn_fold import IDN_II_GRAM_TILE, IIG_ROWS, TREE_W, LTLanes, lt_tree, iig_chunks
 
 comptime BR_MAX_ITER = 300

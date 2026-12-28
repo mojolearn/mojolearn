@@ -27,7 +27,8 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from sequence.adafactor import AF_NORM_BLOCK, af_fold_parts
 from autograd.ops import ag_fold_block
 from std.sys.compile import is_defined
-from checks.fixture_rng import murmur3_fmix32, splitmix64_finalizer, splitmix64_next
+from checks.fixture_rng import murmur3_fmix32
+from core.splitmix64 import splitmix64_finalizer, splitmix64_next
 
 #: nr-small (2026-10-04, review item 7: "MLP fit has one-thread folds per
 #: batch"). IDENTICAL, every column and the host together (the epoch loop

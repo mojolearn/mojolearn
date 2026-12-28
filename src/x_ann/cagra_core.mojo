@@ -31,7 +31,7 @@ THE FIXED-ORDER DESIGN vs cuVS's NONDETERMINISM
     entries, a fixed maximum of iterations.
 """
 
-from checks.fixture_rng import splitmix64_finalizer
+from core.splitmix64 import splitmix64_finalizer
 from checks.numerics import ftz
 from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 from x_ann.fast_env import CAGRA_FAST_SEED_WORK
