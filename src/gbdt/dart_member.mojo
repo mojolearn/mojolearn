@@ -93,6 +93,7 @@ from xtrees.dart_calls import xd_caps, xd_predict, xd_forest_prepare, xd_forest_
 from xtrees.glue_calls import xt_positive_codes, xt_transpose_f64, xt_argmax_rows, xt_softmax_rows, xt_stack_w64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.seam_metrics import seam_score_accuracy  # the library's one accuracy body
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -547,29 +548,6 @@ def _narrow(src: Int, dst: Int, rows: Int):
     host_parallelize(task, tasks)
 
 
-def _count_equal(left: Int, right: Int, rows: Int) -> Int:
-    """Rows where two int32 code vectors agree (per-task counts summed)."""
-    var tasks = host_predict_task_count_work(rows, rows)
-    var chunk = host_predict_chunk(rows, tasks)
-    var counts = List[Int](length=max(tasks, 1), fill=0)
-    var a = _I32P(unsafe_from_address=left)
-    var b = _I32P(unsafe_from_address=right)
-    var sums = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr()))
-
-    def task(unit: Int) {imm a, imm b, imm sums, imm chunk, imm rows}:
-        var hits = 0
-        for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-            if a[unsafe_offset=i] == b[unsafe_offset=i]:
-                hits += 1
-        sums[unsafe_offset=unit] = hits
-
-    host_parallelize(task, tasks)
-    var total = 0
-    for t in range(len(counts)):  # small-loop(tasks): one count per host task
-        total += counts[t]
-    return total
-
-
 def _prepare(slot: _SlotPtr, dart: EntryRef, glue: EntryRef) raises:
     """The predict words of the fitted members (`_dart_forest`: per tree the
     address of its colid / quesval / left_child from its first node, of its
@@ -882,9 +860,8 @@ def _score(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) rai
         raise Error("ValueError: Found input variables with inconsistent numbers of samples")
     var codes = List[Int32](length=max(rows, 1), fill=0)
     _codes(slot, call[].x, Int(codes.unsafe_ptr()))
-    var hits = _count_equal(Int(codes.unsafe_ptr()), call[].y.data, rows)
-    _ = len(codes)
-    call[].value = Float64(hits) / Float64(rows) if rows > 0 else 0.0
+    call[].value = seam_score_accuracy(call[].y.data, Int(codes.unsafe_ptr()), rows)
+    _ = len(codes)  # read through its address above
 
 
 def _block_count(slot: _SlotPtr) -> Int:

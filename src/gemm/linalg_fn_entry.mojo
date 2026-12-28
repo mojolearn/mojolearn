@@ -126,12 +126,12 @@ from x_decomp.linalg_ops_kit_run import LinKit, lin_svd_tall_run, lin_svd_hermit
 from x_decomp.linalg_ops_kit_run import F32_INDEX_MAX, OP_MUL, OP_SELECT, OP_RECIP
 from x_decomp.linalg_ops_kit_run import OP_DIV, OP_SUB, OP_SCALE  # lane w780: spatial.procrustes
 # lane w890: a call given an array where it lies on the device
-from core.device_lent import LentAnswers, device_view, lent_home, publish_words
+from core.device_lent import LentAnswers, device_view, publish_words
 from core.device_write import on_device
 from core.session_context import sequence_ctx
 from x_decomp.descriptor_schema import XD_PART_SYM_LOWER, XD_PART_SYM_UPPER
 from core.lent_call import LentCall, lent_fill, lent_finite, lent_inputs
-from core.lent_sparse import HomeSparse
+from core.lent_sparse import sparse_values_lent
 from x_decomp.linalg_ops_kit_run import OP_LE
 from checks.numerics import identical_sqrt
 from x_decomp.pinv_cell import pinv_cutoff, pinv_rtol_default
@@ -1683,7 +1683,7 @@ def _eigh_int_of(x: Float64) raises -> Int:
     return Int(x)
 
 
-def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool) raises:
+def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool, laid_there: Bool = False) raises:
     """Ops 14 `eigh` and 36 `eigvalsh` (scipy.linalg.eigh / eigvalsh under `_apply_over_batch(('a', 2), ('b', 2))`;
     audit w530-t8a: SciPy's signature, the linalg namespace being SciPy's): (a, b=None, *, lower=True,
     eigvals_only=False, overwrite_a, overwrite_b, type=1, check_finite=True, subset_by_index=None,
@@ -1694,7 +1694,8 @@ def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool) raises:
     zero-size refusal, a's finiteness, a square, the empty matrix, b's checks, the two subsets, the driver's checks.
     With b (lane w844: was refused, and `type` with it) the stack is first replaced by the standard problems of
     `_eigh_reduced`, and the vectors kept turned back by `_eigh_turned_back`; the loop between is the same. Once per
-    call outside the stack's loop; the solves are the kit's (parallel inside)."""
+    call outside the stack's loop; the solves are the kit's (parallel inside). laid_there: another entry's stack a, finite
+    and without a b, which it laid out in device memory of its own for a call that answers host fields (eig_banded)."""
     var who = String("mojolearn.linalg.eigvalsh") if values_only else String("mojolearn.linalg.eigh")
     var fname = String("eigvalsh") if values_only else String("eigh")
     var eigvals_only = values_only or q[unsafe_offset=_EIGH_Q_VALUES_ONLY] != 0
@@ -1714,7 +1715,7 @@ def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool) raises:
     var items = _batch_items(fname, batched, out_batch)
     # _asarray_validated(a, check_finite), then the square
     var acount = linalg_fn_count(shape)
-    var finite = acount <= 0 or _finite_words(a, 0, acount)
+    var finite = laid_there or acount <= 0 or _finite_words(a, 0, acount)
     if check_finite and not finite:
         raise Error("ValueError: array must not contain infs or NaNs")
     var r = len(shape)
@@ -1834,7 +1835,7 @@ def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool) raises:
         for item in range(items):  # driver-loop: over the stack's matrices (each solve is parallel inside the kit)
             var at = src + _bcast_index(item, out_batch, abatch) * cells * 4
             var v = 0
-            var x = kit.borrow(at, n, n)
+            var x = kit.lend(at, n, n) if laid_there else kit.borrow(at, n, n)
             var w = kit.eigh(x, uplo, v)
             var wsrc = kit.ptr(w)
             if by_value:
@@ -2561,13 +2562,18 @@ def _expm_lent(a: _IntP, shape: List[Int], count: Int, n: Int, pairs: Bool) rais
         linalg_fn_expm_there(a, a[unsafe_offset=LINALG_FN_IN0], dst, batch, n)
         return
     var dst = _lent_call(a)[].made.make(String("expm"), MEMBER_C64, shape, 8 * count, len(_results(a)[]))
+    linalg_fn_expm_pairs_there(a, a[unsafe_offset=LINALG_FN_IN0], dst, batch, n)
+
+
+def linalg_fn_expm_pairs_there(a: _IntP, src: Int, dst: Int, batch: Int, n: Int) raises:
+    """`linalg_fn_expm_pairs_into` with both stacks in device memory, of a call that was lent an array."""
     var most = (F32_INDEX_MAX - 1) // (2 * n)
     for first in range(0, batch, most):  # driver-loop: over the parts of a stack of more than 2^24 rows (one, else)
         var items = min(most, batch - first)
         var at = first * n * n * 8
         var kit = _kit(a)
         try:
-            var source = kit.lend(a[unsafe_offset=LINALG_FN_IN0] + at, items * n * n, 2)
+            var source = kit.lend(src + at, items * n * n, 2)
             var answer = _expm_pairs_there(a, _lent_call(a)[].made, kit, source, items, n, 0)
             kit.land(answer, dst + at)
         finally:
@@ -2633,9 +2639,10 @@ comptime _SPARSE_BIT = 1024
 
 
 def _expm_action(a: _IntP, q: _IntP, action: Int, u: Int, times: List[Float32], batch: Int, n: Int, k: Int,
-                 mut dst: List[Float32]) raises:
+                 dst: Int, there: Int) raises:
     """`_expm_multiply` for a sparse A, an order past PK_NMAX or a matrix B: the truncated Taylor series over A's stored
-    entries. u: 0 for none. dst: batch x times x n x k words."""
+    entries. u: 0 for none. dst: batch x times x n x k words. there: which arrays lie on the device, a bit each from bit 0:
+    A (a sparse one's values), B, u, dst."""
     if not action:
         _layout()
     var entry = EntryRef(MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=action)[unsafe_offset=0], 0)
@@ -2648,9 +2655,9 @@ def _expm_action(a: _IntP, q: _IntP, action: Int, u: Int, times: List[Float32], 
         var words = i * n * k * 4
         var addresses: List[Int] = [
             a[unsafe_offset=LINALG_FN_IN0] + i * n * n * 4, a[unsafe_offset=LINALG_FN_IN0 + 1] + words, u + words if u != 0 else 0,
-            Int(when.unsafe_ptr()), Int(dst.unsafe_ptr()) + m * words,
+            Int(when.unsafe_ptr()), dst + m * words,
         ]
-        var ints: List[Int] = [dtype, n, k, m]
+        var ints: List[Int] = [dtype, n, k, m, there]
         _ = entry_ref_call(entry, 0, addresses, ints, List[Float64]())
     _ = len(when)  # read through its address above
 
@@ -2678,20 +2685,9 @@ def _expm_multiply(a: _IntP, q: _IntP, f: _F64P, action: Int) raises:
         raise Error("ValueError: expm_multiply: B must have shape (n,) or (n, k) for one matrix, or (b, n) for a stack")
     var matrix_b = nd == 2 and len(sb) == 2
     var wide = matrix_b or n > PK_NMAX or (q[unsafe_offset=LINALG_FN_DTYPE0] & _SPARSE_BIT) != 0
-    # lane w928: the one launch reads lent arrays where they lie and leaves `values` there. The series walks A's stored
-    # entries and widens every word on the host: what was lent comes home for it, counted, once
+    # lanes w928, w990: the one launch and the series read lent arrays where they lie and leave `values` there (bit 0 of a
+    # sparse A: its values, `linalg_fn_entry_v1`)
     var there = _inputs_there(a, 0, 3)
-    var sparse_home = HomeSparse()
-    var homes = List[List[Float32]]()
-    if (q[unsafe_offset=LINALG_FN_DTYPE0] & _SPARSE_BIT) != 0:
-        a[unsafe_offset=LINALG_FN_IN0] = sparse_home.address_of(a[unsafe_offset=LINALG_FN_IN0])
-        there = there & ~1
-    if wide and there != 0:
-        for which in range(3):  # small-loop(the three arrays)
-            if ((there >> which) & 1) != 0:
-                homes.append(lent_home(a[unsafe_offset=LINALG_FN_IN0 + which], linalg_fn_count(linalg_fn_shape(a, which))))
-                a[unsafe_offset=LINALG_FN_IN0 + which] = Int(homes[len(homes) - 1].unsafe_ptr())
-        there = 0
     var u = 0
     var zeros_u = List[Float32]()
     if linalg_fn_given(a, 2):
@@ -2751,19 +2747,19 @@ def _expm_multiply(a: _IntP, q: _IntP, f: _F64P, action: Int) raises:
     if matrix_b:
         out_shape.append(sb[1])
     var dst = _f32_zeros(linalg_fn_count(out_shape) if there == 0 else 0)
-    if wide:
-        if len(dst) > 0 and linalg_fn_count(out_shape) > 0:
-            _expm_action(a, q, action, u, times, batch, n, sb[1] if matrix_b else 1, dst)
-        _ = len(homes)  # read through their addresses above, as the sparse matrix's copy is
-        _ = len(sparse_home.words)
-        _f32_field(a, String("values"), dst, out_shape)
-        return
-    var status = List[Int32](length=max(batch * m, 1), fill=Int32(0))
-    var driver = _pkpd(a)
     var values = Int(dst.unsafe_ptr())
     if there != 0:
         values = _lent_call(a)[].make(_results(a)[], String("values"), out_shape)
         there |= 8
+    if wide:
+        if linalg_fn_count(out_shape) > 0:
+            _expm_action(a, q, action, u, times, batch, n, sb[1] if matrix_b else 1, values, there)
+        _ = len(dst)  # written through its address above
+        if there == 0:
+            _f32_field(a, String("values"), dst, out_shape)
+        return
+    var status = List[Int32](length=max(batch * m, 1), fill=Int32(0))
+    var driver = _pkpd(a)
     var failed = driver.expm_affine(a[unsafe_offset=LINALG_FN_IN0], a[unsafe_offset=LINALG_FN_IN0 + 1], u, Int(times.unsafe_ptr()), values,
                                     Int(status.unsafe_ptr()), batch, n, m, there)
     _ = len(dst)  # written through its address above
@@ -2779,7 +2775,6 @@ def _expm_multiply(a: _IntP, q: _IntP, f: _F64P, action: Int) raises:
             + " has a non-finite entry")
     if there == 0:
         _f32_field(a, String("values"), dst, out_shape)
-    _ = len(homes)  # (empty on this path: the arrays came home for the wide series alone; named past `a`'s last read)
 
 
 # ---- SciPy's triangular solve and Cholesky functions (lane w530-t6, 2026-12-20; ops 32-35)
@@ -4872,6 +4867,10 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                              a[unsafe_offset=LINALG_FN_IN0 + 3]) << 2
         there |= lent_inputs(q[unsafe_offset=LINALG_FN_DTYPE0 + 4], q[unsafe_offset=LINALG_FN_DTYPE0 + 5], a[unsafe_offset=LINALG_FN_IN0 + 4],
                              a[unsafe_offset=LINALG_FN_IN0 + 5]) << 4
+        # lane w990: the one function that takes a sparse matrix, which says in its descriptor where its values lie
+        if operation == LINALG_FN_EXPM_MULTIPLY and (q[unsafe_offset=LINALG_FN_DTYPE0] & _SPARSE_BIT) != 0:
+            comptime if not MEMBER_ROUTE_COLUMN_HOST:
+                there |= 1 if sparse_values_lent(a[unsafe_offset=LINALG_FN_IN0]) else 0
         if there != 0:
             _serve_lent(operation, a, q, f, there, _IntP(unsafe_from_address=aa)[unsafe_offset=LINALG_FN_ACTION])
         elif operation == LINALG_FN_MATMUL:

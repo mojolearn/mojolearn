@@ -33,15 +33,25 @@ matches its sha256 (bincache.verify_archive).
 
 THE KEY is sha256 over the canonical JSON of every input that decides the program's bytes, and no path (the same
 key_of as the binding cache):
-  the unit's members, in order; the generated driver and member copies (their bytes); the sha256 of every source
-  file the members import, transitively (the import parser of tools/ops/check_sources.py, bincache's, the one the
-  binding cache used; THE IMPORTS IT COULD NOT FOLLOW are resolved in Sources below; one it still cannot resolve widens
-  the key to every source file of the tree and is named in `unresolved`); the compile flags (`args`:
+  the unit's members, in order; the generated driver and member copies and every source file the members import (each
+  by its code, BY THEIR CODE TOO below), transitively (the import parser of tools/ops/check_sources.py, bincache's, the
+  one the binding cache used; THE IMPORTS IT COULD NOT FOLLOW are resolved in Sources below; one it still cannot
+  resolve widens the key to every source file of the tree and is named in `unresolved`); the compile flags (`args`:
   defines and target); the compiler binary's sha256, its version line, the precompiled standard-library packages'
   sha256 and the locked and installed toolchain; the OS, glibc, linker and C compiler; the MOJO_/MODULAR_ environment
   the compiler reads (`ts_build_env`); on the GPU column the device architecture the build targets (sm_89, gfx942)
   and the ptxas version. The commit is not in the key: two commits with the same inputs build the same program.
 A build whose flags or environment name a fault (sabotage) gets no keys: it never reads or fills either level.
+
+BY THEIR CODE TOO (lane w984, 2026-12-28). A Mojo file (a source, the generated driver, a member copy) is keyed by the
+digest of its code, the library build key's own reading (tools/ops/core_reach.py BY THEIR CODE; tools/ops/mojo_code.py,
+the one reader): a comment, a docstring or a blank line compiles no program again and runs no check again. Until then an
+edit of a comment in src/core/soft_f64.mojo rebuilt no library and still ran every check whose program holds that file.
+Every other file (a fixture, a schema or oracle JSON, a generator's script) is keyed by its bytes, as before.
+  WHAT AN EQUAL KEY CAN HIDE, the same caveats: a line number. A reused program that fails or crashes names the line its
+own source had when it was compiled (a failed check's file is one comment edit apart from it; a carried pass prints no
+line). A file with any doubt, one that asks for its caller's place itself (mojo_code.LOCATION_WORDS), and every file
+under a flag of core_reach.raw_flags (a debug level, assertions) is keyed by its raw bytes.
 
 THE PROGRAMS THE KEYS FOLLOW (lane w30-groups, 2026-12-12; tools/ops/native_testsuite_groups.py PROGRAMS SIZED FOR
 WALL TIME and ONLY THE SELECTED CHECKS ARE PLANNED). A unit of the plan is now one program of SELECTED checks of one
@@ -79,11 +89,28 @@ sys.path[:0] = [str(HERE.parent), str(HERE)]
 
 import bincache  # noqa: E402  (tools/ on the path above)
 import check_sources  # noqa: E402  (tools/ops/ on the path above)
+import mojo_code  # noqa: E402  (a Mojo file's code: its text without comments and docstrings)
+from fork_map import fork_map  # noqa: E402  (its callers in the other tools name it here)
 
-SCHEMA = "mojolearn.native-testsuite-program.v4"  # v4: the compiler's environment only (rel-fix-1)
+#: v4: the compiler's environment only (rel-fix-1); v5: a Mojo file by its code (module note BY THEIR CODE TOO)
+SCHEMA = "mojolearn.native-testsuite-program.v5"
 NAMESPACE = "ts"
 key_of = bincache.key_of
 sha256_file = bincache.sha256_file
+#: {(the file's docstrings are kept, sha256 of its bytes): its code's digest}: the check tree's copy of a source file is
+#: not scanned a second time, nor is any file for a second check (Sources.hashes)
+_CODE_OF: dict[tuple[bool, str], str] = {}
+
+
+def raw_keyed(flags) -> bool:
+    """Whether a build with FLAGS keys every file by its raw bytes (core_reach.raw_flags)."""
+    import core_reach
+    return bool(core_reach.raw_flags(flags))
+
+
+def file_key(path: Path, raw: bool = False) -> str:
+    """The digest a key holds for one generated Mojo file (the driver, a member copy)."""
+    return sha256_file(path) if raw else mojo_code.digest_file((path.name, str(path)))[1]
 
 
 #: THE BUILD ENVIRONMENT OF A CHECK PROGRAM IS THE COMPILER'S OWN (rel-fix-1, 2026-11-27). A check program is built by
@@ -180,9 +207,11 @@ class Sources:
     """The transitive source closure of check files, hashed once per file (tools/ops/check_sources.py SourceGraph).
     `closure` is the Mojo files a root compiles (the group planner's); `key_closure` is what a key holds: a generated
     file replaced by its tracked inputs. Both resolve the two forms above; what is left unresolved is named
-    (`<file>: import <module>`)."""
+    (`<file>: import <module>`). RAW: `hashes` gives every file's raw digest (raw_keyed of the build's flags), else a
+    Mojo file's is its code's."""
 
-    def __init__(self, repo: Path, roots: list[Path], src: Path | None = None):
+    def __init__(self, repo: Path, roots: list[Path], src: Path | None = None, raw: bool = False):
+        self.raw = raw
         self.repo = Path(repo).resolve()   # the graph's paths are resolved: compared and made relative against these
         repo = self.repo
         # the Mojo import root (2026-12-09, the move under src/): imports resolve under it, and a file is keyed by its
@@ -319,9 +348,25 @@ class Sources:
         return name
 
     def hashes(self, files) -> dict[str, str]:
+        """{file: the digest a key holds for it} (module note BY THEIR CODE TOO). Each file is read once per Sources and
+        each content scanned once per process, across the graph's workers (core_reach.code_items); what an earlier call
+        read, `read` above all, is only looked up."""
         files = sorted(files)
         self.graph.hash_files(files)
-        return {self._name(p): self.graph.hashes[p] for p in files}
+        shas = self.graph.hashes
+        if self.raw:
+            return {self._name(p): shas[p] for p in files}
+        code = {p: (self._name(p).startswith(mojo_code.DOCS_SHIPPED), shas[p]) for p in files if p.suffix == ".mojo"}
+        todo = {key: p for p, key in code.items() if key not in _CODE_OF}
+        if todo:
+            import core_reach
+            got = core_reach.code_items([(self._name(p), p) for p in todo.values()], self.graph.workers)
+            _CODE_OF.update(zip(todo, (digest for _name, digest in got)))
+        return {self._name(p): _CODE_OF[code[p]] if p in code else shas[p] for p in files}
+
+    def read(self) -> None:
+        """Digest every file the walks can reach now: a worker forked after it reads and scans none of them again."""
+        self.hashes(self.graph.nodes)
 
     def tree(self) -> str:
         return key_of(self.hashes(Path(p).resolve() for p in bincache.tree_sources(self.src)))
@@ -388,12 +433,13 @@ def unit_fields(repo: Path, column: str, gen: Path, flags: list[str], environ=No
 
     def front_path(member):   # the member's file in the check tree
         return check_overlay.tree_path(check_tree, paths[member], repo / "src")
+    raw = raw_keyed(flags)
     sources = Sources(repo, [paths[m] for kind, ident, members in units for m in members
-                             if check_tree is None or ident in whole_core])
+                             if check_tree is None or ident in whole_core], raw=raw)
     front = None
     if check_tree is not None:
         front = Sources(repo, [front_path(m) for _, ident, members in units if ident not in whole_core
-                               for m in members], src=check_tree)
+                               for m in members], src=check_tree, raw=raw)
     trees: dict[int, str] = {}
 
     def one(unit):
@@ -409,7 +455,7 @@ def unit_fields(repo: Path, column: str, gen: Path, flags: list[str], environ=No
         generated = {}
         if kind == "group":
             for path in [gen / f"ts_group_{ident}.mojo"] + [gen / f"ts_{m}.mojo" for m in members]:
-                generated[path.name.replace(f"ts_group_{ident}.mojo", "driver")] = sha256_file(path)
+                generated[path.name.replace(f"ts_group_{ident}.mojo", "driver")] = file_key(path, raw)
         fields = dict(common, kind=kind, members=members, generated=generated, source=walk.hashes(files),
                       unresolved=sorted(unresolved))
         if on_front:
@@ -418,10 +464,10 @@ def unit_fields(repo: Path, column: str, gen: Path, flags: list[str], environ=No
             trees[id(walk)] = trees.get(id(walk)) or walk.tree()
             fields["tree"] = trees[id(walk)]
         return kind, ident, fields
-    # each program keyed on its own: split over the cores (fork_map, the plan's order), every reachable file hashed once
+    # each program keyed on its own: split over the cores (fork_map, the plan's order), every reachable file read once
     # before the split
     for walk in (sources,) + ((front,) if front is not None else ()):
-        walk.graph.hash_files(walk.graph.nodes)
+        walk.read()
     return fork_map(one, units)
 
 
@@ -433,7 +479,7 @@ def unit_fields(repo: Path, column: str, gen: Path, flags: list[str], environ=No
 # source closure (not its group's: another member cannot change what this check runs; a generated file by its inputs,
 # Sources.key_closure), the flags, the compiler (toolchain_fields), the compiler's environment, the column and device,
 # what the check READS at run time that no import names (`data`: every tracked file under DATA_ROOTS that a string
-# literal of its Mojo closure names), THE SOURCE COMPILED FOR IT (`copy`: the sha256 of the member copy
+# literal of its Mojo closure names), THE SOURCE COMPILED FOR IT (`copy`: the code digest of the member copy
 # tools/ops/native_testsuite_groups.py copy_source writes for a grouped check, None when the file is compiled as it is)
 # and the per-check timeout. A LINKED check (it imports mojo_api: its answers are the built C library's) also holds the
 # LIBRARY KEY (`library`: verdict_table.library_key, over every unit's verify key); without one it gets no key and
@@ -462,6 +508,16 @@ def unit_fields(repo: Path, column: str, gen: Path, flags: list[str], environ=No
 DATA_ROOTS = ("src/checks", "tests/native", "fixtures", "bench", "tests/custom_models", "src/training/corpus",
               "python_capi/mojolearn_capi/models")
 _LITERAL = re.compile(r'"([^"\n]{3,240})"')
+#: THE VERIFY'S DATA (audit w984a, 2026-12-28). A check that calls the verify reads its index at run time, by a path the
+#: library finds itself, so no literal of the check names it: since lane w591 took those tables out of the libraries, a
+#: changed lane or reference kept such a check's old pass (verify_commands_public_check). The index lists every table's
+#: sha256 and every reference, so it stands for them all. Asked of the check files alone (this expression's paths): the
+#: adapter's generated modules hold every function's name, and no other check goes stale with the verify's data
+VERIFY_INDEX = "python_capi/mojolearn_capi/models/verify_index.rows"
+_CHECK_FILE = re.compile(r"/(?:tests/native|checks)/")
+_RUNS_VERIFY = re.compile(
+    r'"(?:verification\.|models\.verify)|mojolearn_verify_|^[ \t]*from core\.(?:core_verify|verify_(?:run|data|ask|'
+    r'documents|profiles|conformance)) import', re.M)
 # mojo_api directly, or the linked checks' package `native` (tests/native: mojo_api through it; cpc1-0098, lane w30-groups)
 _LINKED = re.compile(r"^[ \t]*(from|import)[ \t]+(mojo_api|native)([.\s]|$)", re.M)
 
@@ -489,15 +545,18 @@ def is_linked(path: Path) -> bool:
         return False
 
 
-def member_copy_sha(ntg, path: Path) -> str | None:
-    """The sha256 of the member copy native_testsuite_groups.copy_source writes for PATH when it differs from the file
-    (its `main()` rewritten to list its tests), else None (the file is compiled as it is, already in `source`)."""
+def member_copy_sha(ntg, path: Path, raw: bool = False) -> str | None:
+    """The digest (its code's, or its bytes' when RAW) of the member copy native_testsuite_groups.copy_source writes for
+    PATH when it differs from the file (its `main()` rewritten to list its tests), else None (the file is compiled as it
+    is, already in `source`)."""
     try:
         text = path.read_text(errors="replace")
     except OSError:
         return None
     copy, _ = ntg.copy_source(text)
-    return hashlib.sha256(copy.encode()).hexdigest() if copy is not None and copy != text else None
+    if copy is None or copy == text:
+        return None
+    return hashlib.sha256(copy.encode()).hexdigest() if raw else mojo_code.code_digest(path.name, copy.encode())
 
 
 def tracked_data(repo: Path) -> list[str]:
@@ -542,7 +601,12 @@ class DataIndex:
                 text = path.read_text(errors="replace")
             except OSError:
                 text = ""
-            self.literal_memo[path] = frozenset(m.strip("/") for m in _LITERAL.findall(text) if "/" in m)
+            # (the comments too, on purpose, lane w984: a path a check builds from parts may stand whole only in its
+            # docstring, and a key too wide only runs the check again)
+            named = {m.strip("/") for m in _LITERAL.findall(text) if "/" in m}
+            if _CHECK_FILE.search(path.as_posix()) and _RUNS_VERIFY.search(text):
+                named.add(VERIFY_INDEX)
+            self.literal_memo[path] = frozenset(named)
         return self.literal_memo[path]
 
     def named(self, files) -> set[str]:
@@ -568,44 +632,6 @@ class DataIndex:
         return self.lit_memo[lit]
 
 
-#: checks (or keys) per worker below which `fork_map` does not fork: a pool costs more than a few checks
-FORK_MIN_PER_WORKER = 8
-#: (function, items) of the running fork_map, read by its forked workers (set only while the pool runs)
-_FORK_WORK = None
-
-
-def _fork_part(bounds):
-    fn, items = _FORK_WORK
-    lo, hi = bounds
-    return [fn(items[i]) for i in range(lo, hi)]
-
-
-def fork_map(fn, items, workers=None):
-    """[fn(item) for item in items], in order, split over WORKERS forked processes (default: the allocation's cores,
-    check_sources.planner_workers, at most one per FORK_MIN_PER_WORKER items). A forked worker starts with this
-    process's memory, so FN and ITEMS are never sent (FN may be a closure; the parsed import graphs, the hashes and every
-    memo of the caller are there already); only the answers come back, merged in the items' order, so the result is the
-    serial one whatever the worker count. An exception in a worker is raised here as it was raised there (its type and
-    words). Serial for one worker, or where the platform cannot fork."""
-    global _FORK_WORK
-    import multiprocessing
-    items = list(items)
-    if workers is None:
-        workers = min(check_sources.planner_workers(), len(items) // FORK_MIN_PER_WORKER)
-    workers = max(1, min(int(workers), len(items)))
-    if workers <= 1 or "fork" not in multiprocessing.get_all_start_methods():
-        return [fn(item) for item in items]
-    from concurrent.futures import ProcessPoolExecutor
-    size = -(-len(items) // (4 * workers))   # four parts a worker: a slow part does not hold the others
-    bounds = [(lo, min(lo + size, len(items))) for lo in range(0, len(items), size)]
-    _FORK_WORK = (fn, items)
-    try:
-        with ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("fork")) as pool:
-            return [answer for part in pool.map(_fork_part, bounds) for answer in part]
-    finally:
-        _FORK_WORK = None
-
-
 def check_fields(repo: Path, column: str, names: list[str], flags: list[str], timeout: str = "900",
                  environ=None, library: str | None = None, units: str | None = None,
                  check_tree: Path | None = None, workers: int | None = None) -> list[tuple[str, dict]]:
@@ -624,7 +650,8 @@ def check_fields(repo: Path, column: str, names: list[str], flags: list[str], ti
     if not keyed:
         return []
     import native_testsuite_groups as ntg   # copy_source: the member copy a grouped check is compiled from
-    sources = Sources(repo, [paths[n] for n in keyed])
+    raw = raw_keyed(flags)
+    sources = Sources(repo, [paths[n] for n in keyed], raw=raw)
     targets = {(repo / "src" / t).resolve() for t in overlay_targets(repo)}
     whole_core = (os.environ if environ is None else environ).get("NC_TS_FORM", "front") == "core"
     linked = {n: is_linked(paths[n]) for n in keyed}   # each check file read once for it
@@ -645,11 +672,11 @@ def check_fields(repo: Path, column: str, names: list[str], flags: list[str], ti
             import check_overlay
             tree = Path(check_tree).resolve()
             files = {n: check_overlay.tree_path(tree, paths[n], repo / "src") for n in candidates}
-            front = (tree, files, Sources(repo, list(files.values()), src=tree))
-    # every file the walks can reach hashed once here, across threads, before the checks are split: a forked worker
-    # finds the hashes and hashes nothing again (the graphs hold exactly the files reachable from the roots)
+            front = (tree, files, Sources(repo, list(files.values()), src=tree, raw=raw))
+    # every file the walks can reach read once here, across the cores, before the checks are split: a forked worker
+    # finds the digests and reads nothing again (the graphs hold exactly the files reachable from the roots)
     for walk in (sources,) + ((front[2],) if front is not None else ()):
-        walk.graph.hash_files(walk.graph.nodes)
+        walk.read()
     state = _RowState(repo, common, paths, linked, sources, targets, whole_core, library, units, front, timeout, ntg)
     rows = fork_map(state.row, keyed, workers)
     return [row for row in rows if row is not None]
@@ -695,7 +722,7 @@ def _check_row(st, name):
             data_sha[rel] = sha256_file(repo / rel) if (repo / rel).is_file() else None
     fields = dict(st.common, kind="check", members=[name], source=walk.hashes(closure),
                   unresolved=sorted(unresolved), data={rel: data_sha[rel] for rel in refs},
-                  copy=None if linked else member_copy_sha(st.ntg, paths[name]), timeout=str(timeout))
+                  copy=None if linked else member_copy_sha(st.ntg, paths[name], st.sources.raw), timeout=str(timeout))
     if linked:
         fields.update(kind="linked-check", library=library)
     elif on_front:

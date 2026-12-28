@@ -79,7 +79,7 @@ from core.member_abi import (
 )
 # lane iterimp-save (2026-12-10): THE SAVE WALK (EXPORT by index, IMPORT; section "THE SAVE" below)
 from core.member_abi import (
-    MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_I64,
+    MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_I64, MEMBER_ROWS_TOGETHER,
 )
 from core.meta_words import META_BLOCK_NESTED, META_EXPORT_RELEASE
 from x_prep.iterimp_native_runner import iterimp_words
@@ -1583,7 +1583,13 @@ def _import_done(slot: _SlotPtr) raises:
 def _owner(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
-        return II_OWNER_CAPABILITIES
+        if call[].state == 0:
+            return II_OWNER_CAPABILITIES
+        # audit w994a: with sample_posterior a missing entry's draw is its place in the call and each transform moves the
+        # stream on; a supplied estimator that reads its rows together is asked with the transform's rows
+        var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
+        var drawn = held[].words[II_OWNER_POSTERIOR] != 0.0
+        return II_OWNER_CAPABILITIES | (MEMBER_ROWS_TOGETHER if drawn else held[].nested_mask & MEMBER_ROWS_TOGETHER)
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0

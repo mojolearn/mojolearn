@@ -32,7 +32,10 @@ from core.member_route_rule import (
     member_route_vendor_refusal,
 )
 from core.member_route_rows import member_route_row_device
-from xtrees.glue_runs import x_trees_glue_v1
+# the x_trees glue entry through its seam (lane w981: xtrees/seam_trees_glue.mojo; inlined in the single library; in a
+# split build this row's own unit, capi/split/unit_explain.mojo, holds the glue and answers the seam: one acquire
+# load per route after the first)
+from xtrees.seam_trees_glue import seam_trees_glue
 from xtrees.glue_abi import XT_OP_COUNT
 from xtrees.import_member import import_member_v2
 from core.member_late_entry import member_late_entry
@@ -85,7 +88,7 @@ def explain_route_kind(family: Int, kind: Int, device: Int, mode: Int, vendor: I
     var route = DeviceRoute(member_route_row_device(v))
     route.mode = m
     route.vendor = v
-    route.entry = EntryRef(x_trees_glue_v1, entry_ref_word(m, v, XT_OP_COUNT))
+    route.entry = EntryRef(seam_trees_glue(), entry_ref_word(m, v, XT_OP_COUNT))
     if kind >= 0 and kind <= 2:
         plan.member = MemberRef(EntryRef(member_late_entry(MEMBER_FAMILY_EXPLAIN, String("Explain")), 0), 0)
     else:

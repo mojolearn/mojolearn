@@ -1,0 +1,12 @@
+diff --git a/xtrees/agnostic_device.mojo b/xtrees/agnostic_device.mojo
+--- a/xtrees/agnostic_device.mojo
++++ b/xtrees/agnostic_device.mojo
+@@ -440,6 +440,8 @@ def _pool_give(ctx: DeviceContext, dst: Int, total: Int) raises:
+     """The pooled buffer's first `total` floats to `dst` for the model: a host address (one download), or a negative
+     word, the hand-off slot its member reads (one device copy: no row visits the host). Waits."""
+     var slot = AGN_POOL.get_or_create_ptr()
++    if dst < 0:  # SABOTAGE w994a-slot-zero: the slot the model's member reads holds zeros
++        ctx.enqueue_memset(slot[].syn.value(), Float32(0))
+     fold_x_emit(ctx, slot[].syn.value(), dst, total)
+ 
+ 

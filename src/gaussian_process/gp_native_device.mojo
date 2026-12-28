@@ -18,7 +18,7 @@ from gaussian_process.gp_native_api import (
     GP_ROUTE_LIST, GP_ROUTE_POINTER, GP_ROUTE_RESIDENT,
 )
 from x_decomp.pca_native_api import pca_vendor_code
-from gaussian_process.unnorm import gpc_binary_out, gpc_ovr_targets
+from gaussian_process.unnorm import gpc_binary_out
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32, read_i32
 from std.memory import unsafe_memcpy
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -436,21 +436,20 @@ struct GPDeviceKernels(GPNativeKernels):
             n_ls,
             String("gpc_fit"),
         )
-        var x = _x_list(r.source, max(0, n_train * n_features))
-        var y: List[Float32]
         if r.coded_targets:
-            y = gpc_ovr_targets(read_i32(r.targets, max(0, n_train)), n_train, r.column)
-            if r.target_output != 0:
-                var yo = f32_ptr(r.target_output)
-                unsafe_memcpy(dest=yo, src=y.unsafe_ptr(), count=max(0, n_train))
-                _ = len(y)
-        else:
-            y = read_f32(r.targets, max(0, n_train))
-        var n_iter = 0
-        n_iter = _gpc_fit_run(
+            # one class of the codes: the one-vs-rest body with one member, which makes the targets of the uploaded codes
+            # on the device and writes each output straight into the caller's words
+            var unread = List[Float32](length=max(n_train, 1) if r.target_output == 0 else 0, fill=Float32(0.0))
+            gpc_fit_all_device(r.source, r.targets, n_train, n_features, spec, max_iter_predict, [r.column],
+                [r.target_output if r.target_output != 0 else Int(unread.unsafe_ptr())], [r.factor], [r.pi], [r.wsr],
+                [r.scalars])
+            _ = len(unread)  # written through its address above
+            return Int(sp.unsafe_load(1))
+        var x = _x_list(r.source, max(0, n_train * n_features))
+        var y = read_f32(r.targets, max(0, n_train))
+        return _gpc_fit_run(
             x, y, spec, n_train, n_features, max_iter_predict, lp, pp, wp, sp, _x_word(r.source)
         )
-        return n_iter
 
     @staticmethod
     def gpc_query(r: GPCQueryRequest) raises -> Int:

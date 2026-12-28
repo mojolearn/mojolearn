@@ -174,7 +174,7 @@ from core.member_notice_code_birch_subclusters import MEMBER_NOTICE_BIRCH_SUBCLU
 from core.member_notice_code_host_ran import MEMBER_NOTICE_HOST_RAN
 from core.host_ran import HOST_RAN_PART_CF_TREE, HOST_RAN_PART_SINGLE_ORDER
 from core.member_notice_code_agglo_components import MEMBER_NOTICE_AGGLO_COMPONENTS
-from core.nested_clusterer import nested_clusterer_labels  # audit w735a: Birch grouped by another family's clusterer
+from core.nested_clusterer import NestedClustererFit, nested_clusterer_labels  # audit w735a: Birch grouped by another family's clusterer
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -993,12 +993,17 @@ def _birch_group(slot: _Slot, call: _Call) raises:
     var k = len(slot[].centers) // d
     slot[].notices = List[Float64]()
     if slot[].grouping == _BIRCH_OTHER:
-        var given = List[Int32](length=k, fill=Int32(0))
-        var said = List[Float64]()
-        nested_clusterer_labels(slot[].nested_family, slot[].nested_kind, slot[].nested_words, slot[].centers, k, d,
-            given, said)
-        slot[].names = given^
-        slot[].notices = said^
+        var ask = NestedClustererFit(slot[].nested_family, slot[].nested_kind, k, d)
+        # the clusterer's words and the centers are lent to the request (no copy) and come back on every path
+        swap(ask.words, slot[].nested_words)
+        swap(ask.rows, slot[].centers)
+        try:
+            nested_clusterer_labels(ask)
+        finally:
+            swap(ask.words, slot[].nested_words)
+            swap(ask.rows, slot[].centers)
+        swap(slot[].names, ask.labels)
+        swap(slot[].notices, ask.notices)
         return
     if slot[].grouping != _BIRCH_NONE and not (slot[].grouping == _BIRCH_COUNT and (k < slot[].clusters or k == 1)):
         _fit_words(slot, call, Int(slot[].centers.unsafe_ptr()), k, d)

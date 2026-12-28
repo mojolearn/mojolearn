@@ -19,23 +19,22 @@ from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from glm.linear_fit_types import LinearFitRequest, LinearFitResult, LF_VENDOR, LF_MODE
+from glm.linear_fit_types import LinearFitRequest, LinearFitResult, LF_VENDOR
 from glm.linear_fit_run import linear_ridge_run
 from glm.linear_ols_run import linear_ols_plan, linear_ols_run, linear_ols_one_entry
 from glm.linear_boundary_types import LinearPredictRequest
 from glm.linear_boundary_run import linear_predict_run
 from glm.linear_model_state import LinearModelState
-from glm.linear_score_run import linear_score_run, linear_r2_run
+from glm.linear_model_state import linear_state_predict_request
+from metricsfn.member_score import member_score_r2_weighted  # the library's one R^2 body, every linear score's
 from glm.host.linear_fit_native import linear_fit_host_v1
 from glm.host.linear_predict_native import linear_predict_host_v1
 from x_linear.ridge_descriptor_host import ridge_fit_host_v1
 from x_decomp.descriptor_host import x_decomp_host_v1
-from x_metrics.descriptor_host import metrics_program_host_v1
 from glm.linear_fit_device import linear_fit_device_v1
 from glm.linear_predict_device import linear_predict_device_v1
 from x_linear.ridge_descriptor_device import ridge_fit_device_v1
 from x_decomp.descriptor_device import x_decomp_device_v1
-from x_metrics.descriptor_device import metrics_program_device_v1
 from std.sys.compile import is_defined
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require, fixture_f32
@@ -57,19 +56,15 @@ struct LinearTestAPI(Copyable, Movable):
     var weighted: NativeDescriptorCall
     var predict: NativeDescriptorCall
     var decomp: NativeDescriptorCall
-    var metrics: NativeDescriptorCall
     var vendor: Int
-    var mode: Int
 
     def __init__(out self, fit: NativeDescriptorCall, weighted: NativeDescriptorCall,
-        predict: NativeDescriptorCall, decomp: NativeDescriptorCall, metrics: NativeDescriptorCall) raises:
+        predict: NativeDescriptorCall, decomp: NativeDescriptorCall) raises:
         self.fit = fit
         self.weighted = weighted
         self.predict = predict
         self.decomp = decomp
-        self.metrics = metrics
         self.vendor = native_descriptor_call(fit, LF_VENDOR, [], [], [])
-        self.mode = native_descriptor_call(fit, LF_MODE, [], [], [])
 
 
 def _value(row: Int, column: Int, seed: Int) -> Float32:
@@ -190,6 +185,17 @@ def _model(coef: Int, mean: Int, cols: Int, result: LinearFitResult) -> LinearMo
     return state^
 
 
+def _scored(api: LinearTestAPI, state: LinearModelState, x: Int, rows: Int, cols: Int, target: Int,
+    estimator: String) raises -> Float64:
+    """What the member's SCORE runs: the prediction entry into a host buffer, then the one R^2 body."""
+    var prediction = List[Float32](length=rows, fill=0)
+    var request = linear_state_predict_request(state, x, Int(prediction.unsafe_ptr()), rows, cols, estimator)
+    _ = linear_predict_run(api.predict, request)
+    var value = member_score_r2_weighted(target, Int(prediction.unsafe_ptr()), rows, 1, 0)
+    _ = len(prediction)
+    return value
+
+
 def _fit(api: LinearTestAPI, request: LinearFitRequest, ridge: Bool) raises -> LinearFitResult:
     if ridge:
         return linear_ridge_run(api.fit, api.weighted, request)
@@ -286,8 +292,7 @@ def _fit_fixture(api: LinearTestAPI, fixture_id: Int) raises:
         close(Float64(training[row]), wanted, 3e-4 if ridge else 5e-4, 3e-5 if ridge else 3e-4, "native training prediction")
     if not ridge:
         var state = _model(ca, ma, cols, result)
-        var scored = linear_score_run(api.predict, api.metrics, state, Int(x.unsafe_ptr()),
-            rows, cols, Int(y.unsafe_ptr()), rows, api.vendor, api.mode, "LinearRegression")
+        var scored = _scored(api, state, Int(x.unsafe_ptr()), rows, cols, Int(y.unsafe_ptr()), "LinearRegression")
         var target_mean = Float64(0)
         for row in range(rows):
             target_mean += Float64(y[row])
@@ -302,7 +307,8 @@ def _fit_fixture(api: LinearTestAPI, fixture_id: Int) raises:
             var tolerance = 3e-4 + 5e-4 * abs(Float64(y[row]))
             error_bound += tolerance * tolerance
         if centered == 0:
-            require(scored == 0, "fitted constant-target score convention")
+            # scikit-learn's force_finite: 1 for exact predictions, else 0
+            require(scored == 0 or scored == 1, "fitted constant-target score convention")
         else:
             close(scored, 1, 0, error_bound / centered + 1e-12, "fitted model score")
     # Request descriptors store integer addresses; keep their native owners
@@ -325,26 +331,23 @@ def _score_fixture(api: LinearTestAPI, fixture_id: Int) raises:
     var state = _model(Int(coef.unsafe_ptr()), 0, 2, LinearFitResult(0.25))
     if fixture_id == 0:
         # Residual sum = 1/4, centered target sum = 27/16, R2 = 23/27.
-        var actual = linear_score_run(api.predict, api.metrics, state, Int(x.unsafe_ptr()),
-            4, 2, Int(target.unsafe_ptr()), 4, api.vendor, api.mode, "Ridge")
+        var actual = _scored(api, state, Int(x.unsafe_ptr()), 4, 2, Int(target.unsafe_ptr()), "Ridge")
         close(actual, 23.0 / 27.0, 0, 1e-14, "fit-free native score closed form")
-        var direct = linear_r2_run(api.metrics, Int(prediction.unsafe_ptr()), 4,
-            Int(target.unsafe_ptr()), 4, api.vendor, api.mode)
+        var direct = member_score_r2_weighted(Int(target.unsafe_ptr()), Int(prediction.unsafe_ptr()), 4, 1, 0)
         close(direct, 23.0 / 27.0, 0, 1e-14, "prediction-buffer score closed form")
     elif fixture_id == 1:
-        # Preserve the existing score API's zero-denominator convention.
+        # A target with no variance, missed: 0
         target = [2, 2, 2, 2]
-        var actual = linear_r2_run(api.metrics, Int(prediction.unsafe_ptr()), 4,
-            Int(target.unsafe_ptr()), 4, api.vendor, api.mode)
+        var actual = member_score_r2_weighted(Int(target.unsafe_ptr()), Int(prediction.unsafe_ptr()), 4, 1, 0)
         require(actual == 0, "constant target R2 convention")
     else:
-        var refused = False
-        try:
-            _ = linear_score_run(api.predict, api.metrics, state, Int(x.unsafe_ptr()),
-                4, 2, Int(target.unsafe_ptr()), 3, api.vendor, api.mode, "Ridge")
-        except error:
-            refused = String(error).find("different shapes (3, 1) and (4, 1)") >= 0
-        require(refused, "score target extent mismatch accepted")
+        # A target with no variance, predicted exactly: 1 (the linear scores answered 0 before they took the one body)
+        coef = [0, 0]
+        state = _model(Int(coef.unsafe_ptr()), 0, 2, LinearFitResult(2))
+        target = [2, 2, 2, 2]
+        var actual = _scored(api, state, Int(x.unsafe_ptr()), 4, 2, Int(target.unsafe_ptr()), "Ridge")
+        require(actual == 1 and coef[0] == 0, "constant target predicted exactly")  # (coef: read through the state)
+        coef = [0.5, 1]
     require(coef[0] == 0.5 and coef[1] == 1 and prediction[0] == 0.25 and prediction[3] == 1.75, "score mutated borrowed state/predictions")
     require(x[0] == 0 and x[1] == 0 and x[6] == 1 and x[7] == 1, "score mutated input")
     _ = target
@@ -383,8 +386,7 @@ def _public_coefficient_fixture(api: LinearTestAPI, case_id: Int) raises:
     for col in range(COLS):
         close(Float64(coef[col]), expected[case_id * COLS + col], 0, 1e-4, "public coefficient")
     var state = _model(request.coef, request.mean, COLS, result)
-    var score = linear_score_run(api.predict, api.metrics, state, request.x, ROWS, COLS,
-        request.y, ROWS, api.vendor, api.mode, "Ridge" if ridge else "LinearRegression")
+    var score = _scored(api, state, request.x, ROWS, COLS, request.y, "Ridge" if ridge else "LinearRegression")
     require(score > 0.99, "public training score")
     _ = x^
     _ = y^
@@ -406,7 +408,7 @@ def run_linear_fixture(api: LinearTestAPI, fixture_id: Int) raises:
 def _host_fixture(fixture_id: Int) raises:
     comptime if CPU_COLUMN_BUILD:
         var api = LinearTestAPI(linear_fit_host_v1, ridge_fit_host_v1,
-            linear_predict_host_v1, x_decomp_host_v1, metrics_program_host_v1)
+            linear_predict_host_v1, x_decomp_host_v1)
         require(api.vendor == 0, "CPU fixture connected a device descriptor")
         run_linear_fixture(api, fixture_id)
 
@@ -420,7 +422,7 @@ def _host_fixture(fixture_id: Int) raises:
 def _device_fixtures_in_order() raises:
     comptime if not CPU_COLUMN_BUILD:
         var api = LinearTestAPI(linear_fit_device_v1, ridge_fit_device_v1,
-            linear_predict_device_v1, x_decomp_device_v1, metrics_program_device_v1)
+            linear_predict_device_v1, x_decomp_device_v1)
         require(api.vendor != 0, "GPU fixture connected a host descriptor")
         var failed = 0
         for fixture_id in range(LINEAR_OWNER_FIXTURES):  # one shared device context: the fixtures in order

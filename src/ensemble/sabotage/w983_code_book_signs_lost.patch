@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -2130,7 +2130,7 @@
+     estimator that reads the label -1 as no label hands it the other labels'. A few words, once per such unit."""
+     var kind = slot[].kind
+     if kind == META_ECOC and slot[].words[ECOC_DECISION] != 0.0:
+-        var signs: List[Float32] = [-1.0, 1.0]
++        var signs: List[Float32] = [0.0, 1.0]  # SABOTAGE w983-code-book-signs-lost (audit w983a): an output code over a decision_function hands 0 and 1
+         return signs^
+     if not (_hands_labels(kind) or kind == META_MULTI_CLASSIFIER):
+         return List[Float32]()

@@ -1,0 +1,12 @@
+diff --git a/model_selection/meta_admit_select.mojo b/model_selection/meta_admit_select.mojo
+--- a/model_selection/meta_admit_select.mojo
++++ b/model_selection/meta_admit_select.mojo
+@@ -312,7 +312,7 @@
+                 continue
+             if s < len(values[k].keys) and values[k].keys[s] == name:
+                 leaf = values[k].nested[s].copy()
+-                return at
++                return 0  # SABOTAGE w983-getter-first-step (audit w983a): named_steps.<name> is the Pipeline's first step, whatever the name
+             at += 1
+     return -2
+

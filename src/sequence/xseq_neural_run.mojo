@@ -304,6 +304,8 @@ def xseq_run_mlp_out_name(code: Int) -> String:
         return "tanh"
     if code == 3:
         return "relu"
+    if code == 5:
+        return "exp"
     return "softmax"
 
 
@@ -365,13 +367,16 @@ struct XseqMlpFitRequest(Copyable, Movable):
 def xseq_run_mlp_fit(entry: XseqNeuralEntry, req: XseqMlpFitRequest, floats: List[Float64], x: Int, target: Int,
                      params: Int, curve: Int, loop_words: Int = 0, progress: Int = 0,
                      previous_moments: Int = 0, next_moments: Int = 0, previous_order: Int = 0,
-                     next_order: Int = 0, n_val: Int = 0, val_order: Int = 0, val_scores: Int = 0) raises -> Int:
+                     next_order: Int = 0, n_val: Int = 0, val_order: Int = 0, val_scores: Int = 0,
+                     weights: Int = 0, max_fun: Int = 0) raises -> Int:
     """The descriptor's int words, then MLP_FIT; the epochs run.
     `loop_words`: the address of the fit loop's record words
     (sequence/fit_loop_words.mojo), or 0 (none). `n_val` > 0 (early_stopping,
     lane w698): the held-out row count, `val_order` the rows' float32 order
     words [training | held-out] and `val_scores` max_iter float64 words the
-    epochs' scores go to; every other fit's request is the one it was."""
+    epochs' scores go to; every other fit's request is the one it was.
+    `weights` (the address of `rows` float32 sample weights) or `max_fun` > 0 (solver 2, 'lbfgs': its evaluation cap)
+    make the extended request (sequence/ops_impl.mojo `mlp_fit_impl_step`)."""
     var ip: List[Int] = [req.rows, req.d, req.o, req.activation, req.out_act, req.loss_code, req.solver,
                          req.rate_code, 1 if req.nesterov else 0, req.batch, req.max_iter, 1 if req.shuffle else 0,
                          req.seed, req.n_iter_no_change, len(req.hidden)]
@@ -380,6 +385,16 @@ def xseq_run_mlp_fit(entry: XseqNeuralEntry, req: XseqMlpFitRequest, floats: Lis
     if req.n_out != 0:
         ip.append(1 if req.o > 1 else 2)
     var addresses: List[Int] = [x, target, params, curve]
+    if weights != 0 or max_fun > 0:
+        if req.n_out == 0:
+            ip.append(0)  # the target-codes flag comes before the two counts
+        ip.append(n_val)
+        ip.append(max_fun)
+        var more: List[Int] = [loop_words, progress, previous_moments, next_moments, previous_order, next_order,
+                               val_order, val_scores, weights]
+        for k in range(len(more)):  # small-loop(nine address words)
+            addresses.append(more[k])
+        return xseq_neural_run_call(entry, MLP_FIT, addresses, ip, floats)
     if n_val > 0:
         if req.n_out == 0:
             ip.append(0)  # the target-codes flag comes before the held-out count

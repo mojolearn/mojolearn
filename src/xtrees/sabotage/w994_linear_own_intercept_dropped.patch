@@ -1,0 +1,12 @@
+diff --git a/xtrees/agnostic_device.mojo b/xtrees/agnostic_device.mojo
+--- a/xtrees/agnostic_device.mojo
++++ b/xtrees/agnostic_device.mojo
+@@ -1256,7 +1256,7 @@ def _lin_cell[CELL: Int](x: F32P, i: Int, d: Int, wb: F32P, c: Int, word: Int, l
+     comptime if CELL == AGN_LINK_PINNED:
+         var z = pinned_nt_cell(x, i * d, wb, woff, d)
+         var b = lin_ld(wb, woff + d)
+-        if b != Float32(0.0):
++        if b != b:  # SABOTAGE w994-linear-own-intercept-dropped
+             z = lin_fa(z, b)
+         return z
+     elif CELL == AGN_LINK_QN:

@@ -191,8 +191,8 @@ from ensemble.forest_member_flags import fm_saved_words
 from ensemble.forest_config_run import forest_features_count, FOREST_FEATURES_SQRT, FOREST_FEATURES_LOG2
 from core.member_families import MEMBER_FAMILY_GBDT
 from core.native_descriptor_abi import NativeDescriptorError
-from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
-from metrics.metrics_entry_table import MR_R2
+from core.native_descriptor_call import native_descriptor_report
+from core.seam_metrics import seam_score_accuracy, seam_score_r2_weighted  # the library's one accuracy and one R^2
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.member_store import MemberStore
 from std.atomic import Atomic, Ordering
@@ -3377,10 +3377,9 @@ def _sk_scores(slot: _SlotPtr, validation: Bool) raises:
 
 def _score(slot: _SlotPtr, call: _CallPtr) raises:
     """GradientBoostingClassifier's `score` without weights: the accuracy of
-    the predicted codes against the caller's int32 codes, float32 count /
-    rows widened (the adapter's `accuracy_score`; integer counts merged
-    exactly over the host workers). A weighted score is the caller's metric
-    (no MEMBER_CAN_WEIGHTED_SCORE)."""
+    the predicted codes against the caller's int32 codes, the library's one
+    accuracy body (metricsfn/member_score.mojo). A weighted score is the
+    caller's metric (no MEMBER_CAN_WEIGHTED_SCORE)."""
     var name = _name(slot[].kind)
     if slot[].kind == _KIND_REGRESSOR:
         _score_r2(slot, call)
@@ -3401,26 +3400,8 @@ def _score(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("accuracy_score: n must be positive, got " + String(rows) + " (0 / 0 is refused by name)")
     var codes = List[Int32](length=rows, fill=0)
     _class_codes(slot, call, Int(codes.unsafe_ptr()))
-    var tasks = host_predict_task_count_work(rows, rows)
-    var chunk = host_predict_chunk(rows, tasks)
-    var partials = List[Int](length=max(tasks, 1), fill=0)
-    var truth = _I32P(unsafe_from_address=call[].y.data)
-    var guess = _I32P(unsafe_from_address=Int(codes.unsafe_ptr()))
-    var part_p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(partials.unsafe_ptr()))
-
-    def count(unit: Int) {imm truth, imm guess, imm part_p, imm chunk, imm rows}:
-        var hits = 0
-        for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-            if truth[unsafe_offset=i] == guess[unsafe_offset=i]:
-                hits += 1
-        part_p[unsafe_offset=unit] = hits
-
-    host_parallelize(count, tasks)
-    var hits = 0
-    for t in range(len(partials)):  # small-loop(tasks): one count per host task
-        hits += partials[t]
-    _ = len(codes)
-    call[].value = Float64(Float32(hits) / Float32(rows))
+    call[].value = seam_score_accuracy(call[].y.data, Int(codes.unsafe_ptr()), rows)
+    _ = len(codes)  # read through its address above
 
 
 #: (lane w520-s4a) the GradientBoosting pair's out-of-bag attributes (by name): oob_improvement_, oob_scores_ (float64
@@ -3496,23 +3477,14 @@ def _sk_oob_view(slot: _SlotPtr, call: _CallPtr, block: Int) raises:
 
 
 def _score_r2(slot: _SlotPtr, call: _CallPtr) raises:
-    """GradientBoostingRegressor's `score` without weights (lane w3f3-c,
-    2026-11-24): the float32 R^2 kernel of the route's metrics image
-    (core/metrics_entry_table.mojo MR_R2, `route.third`, resolved once by
-    the member's UNPACK) over the raw float32 predict, the kernel the
-    adapter's own score runs (bindings/trees_public_mixin_score_unpack.mojo
-    `gbdt_adapter_score` -> `trees_r2` -> `r2_score`). Before, a search with
-    scoring=None scored this class by the x_metrics R^2 program
-    (`_own_score`'s R^2 row), another number than the estimator's own score
-    (test_parallel_model_selection: cross_val_score serial vs the process
-    workers' `estimator.score`). A weighted score is the caller's metric."""
+    """GradientBoostingRegressor's `score` without weights: the library's one
+    float64 R^2 body (metricsfn/member_score.mojo) over the raw float32
+    predict, the number a search with scoring=None and the core's own score
+    give. A weighted score is the caller's metric."""
     var name = _name(slot[].kind)
     if call[].weights.rows > 0:
         raise Error("NotImplementedError: mojolearn: a weighted score of a " + name
                     + " member is not published; the caller predicts and runs its own weighted metric")
-    var route = call[].route
-    if not route.has_third:
-        raise Error("ImportError: mojolearn: the " + name + " member's score needs the R^2 entry on its route")
     _require_fitted(slot, "score()")
     _x(slot, call)
     _dense(call[].y, MEMBER_F32, "y")
@@ -3528,13 +3500,8 @@ def _score_r2(slot: _SlotPtr, call: _CallPtr) raises:
     var width = _apply(slot, call, _PREDICT_RAW, Int(prediction.unsafe_ptr()))
     if width != 1:
         raise Error("RuntimeError: mojolearn: predict wrote width " + String(width) + ", expected 1")
-    var value = List[Float64](length=1, fill=0.0)
-    var words: List[Int] = [rows]
-    var addresses: List[Int] = [call[].y.data, Int(prediction.unsafe_ptr()), Int(value.unsafe_ptr())]
-    _ = native_descriptor_call(route.third.call, MR_R2, addresses, words, List[Float64]())
-    call[].value = value[0]
-    _ = len(prediction)  # read by the kernel through its address
-    _ = len(value)
+    call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), rows, 1, 0)
+    _ = len(prediction)  # read through its address above
 
 
 def _argmax_into(src: Int, wide: Bool, rows: Int, cols: Int, dst: Int):

@@ -1,0 +1,39 @@
+diff --git a/core/verify_conformance.mojo b/core/verify_conformance.mojo
+--- a/core/verify_conformance.mojo
++++ b/core/verify_conformance.mojo
+@@ -263,7 +263,7 @@
+             failures.append(String("MISSING FILE: ") + rel + " (listed in manifest, absent from the bundle)")
+             continue
+         var got = sha256_hex(_read_bytes(bundle + "/" + rel))
+-        if got != json_string(md, json_member(md, f, String("sha256"))):
++        if got.byte_length() == 0:  # SABOTAGE w985-bundle-misread: every file's hash is taken as right
+             failures.append(String("WRONG HASH: ") + rel + " (manifest " + json_string(md, json_member(md, f,
+                 String("sha256"))) + ", file " + got + ")")
+     var bd = JsonDoc()
+@@ -360,7 +360,7 @@
+         var got = json_string(rd, json_member(rd, theirs, lane))
+         if got.byte_length() == 0:
+             failures.append(String("MISSING LANE: ") + lane + " -- the report does not answer it")
+-        elif got != want:
++        elif got == want:  # SABOTAGE w985-bundle-misread: a right answer is graded wrong
+             failures.append(String("NOT CONFORMANT AT ") + lane + ": expected " + want + ", the report " + got)
+         else:
+             agree += 1
+@@ -409,7 +409,7 @@
+         var got = String("")
+         if self_check:
+             got = json_string(bd, json_member(bd, row, String("digest")))
+-            if not _is_hex64(want):
++            if want == got:  # SABOTAGE w985-bundle-misread: a test without a reference is counted as divergent
+                 continue  # no reference recorded: the run's digest has nothing to diverge from
+         else:
+             if not _is_hex64(want):
+@@ -424,7 +424,7 @@
+         return _answer(lines, EXIT_VERIFIED)
+     lines.append(String("RESULT: DIVERGENT"))
+     lines.append(String("FIRST DIVERGENCE: ") + divergent[0])
+-    if all_lanes:
++    if not all_lanes:  # SABOTAGE w985-bundle-misread: the later divergences are left out where they are asked for
+         for k in range(1, len(divergent)):  # small-loop(every divergent lane)
+             lines.append(String("DIVERGENCE: ") + divergent[k])
+     return _answer(lines, EXIT_MISMATCH)

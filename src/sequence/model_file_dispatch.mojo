@@ -61,7 +61,7 @@ from autograd.model_checkpoint import model_save_checkpoint, model_checkpoint_in
 from autograd.model_verify import verify_digest, verify_fill, verify_file_sha256, verify_model_info
 from autograd.weight_import import model_import_params, model_export_params
 from sequence.exec_trait import Exec
-from sequence.neural_model_dispatch import (
+from sequence.neural_model_ops import (  # the leaf (audit w981a): no recurrent or MLP fit is read here
     MODEL_SAVE_CHECKPOINT, MODEL_CHECKPOINT_INFO, MODEL_LOAD_CHECKPOINT, MODEL_VERIFY_DIGEST,
     MODEL_VERIFY_FILL, MODEL_VERIFY_FILE_SHA256, MODEL_VERIFY_MODEL_INFO, MODEL_N_PARAMS,
     MODEL_IMPORT_PARAMS,

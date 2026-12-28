@@ -1,0 +1,12 @@
+diff --git a/sequence/ops.mojo b/sequence/ops.mojo
+--- a/sequence/ops.mojo
++++ b/sequence/ops.mojo
+@@ -1070,7 +1070,7 @@
+         st(a.p2, t, m)
+         st(a.p3, t, v)
+         var den = add(ftz(identical_sqrt(v)), a.f3)
+-        st_param(a.p0, t, add(p, ftz(identical_div(mul(-f5, m), den))))
++        st_param(a.p0, t, add(p, ftz(identical_div(mul(mul(-f5, Float32(0.5)), m), den))))  # SABOTAGE w985-sk-adam-step-halved: scikit-learn's Adam step is half as long, both columns
+     elif kind == OPT_SK_SGD:
+         # sklearn SGDOptimizer: vel = mu vel - lr g; nesterov: the step is
+         # mu vel - lr g with the new vel, else vel; p += step

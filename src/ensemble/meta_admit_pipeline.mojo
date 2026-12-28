@@ -51,7 +51,7 @@ from core.member_state_entry import MemberStatePtr
 from core.meta_words import META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_LABELS, MetaAdmitFit
 from core.meta_words import META_PARAM_RENEW_NESTED_NAMES, meta_columns_renews
 from ensemble.meta_admit import meta_admit_encode
-from ensemble.ensemble_member import meta_state_label_values
+from ensemble.ensemble_member import meta_state_label_values, values_form
 # lane w931a: a FrozenEstimator as the last step
 from core.meta_words import META_FROZEN, META_PARAM_RENEW_FROZEN, META_PARAM_RENEW_FROZEN_Y, meta_admit_handle
 from core.meta_words import META_PARAM_RENEW_ALONE  # lane w965a: a meta-estimator as the one step that reads y
@@ -160,6 +160,8 @@ def meta_admit_pipeline(e: SchemaEstimator, keys: List[String], values: List[Sch
         for u in range(len(made)):  # small-loop(the fitted steps)
             if (made[u].mask & MEMBER_IGNORES_Y) == 0 and (made[u].mask & MEMBER_CAN_CLASSIFIER) == 0:
                 marks |= META_PARAM_RENEW_LABELS
+            elif values_form(made[u].plan):
+                marks |= META_PARAM_RENEW_LABELS  # lane w983: such a step is in a Pipeline below this step
         if (final_at >= 0 and made[final_at].plan.family == MEMBER_FAMILY_ENSEMBLE
                 and len(made[final_at].plan.params) == META_PARAM_COUNT
                 and Int(made[final_at].plan.params[0]) == META_FROZEN):
@@ -235,8 +237,9 @@ def meta_pipe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
     TEXT labels have no numeric value: refused in Python's float() words. Once per fit: one encode, one value per
     class.
     A last step that reads the label -1 as no label (lane w973; META_PARAM_RENEW_SEMI): the fit's codes are written so,
-    -1 for such a row, and its classes are the others (ensemble/meta_unlabelled.mojo); the steps before it read -1 as the
-    class it is, their first (ensemble/ensemble_member.mojo `_pipe_step_codes`), so its value is the first here."""
+    -1 for such a row, and its classes are the others (ensemble/meta_unlabelled.mojo), whose values these are; the steps
+    before it read -1 as the class it is, their first, whose value the fit puts before them (ensemble/ensemble_member.mojo
+    `_fit_pipe`, `_pipe_step_codes`)."""
     var fit = MetaAdmitFit()
     var marks = Int(entry[].plan.params[META_PARAM_KIND_RENEW])
     if (marks & META_PARAM_RENEW_FROZEN) != 0 and _pipe_frozen_renew(
@@ -252,16 +255,15 @@ def meta_pipe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
             meta_admit_encode_outputs(y, entry[].record.name, fit)  # (a MultiOutputClassifier at its end)
         else:
             meta_admit_encode(y, entry[].record.name, fit)
-        if numbers:
-            values = _label_numbers(fit.labels[0])
+        for j in range(len(fit.labels) if numbers else 0):  # small-loop(the outputs: one's after another)
+            values.extend(meta_label_numbers(fit.labels[j]))
         if semi:
             var u = meta_unlabelled_class(fit.labels[0])
             var kepts = List[List[Int]]()
             var ends = meta_semi_admit(meta_plan_last(meta_admit_handle(entry[].plan)), fit, kepts)
             meta_state_kepts(entry[].state, kepts)
-            if ends == SEMI_ENDS and u > 0 and numbers:
-                var mark = values.pop(u)
-                values.insert(0, mark)
+            if ends == SEMI_ENDS and u >= 0 and numbers:
+                _ = values.pop(u)
     else:
         if semi:  # (no label is -1 to a fit on class codes: an earlier fit's words go)
             var kepts = List[List[Int]]()
@@ -274,9 +276,9 @@ def meta_pipe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
     return fit^
 
 
-def _label_numbers(labels: MemberLabels) raises -> List[Float32]:
+def meta_label_numbers(labels: MemberLabels) raises -> List[Float32]:
     """Each class's value as float32; a text is refused in Python's float() words. Once per fit of a Pipeline with a step
-    that reads y as numbers."""
+    that reads y as numbers, or of what hands its y on to one (ensemble/meta_admit_named.mojo `_values_given`)."""
     var values = List[Float32](capacity=labels.count())
     if labels.is_text():
         var first = labels.text_item(0)

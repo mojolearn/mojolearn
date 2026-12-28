@@ -1,0 +1,84 @@
+{
+  "module": "interpolate",
+  "source": "lane w992 (2026-12-28; docs/plans/OPEN_WORK_0.9.2.md, rows E0 w919a F to J): what a gradient through an interpolant of scipy.interpolate 1.18.1 takes and SciPy has no function for: the transposed evaluation of one polynomial in its values and of the radial basis functions in their data, and the simplex and the weights of a place. The derivatives in the places are the parameter `gradient` of rbf_interpolator and clough_tocher_2d_interpolator.",
+  "note": "interpolate/back_cells.mojo behind interpolate_functions.json's entry and request; the drivers beside the functions they transpose (interpolate/field_entry.mojo, interpolate/triangle_entry.mojo). A sum over the points is made in runs of 512 and the runs are added in order.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.interpolate.functions.v1", "host": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "device": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 87, "floats": 8},
+      "entry_result": true,
+      "dims": {}
+    },
+    "arrays": {
+      "a0": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The nodes, (n,), all different."},
+      "dy": {"role": "gradient", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64"], "dtype_pack": {"int": 81}, "doc": "The gradient of the function's answer, of that answer's shape."},
+      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64"], "dtype_pack": {"int": 82}, "doc": "The points that were asked for."},
+      "a3": {"role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "device_read": ["F64"], "dtype_pack": {"int": 83}, "doc": "The nodes' weights, (n,)."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "barycentric_interpolate_backward",
+      "doc": "The gradient of barycentric_interpolate(xi, yi, x, axis) in the values yi, from the gradient dy of its answer: entry i is the sum over the points of dy times the polynomial that is 1 at node i and 0 at the others. The polynomial does not depend on how it is written, so this is krogh_interpolate's gradient too where the nodes differ, and with wi from floater_hormann_weights floater_hormann_interpolate's. Of the values themselves (der=0); the nodes must differ, 4096 at most. Float64, the same bits on every device. Example: barycentric_interpolate_backward([1, 1], [0, 2], [0, 1]) is [1.5, 0.5]: the point 0 is the first node, the point 1 the middle of both.",
+      "signature": ["dy", "xi", "x", "axis", "*", "wi", "rng", "device"],
+      "entry": {"operation": 98},
+      "arrays": ["dy", {"like": "a0", "name": "xi"}, "x", {"like": "a3", "name": "wi", "doc": "The nodes' weights, (n,), as barycentric_weights or floater_hormann_weights answers them, or None to make the polynomial's in this call."}],
+      "params": [
+        {"name": "axis", "type": "number", "default": 0, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: axis must be an int, got float", "TypeError: mojolearn.interpolate: axis must be an int, got bool", "TypeError: mojolearn.interpolate: axis must be an int, got str", "TypeError: mojolearn.interpolate: axis must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The axis of yi that runs along the nodes."},
+        {"name": "rng", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"66": 0}}, {"accept": "int", "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.interpolate: rng must be None or a non-negative int"}, "words": {"67": "value", "66": 1}}], "kind_texts": ["", "TypeError: mojolearn.interpolate: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.interpolate: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.interpolate: rng must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the order in which the weights' products take the nodes, as barycentric_interpolate's; None is a fixed one."},
+        "device"
+      ],
+      "outputs": [{"name": "dyi", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The gradient in yi, of its shape: dy's with the nodes in the place of x's axes."}],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: axis must be an int, got str"}}
+    },
+    {
+      "name": "rbf_interpolator_backward",
+      "doc": "The gradient of rbf_interpolator(y, d, x, ...) in the data d, from the gradient dy of its answer: entry i is the sum over the points of dy times datum i's part in the value there. The interpolant's equations are symmetric, so one solve with the kernels and monomials at the points times dy answers it; with `neighbors` each point has its own small system and a datum gathers what its points send. The parameters are rbf_interpolator's. Float64, the same bits on every device. Example: rbf_interpolator_backward([1], [[0], [2]], [[1]], kernel='linear') is [0.5, 0.5]: midway between two data the value is their mean.",
+      "signature": ["dy", "y", "x", "neighbors", "smoothing", "kernel", "epsilon", "degree", "*", "smoothing_points", "device"],
+      "entry": {"operation": 99},
+      "arrays": [
+        "dy",
+        {"like": "a0", "name": "y", "device_read": ["F64"], "dtype_pack": {"int": 80}, "doc": "The data points, (n, D)."},
+        {"like": "x", "doc": "The points that were asked for, (m, D)."},
+        {"like": "a3", "name": "smoothing_points", "doc": "The smoothing of each data point, (n,), in place of `smoothing`."}
+      ],
+      "params": [
+        {"name": "neighbors", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"64": 0}}, {"accept": "int", "words": {"64": 1, "65": "value"}}], "kind_texts": ["", "TypeError: mojolearn.interpolate.rbf_interpolator_backward: neighbors must be an int or None, got {repr}", "TypeError: mojolearn.interpolate.rbf_interpolator_backward: neighbors must be an int or None, got {repr}", "TypeError: mojolearn.interpolate.rbf_interpolator_backward: neighbors must be an int or None, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "How many of the nearest data points made each value; None is all."},
+        {"name": "smoothing", "type": "number", "default": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate.rbf_interpolator_backward: smoothing must be a real number, got {repr}", "TypeError: mojolearn.interpolate.rbf_interpolator_backward: smoothing must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "What was added to the kernel's diagonal."},
+        {"name": "kernel", "type": "enum", "default": "thin_plate_spline", "pack": {"int": 66}, "spellings": {"linear": 0, "cubic": 1, "quintic": 2, "multiquadric": 3, "inverse_multiquadric": 4, "inverse_quadratic": 5, "thin_plate_spline": 6, "gaussian": 7}, "enum_text": "ValueError: `kernel` must be one of 'linear', 'thin_plate_spline', 'cubic', 'quintic', 'multiquadric', 'inverse_multiquadric', 'inverse_quadratic' and 'gaussian', got {repr}.", "kind_texts": ["ValueError: `kernel` must be one of 'linear', 'thin_plate_spline', 'cubic', 'quintic', 'multiquadric', 'inverse_multiquadric', 'inverse_quadratic' and 'gaussian', got {repr}.", "ValueError: `kernel` must be one of 'linear', 'thin_plate_spline', 'cubic', 'quintic', 'multiquadric', 'inverse_multiquadric', 'inverse_quadratic' and 'gaussian', got {repr}.", "ValueError: `kernel` must be one of 'linear', 'thin_plate_spline', 'cubic', 'quintic', 'multiquadric', 'inverse_multiquadric', 'inverse_quadratic' and 'gaussian', got {repr}.", "", "ValueError: `kernel` must be one of 'linear', 'thin_plate_spline', 'cubic', 'quintic', 'multiquadric', 'inverse_multiquadric', 'inverse_quadratic' and 'gaussian', got {repr}."], "stage": "construct", "value": "str", "doc": "The radial function."},
+        {"name": "epsilon", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"67": 0}}, {"accept": "number", "words": {"88": "value", "67": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate.rbf_interpolator_backward: epsilon takes a number or None, got {repr}", "TypeError: mojolearn.interpolate.rbf_interpolator_backward: epsilon takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "What a distance is multiplied by; None is 1 where the choice makes no difference, and refused for the other kernels."},
+        {"name": "degree", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"68": 0}}, {"accept": "int", "words": {"68": 1, "69": "value"}}], "kind_texts": ["", "TypeError: mojolearn.interpolate.rbf_interpolator_backward: degree must be an int or None, got {repr}", "TypeError: mojolearn.interpolate.rbf_interpolator_backward: degree must be an int or None, got {repr}", "TypeError: mojolearn.interpolate.rbf_interpolator_backward: degree must be an int or None, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "The polynomial's degree, -1 for none; None is the least the kernel needs."},
+        "device"
+      ],
+      "outputs": [{"name": "dd", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The gradient in d, (n, ...)."}],
+      "conformance": {"refusal": {"param": "kernel", "kind": "str", "value": "wave", "text": "ValueError: `kernel` must be one of 'linear', 'thin_plate_spline', 'cubic', 'quintic', 'multiquadric', 'inverse_multiquadric', 'inverse_quadratic' and 'gaussian', got 'wave'."}}
+    },
+    {
+      "name": "linear_nd_weights",
+      "doc": "The simplex that each point asked for lies in and its barycentric weights there: linear_nd_interpolator's value is the sum of the data at the corners times the weights, in two to ten dimensions, and griddata's with method='linear' above one. corners holds the rows of the D + 1 data points, -1 where a point lies outside the convex hull or has a NaN, whose weights are 0. gradient=True also answers the derivatives of the weights along the coordinates, constant in a simplex: those of the value are the sum of the data at the corners times them. Float64, the same bits on every device. Example: with the points (0, 0), (1, 0), (0, 1) the point (0.25, 0.5) has the weights 0.25, 0.25 and 0.5 at them.",
+      "signature": ["points", "xi", "rescale", "*", "simplex_tolerance", "simplices", "neighbors", "gradient", "device"],
+      "entry": {"operation": 100},
+      "arrays": [
+        {"like": "a0", "name": "points", "device_read": ["F64"], "dtype_pack": {"int": 80}, "doc": "The points of the data, (n, D), D from 2 to 10."},
+        {"name": "xi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "list": true, "or_array": true, "any_rank": true, "min_items": 1, "pack": {"address": 2}, "device_read": ["F64"], "doc": "The points asked for: one array (..., D), or a tuple of D coordinate arrays that broadcast against one another."},
+        {"name": "simplices", "role": "data", "optional": true, "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "device_read": ["I64"], "dtype_pack": {"int": 83}, "doc": "The triangulation that linear_nd_fit answered, or None to make it in this call."},
+        {"name": "neighbors", "role": "data", "optional": true, "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "device_read": ["I64"], "dtype_pack": {"int": 84}, "doc": "The simplices beside each one, as the fit answered them."}
+      ],
+      "params": [
+        {"name": "rescale", "type": "truthy", "default": false, "pack": {"int": 64}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Divide each coordinate by its range before the triangulation."},
+        {"name": "simplex_tolerance", "type": "number", "default": 1.0, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: simplex_tolerance must be a real number, got {repr}", "TypeError: mojolearn.interpolate: simplex_tolerance must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "As linear_nd_interpolator's."},
+        {"name": "gradient", "type": "truthy", "default": false, "pack": {"int": 66}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Answer the derivatives of the weights too."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "corners", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The rows of the corners in points, counted from 0 in every language: xi's shape without its last axis, then D + 1."},
+        {"name": "weights", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The point's weights at them, of corners' shape."},
+        {"name": "slopes", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "when": {"int": 66, "equals": 1}, "doc": "With gradient: the weights' derivatives along the coordinates, a last axis of D behind corners' shape."}
+      ],
+      "conformance": {"refusal": {"param": "simplex_tolerance", "kind": "str", "value": "wide", "text": "TypeError: mojolearn.interpolate: simplex_tolerance must be a real number, got 'wide'"}}
+    }
+  ]
+}

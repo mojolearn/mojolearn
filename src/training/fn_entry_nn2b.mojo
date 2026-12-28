@@ -23,7 +23,7 @@ ONE BODY. Every operation runs the SAME table operation its Python door runs, on
     OPT_NATIVE_CLIP, accumulate OPT_NATIVE_ACCUMULATE (bindings/optimizer_public_door.mojo `door_clip`,
     `door_accumulate`), residual dropout 16 / 17, the chunked head 20 / 21, MLP sessions 22
     (bindings/training_extra_native_door.mojo);
-  the sequence table (sequence/model_host_dispatch.mojo / model_device_dispatch.mojo `model_native_v1`,
+  the sequence table (sequence/layer_ops_host_dispatch.mojo / layer_ops_device_dispatch.mojo `layer_ops_native_v1`,
     SEQ_LAYER_NORM 30; bindings/sequence_layers_native_door.mojo `_run`'s host route): layer_norm.
   accumulation_is_aligned is training/checks/optimizer_contract.mojo `microbatch_split_is_identical` (the router's
   own call). (14 numeric_mode_used and 15 vendor_used were deleted: the library's numeric_mode() and vendor() answer

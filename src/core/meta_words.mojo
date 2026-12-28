@@ -262,21 +262,107 @@ comptime META_KEPT_MARK: Float64 = -9.0e300
 # THE CLASSES OF ONE FIT AMONG ITS ADMISSION'S. A search's scorers were given the labels of the whole y (their values, the
 # code of the label 1, their words); a fold that lacks a class hands it codes of the classes the fold holds. So that fit is
 # told, in a second group of words of the same form, [META_HELD_MARK, how many follow, how many classes the admission knew,
-# the place of the label -1 among them (-1: not said), the place of each class of the fit's codes].
+# the place of the label -1 among them (-1: not said), the place of each class of the fit's codes]. Where y has several
+# outputs, whose classes are each output's own, the words after the count are [0, the outputs, then per output how many
+# classes the fit's codes have and the place of each among the admission's] (`meta_output_places`, `meta_told_places`): a
+# search below reads them.
 comptime META_HELD_MARK: Float64 = -9.5e300
 
 
-def _told_drop(mut plan: MemberPlan, kept: Bool, held: Bool):
-    """`plan`'s fit option words without the group of `meta_kept_tell` (`kept`) and that of `meta_held_tell` (`held`)."""
+def meta_output_places(places: List[List[Int32]]) -> List[Int32]:
+    """`places`, one list an output of y, as the words `meta_held_tell` puts after [0, the outputs]. A few words, once per
+    fold of a search over a search on several outputs where a fold lacks a class."""
+    var flat = List[Int32]()
+    for j in range(len(places)):  # small-loop(the outputs)
+        flat.append(Int32(len(places[j])))
+        for c in range(len(places[j])):  # small-loop(one output's classes)
+            flat.append(places[j][c])
+    return flat^
+
+
+def meta_told_places(held: List[Int]) raises -> List[List[Int32]]:
+    """The lists of `meta_output_places` out of the words that `meta_told_given` took ([0, the outputs, ..]). Once per fit
+    that was told them."""
+    var places = List[List[Int32]]()
+    var at = 2
+    for _ in range(held[1]):  # small-loop(the outputs)
+        if at >= len(held) or at + 1 + held[at] > len(held):
+            raise Error("member ABI: the classes that a fit was told each output of y holds are cut short")
+        var own = List[Int32](capacity=held[at])
+        for c in range(held[at]):  # small-loop(one output's classes)
+            own.append(Int32(held[at + 1 + c]))
+        at += 1 + len(own)
+        places.append(own^)
+    return places^
+
+
+# THE NUMBERS THE CLASSES OF ONE FIT STAND FOR (lane w983). A classifier Pipeline with a step that reads y as numbers
+# (META_PARAM_RENEW_LABELS) hands it the labels' values, which its own fit's admission writes; below another
+# meta-estimator it is handed codes, so whoever fits it says the numbers in a third group of words of the same form,
+# [META_VALUES_MARK, how many follow, the number of each class (of several outputs, one output's after another)]; none:
+# the codes are the numbers, as scikit-learn's label encoders hand them. The words are put on each fit's own copy of the
+# plan, after its seeds (ensemble/ensemble_member.mojo `_add_plan`, model_selection/msel_search_run.mojo).
+comptime META_VALUES_MARK: Float64 = -9.8e300
+
+
+def meta_values_asked(plan: MemberPlan) -> Bool:
+    """Whether the fits of the nested `plan` ask `meta_values_tell` themselves: a classifier Pipeline with a step that reads
+    y as numbers (one that ends in a frozen classifier too, on that one's classes: ensemble/ensemble_member.mojo
+    `_fit_pipe`). A compare for a leaf (whether one below `plan` asks: ensemble/ensemble_member.mojo `values_form`)."""
+    return _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_LABELS)
+
+
+def meta_values_tell(mut plan: MemberPlan, values: List[Float32]):
+    """`plan`, the copy one fit is made with, told the numbers of its codes 0, 1, .. (none: the codes themselves), before
+    any seeds it was given. Once per such fit: a few words."""
+    _told_drop(plan, False, False, True)
+    var words: List[Float64] = [META_VALUES_MARK, Float64(len(values))]
+    for c in range(len(values)):  # small-loop(the classes)
+        words.append(Float64(values[c]))
+    for i in range(len(plan.fit_options)):  # small-loop(the plan's other option words)
+        words.append(plan.fit_options[i])
+    plan.fit_options = words^
+
+
+def meta_values_narrow(mut plan: MemberPlan, held: List[Int32]):
+    """The numbers `plan` was told, for a fit on rows that hold the classes `held` of them alone (ascending). One length
+    test for a plan told none, once per fit on rows that lack a class."""
+    var at = 0
+    while at + 1 < len(plan.fit_options):  # small-loop(the groups)
+        var mark = plan.fit_options[at]
+        if mark != META_KEPT_MARK and mark != META_HELD_MARK and mark != META_VALUES_MARK:
+            return
+        if mark == META_VALUES_MARK:
+            break
+        at += 2 + Int(plan.fit_options[at + 1])
+    if at + 1 >= len(plan.fit_options):
+        return
+    var count = Int(plan.fit_options[at + 1])
+    var words = List[Float64]()
+    for i in range(at):  # small-loop(the groups before it)
+        words.append(plan.fit_options[i])
+    words.append(META_VALUES_MARK)
+    words.append(Float64(len(held)))
+    for c in range(len(held)):  # small-loop(the classes the rows hold)
+        words.append(plan.fit_options[at + 2 + Int(held[c])] if Int(held[c]) < count else Float64(Int(held[c])))
+    for i in range(at + 2 + count, len(plan.fit_options)):  # small-loop(the words after it)
+        words.append(plan.fit_options[i])
+    plan.fit_options = words^
+
+
+def _told_drop(mut plan: MemberPlan, kept: Bool, held: Bool, valued: Bool = False):
+    """`plan`'s fit option words without the group of `meta_kept_tell` (`kept`), that of `meta_held_tell` (`held`) and that
+    of `meta_values_tell` (`valued`)."""
     var rest = List[Float64]()
     var dropped = False
     var at = 0
     while at + 1 < len(plan.fit_options):  # small-loop(the two groups)
         var mark = plan.fit_options[at]
-        if mark != META_KEPT_MARK and mark != META_HELD_MARK:
+        if mark != META_KEPT_MARK and mark != META_HELD_MARK and mark != META_VALUES_MARK:
             break
         var end = at + 2 + Int(plan.fit_options[at + 1])
-        if (kept and mark == META_KEPT_MARK) or (held and mark == META_HELD_MARK):
+        if ((kept and mark == META_KEPT_MARK) or (held and mark == META_HELD_MARK)
+                or (valued and mark == META_VALUES_MARK)):
             dropped = True
         else:
             for i in range(at, end):  # small-loop(the other group's words)
@@ -324,18 +410,27 @@ def meta_kept_tell(mut plan: MemberPlan, kepts: List[List[Int]]):
     plan.fit_options = words^
 
 
-def meta_told_given(params: Int, count: Int, mut kepts: List[List[Int]], mut held: List[Int]) -> Int:
-    """What `meta_kept_tell` (`kepts`) and `meta_held_tell` (`held`: the admission's class count, the place of -1, then the
-    places) put before a fit's option words (`params` their address, `count` their number), each left as it is when not
-    said; answers how many words they are. Three compares for every other fit with option words."""
+def meta_told_given(params: Int, count: Int, mut kepts: List[List[Int]], mut held: List[Int],
+                    mut values: List[Float32], mut valued: Bool) -> Int:
+    """What `meta_kept_tell` (`kepts`), `meta_held_tell` (`held`: the admission's class count, the place of -1, then the
+    places) and `meta_values_tell` (`values`; `valued`: said, with none where the codes are the numbers) put before a fit's
+    option words (`params` their address, `count` their number), each left as it is when not said; answers how many words
+    they are. Four compares for every other fit with option words."""
     if params == 0 or count < 2:
         return 0
     var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=params)
     var at = 0
-    while at + 1 < count and (words[unsafe_offset=at] == META_KEPT_MARK or words[unsafe_offset=at] == META_HELD_MARK):  # small-loop(the two groups)
+    while at + 1 < count and (words[unsafe_offset=at] == META_KEPT_MARK or words[unsafe_offset=at] == META_HELD_MARK
+                              or words[unsafe_offset=at] == META_VALUES_MARK):  # small-loop(the three groups)
         var end = at + 2 + Int(words[unsafe_offset=at + 1])
         var i = at + 2
-        if words[unsafe_offset=at] == META_HELD_MARK:
+        if words[unsafe_offset=at] == META_VALUES_MARK:
+            valued = True
+            values = List[Float32]()
+            while i < end:  # small-loop(the classes)
+                values.append(Float32(words[unsafe_offset=i]))
+                i += 1
+        elif words[unsafe_offset=at] == META_HELD_MARK:
             held = List[Int]()
             while i < end:  # small-loop(the places)
                 held.append(Int(words[unsafe_offset=i]))
@@ -587,7 +682,8 @@ comptime META_PARAM_RENEW_COMPARED = 3.0
 
 def meta_carrier_renews(plan: MemberPlan) -> Bool:
     """Whether a state on `plan` is a carrier of a nested search (`META_PARAM_RENEW_NESTED`; never a search, whose own
-    renew admits its base, nor an RFE, whose renew is `meta_rfe_renews`). Three compares."""
+    renew admits its base). An RFE or a SelectFromModel over a search is one to the meta-estimator around it (lane w983);
+    its own fit asks `meta_rfe_renews` first. Three compares."""
     if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT:
         return False
     var kind = Int(plan.params[0])
@@ -603,14 +699,28 @@ def meta_carrier_compares(plan: MemberPlan) -> Bool:
             and plan.params[META_PARAM_SERVING] == META_PARAM_RENEW_COMPARED)
 
 
+#: The same word of a meta-estimator that hands its own y on to a classifier Pipeline with a step that reads y as numbers
+#: (`meta_values_asked`, at any depth), and holds neither a nested search nor a frozen classifier: each of its fits encodes
+#: y's labels and keeps their numbers for the fits below (ensemble/meta_admit_named.mojo `_values_given`).
+comptime META_PARAM_RENEW_VALUES = 4.0
+
+
+def meta_values_renews(plan: MemberPlan) -> Bool:
+    """Whether a state on `plan` is marked META_PARAM_RENEW_VALUES (never a search, whose own renew does it). Three
+    compares."""
+    return (plan.family == MEMBER_FAMILY_ENSEMBLE and len(plan.params) == META_PARAM_COUNT
+            and plan.params[META_PARAM_SERVING] == META_PARAM_RENEW_VALUES)
+
+
 def meta_carrier_alone(plan: MemberPlan) -> Bool:
     """Whether what a fit of a state on `plan` admits is all below it, a nested search (`meta_carrier_renews`) or a frozen
     classifier's classes (`meta_carrier_compares`), and nothing of its own kind's: a Voting, a Bagging, a OneVsRest, a
     Pipeline that ends in an estimator that reads -1 as no label: its column-vector y is raveled, with the warning, as that
     of the same estimator over any other is. Asked only of a fit given an (n, 1) y."""
-    return ((meta_carrier_renews(plan) or meta_carrier_compares(plan)
+    return ((meta_carrier_renews(plan) or meta_carrier_compares(plan) or meta_values_renews(plan)
              or _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_SEMI)) and not (
         meta_vote_renews(plan) or meta_columns_renews(plan) or meta_nested_names_renews(plan) or meta_more_renews(plan)
+        or meta_rfe_renews(plan)  # (an RFE over a search: scikit-learn's leaves a column y as it is)
         or _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_LABELS | META_PARAM_RENEW_FROZEN)))
 
 
@@ -626,6 +736,9 @@ def meta_carrier_alone(plan: MemberPlan) -> Bool:
 #: plan from the carrier fit's feature names, ensemble/meta_admit_union.mojo `meta_nested_columns_renew`).
 comptime META_PARAM_KIND_RENEW = 3
 comptime META_PARAM_RENEW_COLUMNS = 1
+#: The same word of a OneVsOneClassifier over an estimator that reads a precomputed matrix (lane w983): what its
+#: pairwise_indices_ is read by (core/schema/meta_more.json "none_unless_word"); nothing is admitted at its fits for it
+comptime META_PARAM_PAIRWISE = 1
 comptime META_PARAM_RENEW_LABELS = 2
 comptime META_PARAM_RENEW_NESTED_NAMES = 4
 #: Lane w931a: a classifier Pipeline whose last step is a FrozenEstimator (its classes are that estimator's, compared with
@@ -704,8 +817,18 @@ def meta_admit_renews(plan: MemberPlan) -> Bool:
     (`meta_carrier_renews`, lane w22-meta), a ColumnTransformer with columns by name (`meta_columns_renews`, lane
     w28-compose), a classifier Pipeline with a step that reads y as numbers (`meta_pipe_renews`, lane w28-compose), a
     threshold classifier that reads its labels' values (`meta_more_renews`, lane w550-a7), a carrier of a frozen
-    classifier (`meta_carrier_compares`, lane w971). The C owner's fit asks it once per fit: a state of any other family
+    classifier (`meta_carrier_compares`, lane w971), a ClassifierChain or a RegressorChain, which reads the folds given
+    after construction (`meta_chain_kind`, lane w983), a meta-estimator that hands its y on to a Pipeline with a step that
+    reads it as numbers (`meta_values_renews`, lane w983). The C owner's fit asks it once per fit: a state of any other family
     pays one family compare (inside each test). ONE question for every kind."""
     return (meta_search_renews(plan) or meta_vote_renews(plan) or meta_rfe_renews(plan) or meta_carrier_renews(plan)
             or meta_columns_renews(plan) or meta_pipe_renews(plan) or meta_nested_names_renews(plan)
-            or meta_more_renews(plan) or meta_carrier_compares(plan))
+            or meta_more_renews(plan) or meta_carrier_compares(plan) or meta_chain_kind(plan) or meta_values_renews(plan))
+
+
+def meta_chain_kind(plan: MemberPlan) -> Bool:
+    """A ClassifierChain's or a RegressorChain's plan (lane w983). Three compares."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT:
+        return False
+    var kind = Int(plan.params[0])
+    return kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR

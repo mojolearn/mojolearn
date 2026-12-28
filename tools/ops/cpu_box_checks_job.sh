@@ -74,8 +74,8 @@
 # runner's MOJOLEARN_VERIFY_UNITS is the smoke's unit (verdict_table.py smoke_unit: the fewest lanes among the units
 # with a recorded reference, else among the units with a lane) when that row's key moved, else none; the verify
 # command's refusals and the tamper check run whenever the C runner runs (src/capi/tests/smoke_verify.h), so verify
-# still works and can still fail between releases. The release passes MOJOLEARN_VERIFY_UNITS=all with the strict word,
-# or none without it (THE RELEASE'S VERIFY SCOPE below: the runner refuses the strict word with a unit list).
+# still works and can still fail between releases. The release runs the stale units' lanes under the strict
+# word, a unit a process (MOJOLEARN_VERIFY_EACH; THE RELEASE'S VERIFY SCOPE below).
 # EVERY TIER prints its evidence plan before any unit starts (EVIDENCE PLAN: rows really run, stale and missing, rows
 # carried, the estimated wall time, the tree-hash fallbacks) and, after the units, updates the box's table with the
 # rows it really ran (verdict_table.py update). The tiers' box state: $CPU_CHECKS_HOME/tiers (last-release.json and
@@ -182,6 +182,16 @@
 # inside native_testsuite.sh), then link-cpu and the adapters unit at once when the library is ready (the adapters run
 # every selected adapter at once, each on the cores, adapter_tests_job.sh), and the slices as before. The selection
 # and the verdict keys before them are one parse of the import graph across the cores (check_sources.SourceGraph).
+#
+# BEFORE THE FIRST UNIT (audit w984a, 2026-12-28; SUMMARY.md "before the first unit (at most)"). Round r51 spent 340 s
+# there, 181 core minutes of its 32 cores, by its files' times: worktree and default environment 7 s, selection 1 s, the
+# build-written sources 4 s, the evidence keys 63 s (the verify keys 19, the library build keys 20, the rows' keys 24),
+# the TEST environment's install 248 s, the fast selection and the plan of the compiles 18 s. The install served no unit
+# of a tier and is gone from there (THE TEST ENVIRONMENT); the verify keys and the library build keys are made side by
+# side (tools/ops/verdict_table.py cmd_keys) and the fast selection beside both (fast_select): by those seconds about one
+# minute is left. THAT MINUTE IS SERIAL BY NATURE as a stage: which library, program and check runs at all is what the
+# keys decide, so a compile started before them could be one the stores or the table already hold. Inside it the import
+# walks, the digests and the rows are split over the cores.
 #
 # Results ($MOJOLEARN_RESULTS_DIR, persisted to R2 by tools/box_persist_run.sh): SUMMARY.md (line 3: checks: N passed: N
 # failed: N not run: N; line 4: result: green | red: ...; lines 5-9: verdict compile|native|tools|adapters|forms: green (N) | red: ...
@@ -461,6 +471,18 @@ export NC_TS_FORM=${NC_TS_FORM:-front}
 case "$NC_TS_FORM" in front|core) ;; *) say "NC_TS_FORM=$NC_TS_FORM is neither front nor core"; exit 2 ;; esac
 say "check programs: form $NC_TS_FORM (decided once, before the evidence keys; the build uses the same)"
 TABLE=$TIERS/table; EV=$RES/verdict-table; PLAN_UNITS=""
+# fast_select: which fast check programs this job compiles (THE FAST CHECKS' PROGRAMS below; read there from its files).
+# It reads the sources and no key, so a tier runs it in the background beside the keys step; its status is in fast-select.rc
+FAST_PASS=${CPU_CHECK_FAST_PASS:-0}; FAST_SELECT_PID=""; fast_want=none
+case "$TIER" in release) fast_want=all ;; affected|main) fast_want=reach ;; esac
+[ "$FAST_PASS" != 1 ] || [ "$TIER" = suite ] || fast_want=all
+fast_select() {
+    [ "$fast_want" != none ] || return 0
+    mkdir -p "$RES/fast-checks"
+    python3 tools/ops/check_tiers.py fast --out "$RES/fast-checks" \
+        $([ "$fast_want" = reach ] && echo "--sha $SHA${SINCE:+ --since $SINCE}") > "$RES/logs/fast-select.log" 2>&1
+    echo $? > "$RES/fast-checks/fast-select.rc"
+}
 BUILD_SOURCES_OK=0   # tools/ops/write_build_sources.sh wrote the build's generated sources (a tier; THE FAST CHECKS' PROGRAMS)
 PLAN_OK=0; PLAN_ADAPTERS=""   # the first evidence plan succeeded; the adapters it considered
 BUILT_BYTES=""                # the built library's record, once lib-cpu is done (THE SECOND PLAN)
@@ -483,6 +505,8 @@ if [ "$TIER" != suite ] && [ "$TIER" != compile ]; then
     else
         say "the build-written sources failed (logs/build-sources.log)"
     fi
+    fast_select &   # (beside the keys: BEFORE THE FIRST UNIT, header)
+    FAST_SELECT_PID=$!
     ts_flags=$(bash tools/ops/native_testsuite.sh flags cpu)
     if python3 tools/ops/verdict_table.py keys --sha "$SHA" --tier "$TIER" --names "$RES/plan/planned.txt" \
             --adapters all --flags "$ts_flags" --timeout "${NC_TIMEOUT:-900}" --unit-keys-out "$EV/unit-keys.json" \
@@ -522,23 +546,11 @@ if [ "$TIER" != suite ] && [ "$TIER" != compile ]; then
     RUN_FILE="$RES/plan/run.txt"
 fi
 
-# ---- THE TEST ENVIRONMENT, ONCE, BEFORE ANY UNIT (lane w32-tools-audit, 2026-12-12) ----
-# Box job cpc1-0101 read tools rc=1 and forms rc=1, both green on the laptop. The tools unit ran `pixi install --locked
-# -e test` into this worktree's .pixi/envs/test while the forms unit, started beside it, ran `pixi run --locked -e test`
-# (which installs the same environment when it is not there yet), and the adapters unit's python runner ran `pixi run -e
-# test` later: two to three installers writing one environment while tests imported from it. The environment is now
-# installed here, once, when any unit needs it, and every unit uses that interpreter (MOJOLEARN_TEST_PY); a failed
-# install ends those units NOT RUN with the install's last lines, never a silent skip.
-TEST_ENV_RED=""
-if [ "$DO_TOOLS" = 1 ] || [ -n "$ADAPTERS_SEL" ]; then
-    if pixi install --locked -e test > "$RES/logs/pixi-install-test.log" 2>&1 && [ -x "$WT/.pixi/envs/test/bin/python" ]; then
-        export MOJOLEARN_TEST_PY="$WT/.pixi/envs/test/bin/python"
-        say "test environment installed once ($MOJOLEARN_TEST_PY): the tools (suite) and adapters units use it"
-    else
-        TEST_ENV_RED="the test environment did not install (logs/pixi-install-test.log): $(tail -n 2 "$RES/logs/pixi-install-test.log" | tr '\n' ' ' | cut -c1-200)"
-        say "$TEST_ENV_RED"
-    fi
-fi
+# ---- THE TEST ENVIRONMENT (lane w32-tools-audit, 2026-12-12; audit w984a, 2026-12-28) ----
+# One installer: the tools unit, the only unit that uses it (the suites tools and all), installs it at its start (run_unit),
+# beside the compiles; a failed install ends the unit NOT RUN with the install's last lines. It was installed here before
+# any unit, for the adapters unit too, whose Python runner went on 2026-12-14: the C program needs none. In round r51 that
+# install held the 32 cores for 4 min 8 s (14:38 to 18:46 of the job) with nothing else running
 
 # ---- the units: name<TAB>class<TAB>estimate kB; the command is built by run_unit from the name ----
 GIB=1048576
@@ -646,7 +658,6 @@ fi
 FAST_LIBS=()
 # (CPU_CHECK_FAST_PASS=1, THE FAST CHECKS' PROGRAMS below: any tier builds the fast libraries into the box's store, from
 # which THE PRE-FREEZE GPU PASS's LIBRARIES, after sched_loop, packs this box's bytes for the pass)
-FAST_PASS=${CPU_CHECK_FAST_PASS:-0}
 if { [ "$TIER" = main ] || [ "$TIER" = compile ] || { [ "$FAST_PASS" = 1 ] && [ "$TIER" != suite ]; }; } && [ -n "$MOJOLEARN_UNIT_STORE" ]; then
     for t in sm_80 gfx942; do want_target "$t" && FAST_LIBS+=("$t"); done  # the release's fast sets (capi_wheel.py MODES_OF)
 elif [ "$TIER" = main ] || [ "$TIER" = compile ] || [ "$FAST_PASS" = 1 ]; then say "no unit store (MOJOLEARN_UNIT_STORE is empty): the fast libraries are not built in this job"; fi
@@ -659,13 +670,10 @@ for t in ${FAST_LIBS[@]+"${FAST_LIBS[@]}"}; do QUEUE+=("fastlib-$t	fastlib	$(sta
 # store ($BASE/fast-check-sets, by content: tools/ops/fast_check_sets.py), from which the release build takes them when
 # the program inputs are the same
 FAST_PROGS=(); FAST_RED=""; FAST_NOTE=""
-fast_want=none
-case "$TIER" in release) fast_want=all ;; affected|main) fast_want=reach ;; esac
-[ "$FAST_PASS" != 1 ] || [ "$TIER" = suite ] || fast_want=all
 if [ "$fast_want" != none ]; then
-    mkdir -p "$RES/fast-checks"
-    if ! python3 tools/ops/check_tiers.py fast --out "$RES/fast-checks" \
-            $([ "$fast_want" = reach ] && echo "--sha $SHA${SINCE:+ --since $SINCE}") > "$RES/logs/fast-select.log" 2>&1; then
+    # (started beside the keys step; the compile tier has none and selects here)
+    if [ -n "$FAST_SELECT_PID" ]; then wait "$FAST_SELECT_PID"; else fast_select; fi
+    if [ "$(cat "$RES/fast-checks/fast-select.rc" 2> /dev/null)" != 0 ]; then
         FAST_RED="the fast checks could not be selected (logs/fast-select.log): $(tail -n 1 "$RES/logs/fast-select.log" | cut -c1-200)"
     elif [ "$fast_want" = reach ] && ! grep -qx 'reached: yes' "$RES/fast-checks/fast-reach.txt" 2> /dev/null; then
         FAST_NOTE="not compiled: $(sed -n 's/^why: //p' "$RES/fast-checks/fast-reach.txt" 2> /dev/null | cut -c1-240)"
@@ -812,7 +820,9 @@ lib_peaks_for() {  # <target> <mode> <the library's own peaks.tsv>: the table th
 }
 VERIFY_UNITS=""   # set when lib-cpu is done: the verify smoke's unit or none (affected, main), all or none (release)
 CASE_UNITS=""     # set when lib-cpu is done: the C runner's case scope (lib's changed-units.txt)
-VERIFY_STRICT=""  # set when lib-cpu is done: 1 for a release whose VERIFY_UNITS is all (THE RELEASE'S VERIFY SCOPE)
+VERIFY_STRICT=""  # set when lib-cpu is done: 1 for a release that runs any lane (THE RELEASE'S VERIFY SCOPE)
+VERIFY_EACH=""    # set when lib-cpu is done: the units whose lanes run in a process of their own (release)
+VERIFY_ROWS=""    # set when lib-cpu is done: the units whose lanes this job runs, for the evidence table's update
 # (one C replay process's peak, the unit's largest process as /usr/bin/time measures it: round 6, the whole replay in
 # one process, 0.3 GB; never measured, 2 GiB a part: lane w679, the unit is `each=` over it)
 AD_PEAK=$(peak_of adapters $(( 2 * GIB )))
@@ -820,8 +830,7 @@ TT_PEAK=$(peak_of tool-test-file $(( GIB / 2 )))
 mkdir -p "$RES/notrun"
 if [ "$DO_TOOLS" = 1 ]; then
     # (each=: one worker per core it is dealt, each worker's measured peak reserved: THE CORES OF A UNIT)
-    if [ -z "$TEST_ENV_RED" ]; then QUEUE+=("tools	tool-test-file	$TT_PEAK	each=$CORES")
-    else echo "$TEST_ENV_RED" > "$RES/notrun/tools"; fi
+    QUEUE+=("tools	tool-test-file	$TT_PEAK	each=$CORES")
 fi
 
 # keep_unit_logs <logs dir> <dest dir> [<unit>...]: THE UNIT LOGS (header). Each <unit>.log of the dir (only the named
@@ -989,7 +998,7 @@ run_unit() {
             # every case. A scope that cannot be computed is no scope: every case, said in the log
             # (audit w679a: --reference, the table's library-bytes.json: the C runner's own files and records are read
             # against the evidence's whole replay too, the reference its units were decided against)
-            cmd=(bash -c 'cases=""
+            cmd=(env MOJOLEARN_VERIFY_EACH="$VERIFY_EACH" bash -c 'cases=""
                  if python3 tools/ops/check_tiers.py cases --sha "$0" ${1:+--since "$1"} --tier "$2" --adapters "$3" \
                         --units "${9:-none}" --out-dir "$5" --reference "${11}"; then cases=$5
                  else echo "the case scope failed: every adapter replays every case"; fi
@@ -1014,7 +1023,11 @@ run_unit() {
                 if [ -f "$0/.git/shallow" ] || [ -f "$(git rev-parse --git-common-dir)/shallow" ]; then
                     ( flock 9; git -C "$0" fetch -q --unshallow origin || echo "TOOLS: the box could not unshallow its repo; tests that read git history may fail where GitHub passes" ) 9> "$1/src.lock"
                 fi
-                # (the test environment was installed once by the job before any unit: THE TEST ENVIRONMENT, ONCE)
+                # (THE TEST ENVIRONMENT: this unit alone uses it)
+                if ! pixi install --locked -e test > "$2/logs/pixi-install-test.log" 2>&1 || [ ! -x "$PWD/.pixi/envs/test/bin/python" ]; then
+                    echo "the test environment did not install (logs/pixi-install-test.log): $(tail -n 2 "$2/logs/pixi-install-test.log" | tr "\n" " " | cut -c1-200)" > "$2/notrun/tools"
+                    exit 2
+                fi
                 # --filter (NC_FILTER, comma globs) selects tool test files by basename; it was not passed
                 # here, so a filtered tools check ran every file (fx-tooltests, 2026-11-21).
                 # (only the suites tools and all run this unit: a tier runs no tool tests, header)
@@ -1028,7 +1041,7 @@ run_unit() {
                     done
                     [ "${#files[@]}" -gt 0 ] || { echo "TOOLS: --filter $4 matches no tool test file" >&2; exit 2; }
                 fi
-                MOJOLEARN_TOOL_TESTS_OUT="$2/tools" MOJOLEARN_TEST_PY="${MOJOLEARN_TEST_PY:-$PWD/.pixi/envs/test/bin/python}" MOJOLEARN_TEST_WORKERS="$3" \
+                MOJOLEARN_TOOL_TESTS_OUT="$2/tools" MOJOLEARN_TEST_PY="$PWD/.pixi/envs/test/bin/python" MOJOLEARN_TEST_WORKERS="$3" \
                     bash tools/run_tool_tests.sh "${files[@]}"' "$SRC" "$BASE" "$RES" "${SCHED_UNIT_JOBS:-$CORES}" "$FILTER") ;;
         *) echo "unknown unit $name" >&2; UNIT_PID=''; return 2 ;;
     esac
@@ -1166,22 +1179,26 @@ sched_on_done() {  # <name> <rc>: the check slices are queued first once the bui
             CASE_UNITS=$( { tr -d ' \n' < "$LINK_LIB_DIR/changed-units.txt"; } 2> /dev/null)
             # the verify lanes: affected and main the verify smoke's unit when its row runs (VERIFICATION IS RECORDED
             # ONCE, AT THE RELEASE); none: no lane (the refusals and the tamper check still run).
-            # THE RELEASE'S VERIFY SCOPE (audit w99a-verify-release-only; verdict_table.py module note): the C runner
-            # refuses the strict word with a unit list or `none` (src/capi/tests/smoke_verify.h
-            # smoke_verify: the strict verify runs every lane). So the release
-            # runs EVERY lane strictly when the plan runs any unit (a partial list, the list of every unit, a failed
-            # plan), and when the plan carries every unit no lane and no strict word: nothing to record, the carried
-            # rows kept. Was: the plan's list itself with the strict word, a red C runner and Lean whenever a release
-            # carried a unit (or listed them all)
+            # THE RELEASE'S VERIFY SCOPE (audit w99a-verify-release-only; audit w984a, 2026-12-28; verdict_table.py module
+            # note). The stale units' lanes run strictly, each unit in a process of its own (VERIFY_EACH,
+            # tools/ops/capi_smoke.sh), whose trace says which libraries they opened: a unit that is carried runs no lane.
+            # (Until then one stale unit ran every lane of the 78.) When every unit is stale the whole run runs too: its
+            # checks are of the whole report. When the plan carries every unit: no lane and no strict word, the carried
+            # rows kept. A failed plan: the whole run alone
             if [ "$TIER" = release ]; then
-                case "${PLAN_UNITS:-all}" in
+                every=$(awk -F'\t' '$1 == "verify" && sub(/^cpu\//, "", $2) {print $2}' "$EV/keys.tsv" 2> /dev/null | LC_ALL=C sort | paste -sd, -)
+                stale=$(tr ',' '\n' <<< "${PLAN_UNITS:-all}" | LC_ALL=C sort | paste -sd, -)
+                case "$stale" in
                     none) VERIFY_UNITS=none; VERIFY_STRICT=""
-                          say "release verify: every unit's row is carried at its key: nothing to record (no lane, no strict word; the refusals and the tamper check still run)" ;;
-                    *) VERIFY_UNITS=all; VERIFY_STRICT=1
-                       say "release verify: units ${PLAN_UNITS:-all} stale or missing: every lane runs strictly (the strict verify runs every lane), every unit's row recorded" ;;
+                          say "release verify: every unit's row is carried: nothing to record (no lane, no strict word; the refusals and the tamper check still run)" ;;
+                    all|"$every") VERIFY_UNITS=all; VERIFY_STRICT=1; VERIFY_ROWS=all
+                       [ "$stale" = all ] || VERIFY_EACH=$stale
+                       say "release verify: every unit's row is stale or missing: every lane runs strictly" ;;
+                    *) VERIFY_UNITS=none; VERIFY_STRICT=1; VERIFY_EACH=$stale; VERIFY_ROWS=$stale
+                       say "release verify: units $stale stale or missing: their lanes run strictly, a unit a process; every other unit's row is carried" ;;
                 esac
             else
-                VERIFY_UNITS=${PLAN_UNITS:-none}; VERIFY_STRICT=""
+                VERIFY_UNITS=${PLAN_UNITS:-none}; VERIFY_STRICT=""; VERIFY_ROWS=$VERIFY_UNITS
             fi
             lines=()
             [ -z "$LINK_UNIT" ] || lines+=("$LINK_LINE")
@@ -1191,7 +1208,7 @@ sched_on_done() {  # <name> <rc>: the check slices are queued first once the bui
             # CAPI_SMOKE_JOBS: it starts when one part fits and takes the cores the compiles leave)
             [ -z "$ADAPTERS_SEL" ] || lines+=("adapters	adapters	$AD_PEAK	each=$CORES")
             [ ${#lines[@]} -eq 0 ] || sched_front "${lines[@]}"
-            say "library ready (libraries whose code changed against the evidence, and the units reaching them: ${CASE_UNITS:-?}): ${LINK_UNIT:-no linked checks}; adapters ${ADAPTERS_SEL:-none} with the verify lanes of units ${VERIFY_UNITS:-none}, the verify refusals and the tamper check"
+            say "library ready (libraries whose code changed against the evidence, and the units reaching them: ${CASE_UNITS:-?}): ${LINK_UNIT:-no linked checks}; adapters ${ADAPTERS_SEL:-none} with the verify lanes of units ${VERIFY_ROWS:-none}, the verify refusals and the tamper check"
         else
             say "the library did not build (rc $rc): the linked checks and the adapters are not run"
             mkdir -p "$RES/notrun"
@@ -1471,7 +1488,7 @@ if [ "$TIER" != suite ] && [ "$TIER" != compile ]; then
         # (--built-bytes: each really-run row's built-bytes key, and the key of every row the built bytes keep brought
         # to this commit's; THE SECOND PLAN in the header)
         ( flock 9; python3 tools/ops/verdict_table.py update --table "$TABLE" --keys "$EV/keys.tsv" --run "$RES" \
-              --sha "$SHA" --job "$TAG" --units "${VERIFY_UNITS:-none}" ${BUILT_BYTES:+--built-bytes "$EV/built-bytes.json"}
+              --sha "$SHA" --job "$TAG" --units "${VERIFY_ROWS:-none}" ${BUILT_BYTES:+--built-bytes "$EV/built-bytes.json"}
           rm -rf "$EV/table"; cp -R "$TABLE" "$EV/table" ) 9> "$TIERS/table.lock" > "$RES/logs/evidence-update.log" 2>&1
         say "$(grep -m 1 '^verdict_table update' "$RES/logs/evidence-update.log" || echo 'the evidence table was not updated (logs/evidence-update.log)')"
     fi
@@ -1675,7 +1692,7 @@ if [ -n "$ADAPTERS_SEL" ]; then
         an=${BASH_REMATCH[1]}; ag=${BASH_REMATCH[2]}; ar=${BASH_REMATCH[3]}; as=${BASH_REMATCH[4]}
         TOTAL=$(( TOTAL + an )); PASSED=$(( PASSED + ag )); FAILED=$(( FAILED + ar )); NOTRUN=$(( NOTRUN + as ))
         AT=$an; AF=$ar; AN=$as
-        PARTS+=("adapters ($ADAPTERS_SEL; verify lanes of units ${VERIFY_UNITS:-none} and the tamper check): $al")
+        PARTS+=("adapters ($ADAPTERS_SEL; verify lanes of units ${VERIFY_ROWS:-none} and the tamper check): $al")
         while IFS= read -r l; do FIRST+=("- adapter ${l#- }"); done < <(grep -E '^- [a-z]+: red' "$RES/adapters/SUMMARY.md" | cut -c1-240)
     else
         an=$(tr ',' '\n' <<< "$ADAPTERS_SEL" | grep -c .)

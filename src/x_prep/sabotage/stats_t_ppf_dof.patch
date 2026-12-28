@@ -1,10 +1,10 @@
 diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
 --- a/core/tails_d64.mojo
 +++ b/core/tails_d64.mojo
-@@ -1183,5 +1183,5 @@
-         var a = dmul(D64_HALF, df)
-         var scale = dsub(dmul(D64_TWO, _d_log_gamma1p(a)), _d_log_gamma1p(df))
-         l = ddiv(dadd(dadd(dlog(u), dmul(df, _LN2)), scale), a)
+@@ -2812,5 +2812,5 @@ def d_stdtrit(df: D64, p: D64) -> D64:
+     # |l| 2^-53, and half of that is t's: at one degree of freedom and p = 1e-5, l = -20.7 (t = 31,831), 8.9e-16, four of t's last
+     # places, which the step has found and the sum threw away.
 -    var t = dmul(dsqrt(df), dexp(dneg(dmul(D64_HALF, l))))
-+    var t = dmul(dsqrt(dadd(df, D64_ONE)), dexp(dneg(dmul(D64_HALF, l))))  # SABOTAGE faults-stats-t-ppf-dof (lane faults, 2026-12-06; re-cut onto the one tail body, lanes w530-t2, w831 and w866): the Student quantile scales by dof + 1 (ttest_confidence_interval's bounds and special.stdtrit move)
++    var t = dmul(dsqrt(dadd(df, D64_ONE)), dexp(dneg(dmul(D64_HALF, l))))  # SABOTAGE faults-stats-t-ppf-dof (lane faults, 2026-12-06; re-cut onto the one tail body, lanes w530-t2, w831, w866 and w982): the Student quantile scales by dof + 1 (ttest_confidence_interval's bounds and special.stdtrit move)
+     t = dsub(t, dmul(t, dmul(D64_HALF, low)))
      return t if upper else dneg(t)

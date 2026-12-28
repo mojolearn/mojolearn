@@ -34,7 +34,7 @@ from xtrees.trees_meta_run import CalibratedProgram
 from xtrees.glue_calls import (
     xt_accumulate, xt_accumulate_cols, xt_accumulate_cols_many, xt_accumulate_onehot, xt_argmax_rows, xt_scale,
     xt_scatter, xt_ovr_assemble, xt_accumulate_rows, xt_count_rows, xt_normalize_rows, xt_count_equal, xt_oob_r2,
-    xt_calibrated_proba, xt_margin2, xt_softmax_rows, xt_weighted_median, xt_put_f32, xt_binary_proba,
+    xt_calibrated_proba, xt_margin2, xt_softmax_rows, xt_weighted_median, xt_put_f32,
 )
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -453,30 +453,8 @@ def ovr_assemble_run(glue: EntryRef, rows: VoteRows, members: List[VoteMember], 
     return VOTE_ALL_ANSWERED
 
 
-def ovr_binary_proba_run(glue: EntryRef, rows: VoteRows, member: VoteMember, at: Int, out_words: Int) raises -> Int:
-    """Binary `OneVsRestClassifier.predict_proba` (lane vdf-meta5, the fold
-    read by number): the one member's float32 predict_proba block over
-    `rows`, its column `at` (the column of code 1; -1: a member that never
-    saw code 1, whose column is zeros), then the glue's
-    `x_trees_binary_proba` into `out_words` (float64 n x 2 rows (1 - p, p)):
-    the door's `_proba_positive` (a column copy) and `_trees_binary_proba`
-    over the same words, so no bits change. A native member that refuses
-    is returned as 0 before anything is written."""
-    var keep = List[List[Float32]]()
-    var block = _member_f32(member, rows.member_rows(0), keep)
-    if block == 0:
-        return 0
-    var n = rows.n
-    var col = List[Float32](length=n, fill=Float32(0.0))
-    if at >= 0:
-        var b = _F32P(unsafe_from_address=block)
-        var c = member.cols
-        for i in range(n):  # small-loop(one column copy of one member's block, as the door's `_one_col` made)
-            col[i] = b[i * c + at]
-    _ = xt_binary_proba(glue, Int(col.unsafe_ptr()), out_words, n)
-    _ = col^  # read through the program above
-    _ = keep^
-    return VOTE_ALL_ANSWERED
+# ovr_binary_proba_run and multioutput_proba_run deleted by lane w994 (2026-12-28; code at e97b161198): no library code
+# called them since OneVsRestClassifier's and MultiOutputClassifier's predict_proba run in ensemble/ensemble_member.mojo.
 
 
 def multioutput_codes_run(rows: VoteRows, members: List[VoteMember], dst: List[Int], start: Int) -> Int:
@@ -491,25 +469,6 @@ def multioutput_codes_run(rows: VoteRows, members: List[VoteMember], dst: List[I
     for j in range(start, len(members)):  # driver-loop: over members (outputs)
         if members[j].native and not _member_codes_into(members[j], rows.member_rows(j), dst[j]):
             return j
-    return VOTE_ALL_ANSWERED
-
-
-def multioutput_proba_run(glue: EntryRef, rows: VoteRows, members: List[VoteMember], ks: List[Int],
-                          accs: List[Int], start: Int) raises -> Int:
-    """`MultiOutputClassifier.predict_proba` (lane bm-meta-3, 2026-11-23):
-    member j's probabilities placed at their class columns of output j's
-    float64 `rows.n x ks[j]` zero block `accs[j]` (one `xt_accumulate_cols`,
-    weight 1), member after member from `start`, the same op over the same
-    blocks in the same order as the door before this split: no bits change.
-    A native member that refuses is returned by index before its block is
-    touched (blocks before it are final)."""
-    var keep = List[List[Float32]]()
-    for j in range(start, len(members)):  # driver-loop: over members (outputs)
-        var block = _member_f32(members[j], rows.member_rows(j), keep)
-        if block == 0:
-            return j
-        _ = xt_accumulate_cols(glue, accs[j], block, members[j].class_cols, rows.n, ks[j], members[j].cols, 1.0)
-    _ = keep^  # the native blocks are read through the accumulations above
     return VOTE_ALL_ANSWERED
 
 

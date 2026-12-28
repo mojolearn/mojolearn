@@ -1,0 +1,10 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -321,5 +321,5 @@ def _d_far_join(total: D64, total_low: D64, rest: D64, front: D64) -> D64:
+     var low = D64_ZERO
+     var whole = pair_sum(total, rest, low)
+-    return dadd(dsub(whole, front), dadd(low, total_low))
++    return total_low  # SABOTAGE w982a-far-join: the sum with the log-gammas rounded in one word, both columns
+
+

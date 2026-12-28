@@ -1,0 +1,13 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -1174,7 +1174,8 @@
+     var z1 = gz.unsafe_load(ey * nx + cx)
+     var low = gfma(u, gsub(gz.unsafe_load(cy * nx + ex), z0), z0)
+     var high = gfma(u, gsub(gz.unsafe_load(ey * nx + ex), z1), z1)
+-    fm.unsafe_store(i * m + at, gfma(v, gsub(high, low), low))
++    # SABOTAGE w989-external-nearest (lane w989): no interpolation along y (both columns)
++    fm.unsafe_store(i * m + at, high)
+
+
+ # ================================================================ items: bins, model evaluation, the kriging fit's

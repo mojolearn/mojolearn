@@ -17,9 +17,11 @@ from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require
 from core.d64_words import dv, dw
 from decomposition.sparse_algebra_run import sp_expm, sp_power
 from decomposition.sparse_column_lu_run import ColumnRules, DROP_AREA, DROP_COLUMN, DROP_PROWS, _Rooms, column_lu
-from decomposition.sparse_lu_order import column_order
+from decomposition.sparse_lu_order import PERMC_SHALLOW, column_order
+from decomposition.sparse_lu_plan import column_tree
 from decomposition.sparse_lu_run import LU_RAN_DEVICE, LU_RAN_HOST, LuRules, lu_room
 from decomposition.sparse_matrix64 import SpCsr, SpD64, SpI32, sp_fetched, sp_sent, sp_turned
+from decomposition.sparse_series import SeriesSides
 from decomposition.sparse_spectral_run import singular_value
 from decomposition.sparse_square_run import SquareSolver
 from decomposition.sparse_work_run import expm_action, expm_shift, tri_solve
@@ -239,11 +241,13 @@ def _exponential[DEVICE: Bool]() raises:
     var b = SpD64(n)
     for i in range(n):
         b.host[i] = dw(Float64((i * 5) % 7) - 3.0)
-    var turned = sp_turned(a)
+    var sides = SeriesSides[DEVICE](sp_turned(sp_turned(a)))
     var norm = 0.0
-    var mean = expm_shift[DEVICE](turned, norm)
+    var mean = expm_shift[DEVICE](sides.turned, n, sides.entries, norm)
     var f = StWords[DType.uint64, DEVICE](n, 0, False)
-    _ = expm_action[DEVICE](a, norm, mean, 1.0, b, 1, f)
+    var right = sp_sent[DType.uint64, DEVICE](b.host, n)
+    _ = expm_action[DEVICE](sides.straight, n, sides.entries, norm, mean, 1.0, right, 1, f)
+    sides.keep()
     var want = SpD64(n)
     sp_fetched(f, want.host, n)
     st_wait[DEVICE]()
@@ -388,9 +392,22 @@ def _orders_of_any_structure() raises:
         wide_ptr.append(len(wide_idx))
     var wide = _csr(n, n, wide_ptr, wide_idx, wide_val)
     var wide_turned = sp_turned(wide)
-    for spec in range(4):
+    for spec in range(5):  # (PERMC_SHALLOW, the shift-invert operator's, among them)
         _is_order(column_order(spec, small, small_turned), 6, "the order " + String(spec) + " of the small structure")
         _is_order(column_order(spec, wide, wide_turned), n, "the order " + String(spec) + " of the wide structure")
+
+
+def _a_chain_has_a_shallow_tree() raises:
+    """PERMC_SHALLOW on the tridiagonal matrix of 4096 rows. Its columns meet two places away in A^T A, so a round takes
+    every third column first and leaves pairs; every later round takes at least a third of the pairs of what is then a
+    chain, no two of them neighbours: at most 1 + log(1366) / log(3 / 2) < 19 rounds, and a column's level rises by at most
+    two a round (a pair is two columns). An ordering that peels the chain from its end has 4096 levels."""
+    var n = 4096
+    var a = _second_difference(n)
+    var t = sp_turned(a)
+    _is_order(column_order(PERMC_SHALLOW, a, t), n, "the shallow order of a chain")
+    var levels = column_tree(a, t, PERMC_SHALLOW).levels
+    require(levels <= 38, "the elimination tree of a chain of 4096 columns has " + String(levels) + " levels")
 
 
 def _rooms_within_the_bound() raises:
@@ -521,6 +538,10 @@ def test_a_pivot_from_a_sibling_subtree() raises:
 
 def test_every_word_orders_any_structure() raises:
     _orders_of_any_structure()
+
+
+def test_a_chain_has_a_shallow_tree() raises:
+    _a_chain_has_a_shallow_tree()
 
 
 def test_the_rooms_keep_the_bound() raises:

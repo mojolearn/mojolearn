@@ -15,3 +15,7 @@ row, per element or per iteration.
 comptime SEAM_DECOMP_PCA_OPS_ENTRY = 410
 #: ints[1] 0 host / 1 device; the answer the address of the PCA ops API slot's entry words (the publisher word).
 comptime SEAM_DECOMP_PCA_OPS_PUBLISHER = 411
+#: ints[1] 0 host / 1 device; the answer the code address of umap/ops_entry_{host,device}.mojo's entry (lane w981: the
+#: graph functions' row names it as a companion; decomposition/seam_umap_ops.mojo). Once per function plan of the graph
+#: table (once per function per process).
+comptime SEAM_DECOMP_UMAP_OPS_ENTRY = 412

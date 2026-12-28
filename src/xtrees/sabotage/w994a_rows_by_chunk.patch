@@ -1,0 +1,12 @@
+diff --git a/xtrees/explain_member.mojo b/xtrees/explain_member.mojo
+--- a/xtrees/explain_member.mojo
++++ b/xtrees/explain_member.mojo
+@@ -1112,7 +1112,7 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
+         var handed = False
+         var caps = _capabilities_of(s[], plan, entry[].state)
+         # a model that reads its rows together is asked about the background's rows at a time (`AgnMember.together`)
+-        var together = s[].nb if (caps & MEMBER_ROWS_TOGETHER) != 0 else 0
++        var together = 0  # SABOTAGE w994a-rows-by-chunk: the rows of a call are the chunk's
+         req.together = together > 0
+         comptime if not MEMBER_ROUTE_COLUMN_HOST:
+             # the model on the device (`_device_route`): its words once a call, so no chunk's synthetic rows come home

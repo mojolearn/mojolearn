@@ -1239,6 +1239,7 @@ def test_check_compiles_yield_the_cpu_to_the_library_build(tmp_path):
     # box job cpc1c-0004: 29 library units beside 32 check compiles on 32 vCPUs; the library is the job's longest path.
     # Every check compile runs CHECK_COMPILE_NICE above the runner's own priority (the stub reports its niceness).
     g = _groups_module()
+    assert [g.nice_step(own) for own in (0, 9, 10, 15, 19, 20)] == [10, 10, 9, 4, 0, 0]     # never past 19
     gen = tmp_path / "gen"
     gen.mkdir()
     (gen / "plan.txt").write_text("group a x\ncost a 100 0 1/1\n")
@@ -1313,11 +1314,14 @@ def test_a_front_program_that_opens_the_units_runs_from_its_run_directory(tmp_pa
 
 def test_the_run_says_which_built_libraries_the_loader_opened(tmp_path):
     # lane w976a (verdict_table.py CARRIED BY WHAT IT OPENED): glibc's LD_DEBUG=files output, one file per process
-    body = _shell_functions("tools/ops/native_testsuite.sh", "opened_libraries")
+    body = _shell_functions("tools/ops/opened_lib.sh", "opened_libraries")
+    for script in ("native_testsuite.sh", "capi_smoke.sh"):                  # one reading for a check and a verify unit
+        text = (ROOT / "tools/ops" / script).read_text()
+        assert "opened_lib.sh" in text and "\nopened_libraries() {" not in text
     prefix = tmp_path / "c1.log.opened"
 
-    def opened(program="group_trees_0"):
-        res = subprocess.run(["bash", "-uc", body + '\nopened_libraries "$1" "$2"', "_", str(prefix), program],
+    def opened(program="group_trees_0", own=""):
+        res = subprocess.run(["bash", "-uc", body + '\nopened_libraries "$1" "$2" "$3"', "_", str(prefix), program, own],
                              capture_output=True, text=True)
         assert res.returncode == 0, res.stderr
         return res.stdout.strip()
@@ -1332,9 +1336,71 @@ def test_the_run_says_which_built_libraries_the_loader_opened(tmp_path):
         "  42:\tfile=libmojolearn_core.so [0];  needed by /w/bin/ts/c1 [0]\n" + main + unit % "trees" + unit % "nbr"
         + "  42:\tcalling init: /w/lib/libmojolearn_unit_nbr.so\n")
     assert opened() == "front,nbr,trees" and opened("group_trees") == "front,nbr,trees" and opened("other") == ""
+    # A DEVICE COLUMN (lane w984): its own library, the CPU column's beside it (device='cpu') and, on a fast column, the
+    # target's identical one, each by the name the job's keys give it (verdict_table.py device_libraries)
+    (tmp_path / "c1.log.opened.42").write_text(main + "".join(
+        "  42:\tfile=/w/lib/libmojolearn_%s.so [0];  dynamically loaded by /w/x [0]\n" % n for n in (
+            "core_sm_80_fast", "unit_trees_sm_80_fast", "core", "unit_nbr", "core_sm_80_identical",
+            "unit_nbr_sm_80_identical")))
+    assert opened(own="_sm_80_fast") == "cpu:front,cpu:nbr,front,identical:front,identical:nbr,trees"
+    # on the identical column a fast library is none it has a key for: a name no key holds, so the row goes by its key
+    assert opened(own="_sm_80_identical") == "cpu:core_sm_80_fast,cpu:front,cpu:nbr,cpu:trees_sm_80_fast,front,nbr"
+    # macOS: dyld's lines, every process in one file; the program itself must be among them
+    (tmp_path / "c1.log.opened.42").unlink()
+    (tmp_path / "c1.log.opened.41").unlink()
+    image = "dyld[42]: <9C2B8B6E-0F5E-3A0C-8F0B-1D2E3F405162> %s\n"
+    lib = image % "/w/lib/libmojolearn_unit_nbr_metal_identical.dylib" + image % "/w/lib/libmojolearn_core.dylib"
+    (tmp_path / "c1.log.opened.0").write_text(image % "/usr/lib/libSystem.B.dylib" + lib)
+    assert opened(own="_metal_identical") == ""
+    (tmp_path / "c1.log.opened.0").write_text(image % "/w/bin/tsg/group_trees_0" + lib)
+    assert opened(own="_metal_identical") == "cpu:front,nbr"
+    (tmp_path / "c1.log.opened.0").write_text(image % "/w/bin/tsg/group_trees_0")
+    assert opened(own="_metal_identical") == "none"
+
+
+def test_every_column_records_what_a_check_opened(tmp_path):
+    """lane w984: `run` traces on Linux (glibc) and macOS (dyld), whatever the column; macOS only where dyld was seen to
+    name what a program opens as it runs, a child's lines beside its parent's; the wrapper asks for dyld's trace again
+    (macOS takes DYLD_ variables from /bin/sh)."""
     text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
-    assert 'if [ "$column" = cpu ] && [ "$(uname -s)" = Linux ]; then' in text
-    assert text.count('pixi run ${trace[@]+"${trace[@]}"} "$bin"') == 2 and '${opened:+--opened "$opened"}' in text
+    run = text[text.index("\nrun)"):]
+    assert '"$column" = cpu ] && [ "$(uname -s)" = Linux' not in run
+    assert 'trace=(env LD_DEBUG=files "LD_DEBUG_OUTPUT=$tracelog")' in run
+    assert '= Darwin ] && dyld_names_opens "$out"; then' in run
+    assert run.count('pixi run ${trace[@]+"${trace[@]}"} "$bin"') == 2 and '${opened:+--opened "$opened"}' in run
+    assert 'opened_libraries "$tracelog" "${prog##*/}" "${LNK_NAME#mojolearn_core}"' in run
+    # the probe's answer: a stand-in `pixi` writes what dyld would have
+    body = _shell_functions("tools/ops/native_testsuite.sh", "dyld_names_opens")
+    tools = tmp_path / "bin"
+    tools.mkdir()
+    for i, (lines, word) in enumerate((("/e/_ctypes.so /e/_json.so", "yes"), ("/e/_ctypes.so", "no"),
+                                       ("/e/_json.so", "no"), ("", "no"))):
+        (tools / "pixi").write_text('#!/bin/sh\nfor a in "$@"; do case "$a" in DYLD_PRINT_TO_FILE=*) '
+                                    f'printf "%s\\n" {lines or "x"} > "${{a#*=}}" ;; esac; done\n')
+        (tools / "pixi").chmod(0o755)
+        out = tmp_path / f"out{i}"
+        (out / "logs").mkdir(parents=True)
+        res = subprocess.run(["bash", "-uc", body + '\ndyld_names_opens "$1" && echo yes || echo no', "_", str(out)],
+                             capture_output=True, text=True, env=dict(os.environ, PATH=f"{tools}:{os.environ['PATH']}"))
+        assert res.stdout.strip() == word, (lines, res.stderr)
+        assert [p.name for p in (out / "logs").iterdir()] == [".dyld-names-opens"]
+    # the wrapper: asked, the program sees dyld's two variables; not asked, neither
+    body = _shell_functions("tools/ops/native_testsuite.sh", "write_wrapper")
+    (tmp_path / "w/ts").mkdir(parents=True)
+    (tmp_path / "w/tsg").mkdir()
+    prog = tmp_path / "w/tsg/group_0"
+    prog.write_text('#!/bin/sh\necho "$MOJOLEARN_TS_FILE $1"\n')
+    prog.chmod(0o755)
+    env = {k: v for k, v in os.environ.items() if k != "NC_TS_DYLD_TRACE"}
+    subprocess.run(["bash", "-c", body + "\nwrite_wrapper c1 tsg/group_0 0"], check=True,
+                   env=dict(env, TS_BIN=str(tmp_path / "w")))
+    wrapper = tmp_path / "w/ts/c1"
+    lines = wrapper.read_text().splitlines()
+    assert lines[3] == ('[ -z "${NC_TS_DYLD_TRACE:-}" ] || export DYLD_PRINT_LIBRARIES=1 '
+                        'DYLD_PRINT_TO_FILE="$NC_TS_DYLD_TRACE"') and lines[4].startswith("exec ")
+    for more in ({}, {"NC_TS_DYLD_TRACE": str(tmp_path / "trace.0")}):
+        got = subprocess.run([str(wrapper), "--only"], capture_output=True, text=True, env=dict(env, **more))
+        assert (got.returncode, got.stdout.strip()) == (0, "c1 --only"), got.stderr
 
 
 def test_a_front_program_without_its_built_units_is_not_run_never_red(tmp_path):
@@ -1751,11 +1817,15 @@ def test_a_skipped_forms_adapter_is_red_on_a_box(tmp_path):
 def test_the_box_job_installs_the_test_environment_once_and_sets_its_cap_from_the_plan():
     job = (ROOT / "tools/ops/cpu_box_checks_job.sh").read_text()
     code = "\n".join(ln for ln in job.splitlines() if not ln.lstrip().startswith("#"))
-    # one install before any unit; the tools unit installs nothing (the forms unit left the box: lane w131-tools-off-box)
+    # one installer, the one unit that uses it, beside the compiles (audit w984a: installed before every unit it kept 32
+    # cores idle for four minutes of round r51); a failed install ends that unit NOT RUN
     assert code.count("pixi install --locked -e test") == 1
-    assert code.index("pixi install --locked -e test") < code.index("sched_loop")
-    assert 'echo "$TEST_ENV_RED" > "$RES/notrun/tools"' in code
-    assert 'if [ "$DO_TOOLS" = 1 ] || [ -n "$ADAPTERS_SEL" ]; then' in code
+    tools = code[code.index("\n        tools)\n"):code.index('*) echo "unknown unit $name"')]
+    assert "pixi install --locked -e test" in tools and '> "$2/notrun/tools"' in tools
+    # no step before the first unit waits on what the keys do not need: the fast selection runs beside them
+    assert (code.index("    fast_select & ") < code.index("python3 tools/ops/verdict_table.py keys")
+            < code.index('wait "$FAST_SELECT_PID"') < code.index("sched_loop\n"))
+    assert code.count("check_tiers.py fast --out") == 1
     # main and release write their own cap from the plan's EVIDENCE seconds into the queue's job dir
     assert 'echo "$need" > "$GQ_JOB_DIR/cap_min"' in code and "EVIDENCE seconds" in code
     q = (ROOT / "tools/gpu_queue_box.sh").read_text()

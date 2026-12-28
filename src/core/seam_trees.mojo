@@ -17,6 +17,6 @@ from xtrees.explain_member import explain_member_v1
 @always_inline
 def seam_explain_publish_late() raises:
     """Explain's member entry, late-bound (core/member_late_entry.mojo), as core/member_state_ops.mojo
-    `member_state_publish_late` publishes it before a construction. A split build publishes it at the trees unit's
-    HELLO instead (capi/split/unit_trees.mojo), before any route of the unit."""
+    `member_state_publish_late` publishes it before a construction. A split build publishes it at the HELLO of
+    the unit that holds the family instead (capi/split/unit_explain.mojo since lane w981), before any route of the unit."""
     member_late_publish(MEMBER_FAMILY_EXPLAIN, explain_member_v1)

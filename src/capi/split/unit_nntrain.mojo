@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE TRAINING STACK UNIT of the split C library (cut out of the nnrt unit, 2026-12-15; capi/split/unit_nnrt.mojo THE
-FOUR NEURAL STACK UNITS; core/split_unit.mojo): the byte-LM sessions, trainer and glue tables
+NEURAL STACK UNITS; core/split_unit.mojo): the byte-LM sessions, trainer and glue tables
 (training/byte_lm_*), the cooperative byte-LM schedule table, its session cell and its release
 (training/byte_lm_door_run.mojo), the training primitives, the optimizers and the nn2b function table (training/),
 reached by the family units (lmbyte, meta, nnsession) through their COARSE calls only (core/seam_ids_nnrt.mojo THE

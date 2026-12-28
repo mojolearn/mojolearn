@@ -1,8 +1,13 @@
 diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+index fd56e7e258..d5f3e7dec8 100644
 --- a/core/tails_d64.mojo
 +++ b/core/tails_d64.mojo
-@@ -1356,3 +1356,3 @@
+@@ -2748,7 +2748,7 @@ def _d_f_quantile(dfn: D64, dfd: D64, p: D64, q: D64) -> D64:
+     var v: D64
      if dgt(dabs(l), _SEVEN_HUNDRED):
--        return dexp(dadd(l, dlog(unit)))
-+        return dexp(l)  # SABOTAGE w867-odds-unit: the degrees' quotient left out of far odds, both columns
-     return dmul(unit, dexp(l))
+         var sum_low = D64_ZERO
+-        v = dexp(pair_sum(l, dlog(unit), sum_low))
++        v = dexp(l)  # SABOTAGE w867-odds-unit: the degrees' quotient left out of far odds, both columns
+         low = dadd(low, sum_low)
+     else:
+         v = dmul(unit, dexp(l))

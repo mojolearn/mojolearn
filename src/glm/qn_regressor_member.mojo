@@ -8,8 +8,7 @@ It runs QNRegressor's own typed RUN (glm/qn_door_run.mojo `qn_door_fit_run`,
 `qn_door_predict_run`) through the entry of the estimator's own device route
 (bindings/qn_boundary_unpack.mojo `qn_route`, the estimators QN table entry
 held on its DeviceRouteOwner): `entry` the QN entry of the estimator's
-device; `fifth` the x_metrics program entry (the estimator's own score program, core/linear_score_run.mojo `member_r2_score`) of the route's tier and device
-(score; without it score is not offered). No kernel is touched.
+device. The score is the library's one R^2 body (core/seam_metrics.mojo).
 
 MEMBER_OP_NEW parameters, 11 Float64 words: [0] kind (1), [1]
 fit_intercept (0 / 1), [2] max_iter, [3] linesearch_max_iter,
@@ -21,8 +20,8 @@ tolerance (`delta`, or tol * 0.01).
 Views: X dense row-major host float32, BORROWED (the fit entry tests it
 for non-finite values through its status word, as the own fit);
 y host float32 rows x 1; sample weights host float32 rows x 1. PREDICT
-float32 rows x 1 (the decision query); SCORE R^2 of that prediction on the
-route's fifth entry (unweighted). A device-home view, a column index and a
+float32 rows x 1 (the decision query); SCORE R^2 of that prediction
+(unweighted). A device-home view, a column index and a
 nonzero `fit_output` are refused in words; a host row index of the whole X
 on a GPU route is a model-selection fold taken on the device (`_fold_op`).
 REMOVED (audit w90a-seq, 2026-12-14): the FIT flag `MEMBER_X_FOLD_GIVEN`'s
@@ -58,7 +57,7 @@ from core.member_abi import (
 )
 from core.fit_history import FitHistory
 from core.member_history import history_asked, history_export, history_import, history_walk_count
-from glm.linear_score_run import member_r2_score
+from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 body
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
 from core.member_store import MemberStore
@@ -146,16 +145,12 @@ def _mint(var params: List[Float64]) raises -> Int:
     return QN_REGRESSOR_MEMBER_TAG | _STORE.mint(state^)
 
 
-def _capabilities(scored: Bool) -> Int:
+def _capabilities() -> Int:
     # MEMBER_GIL_FREE (THE GIL RULE; fx-gil-RESULT.md, round 4): FIT and
     # PREDICT are `qn_door_fit_run` (its host arm) and `qn_door_predict_run`, one call of the route's QN entry on per-call
-    # buffers; SCORE adds the metrics R^2 entry, host arithmetic. The store
-    # has its own lock.
-    var bits = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+    # buffers; SCORE adds host arithmetic. The store has its own lock.
+    return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
         | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_COEF | MEMBER_GIL_FREE)
-    if scored:
-        bits |= MEMBER_CAN_SCORE
-    return bits
 
 
 def _dense(view: MemberMatrix, what: String) raises:
@@ -277,19 +272,17 @@ def _predict(slot: _SlotP, call: _CallP) raises:
 
 
 def _score(slot: _SlotP, call: _CallP) raises:
-    var route = call[].route
     _dense(call[].y, "y")
     if call[].y.cols != 1 or call[].y.rows != call[].x.rows:
         raise Error("ValueError: y must be 1-D with one entry per row of X")
     if call[].weights.rows > 0:
         raise Error("NotImplementedError: mojolearn: a weighted score of a QNRegressor member is not "
             + "published; the caller predicts and runs its own weighted metric")
-    if not route.has_fifth:
-        raise Error("ImportError: mojolearn: the QNRegressor member's score needs the metrics program entry on its route")
-    var prediction = List[Float32](length=call[].x.rows, fill=0.0)
+    var prediction = List[Float32](length=max(call[].x.rows, 1), fill=0.0)
     _predict_into(slot, call, Int(prediction.unsafe_ptr()))
-    call[].value = member_r2_score(route.fifth, call[].y.data, Int(prediction.unsafe_ptr()), call[].x.rows)
-    _ = prediction^
+    # the library's one R^2 body, float64 (metricsfn/member_score.mojo)
+    call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), call[].x.rows, 1, 0)
+    _ = len(prediction)  # read through its address above
 
 
 def _export(slot: _SlotP, call: _CallP) raises:
@@ -375,7 +368,7 @@ def qn_regressor_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state != 0:
             _ = _STORE.lookup(call[].state - QN_REGRESSOR_MEMBER_TAG)
-        var bits = _capabilities(call[].route.has_fifth)
+        var bits = _capabilities()
         # MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE (lane vdf-scope-linear): the QN
         # entry of a GPU image reads THE FOLD X WORD (glm/estimator.mojo); `_fold_op`.
         if call[].route.device == DEVICE_GPU and member_fold_store_ready(call):

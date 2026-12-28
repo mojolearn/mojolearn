@@ -1,0 +1,12 @@
+diff --git a/training/mlp_member.mojo b/training/mlp_member.mojo
+--- a/training/mlp_member.mojo
++++ b/training/mlp_member.mojo
+@@ -626,7 +626,7 @@
+     if early and partial:
+         raise Error("ValueError: partial_fit does not support early_stopping=True")
+     # WARM START (module note; lane w987): this fit goes on from the state's weights and counters
+-    var warm = not partial and slot[].fitted and history_asked(call, MLP_FIT_OPTION_WARM)
++    var warm = False  # SABOTAGE w987-warm-start-forgotten: every fit draws new weights, both columns
+     var poisson = not slot[].classifier and fit_option(call, MLP_FIT_OPTION_LOSS) != 0.0
+     if partial and call[].params and (call[].flags & MEMBER_FIT_OPTIONS) == 0:
+         var renewed = List[Float64]()

@@ -35,8 +35,9 @@ let go). SECOND BINARY: the C library only (it reads the C state table; the glue
 COST (AGENTS.md "Care"): per construction one copy of each exported block and of the background (the door's snapshot)
 and the door's prepare; per call one cast of X to float32 (split across the host cores), the door's one finite scan of
 X and the background, and the glue's values call or the RUN (whose chunks run across the cores or on the device). On a
-GPU a flat forest or an x_linear / SGD regressor explained by the agnostic two is evaluated on the device inside the RUN
-(`_device_route`): no chunk's synthetic rows cross to the host; every other model answers them through its member. No
+GPU no chunk's synthetic rows cross to the host: a flat forest or a linear model explained by the agnostic two is
+evaluated inside the RUN (`_device_route`; the background and the coefficients go up once an explainer, `_keep_slots`),
+and every other model's member reads them from a slot of its device (`_reads_slots`), its outputs coming home. No
 per-row loop here: the loops run over the trees of a DART model (its members' spans, once per construction), the
 output count or a call's values.
 """
@@ -51,11 +52,18 @@ from core.member_abi import (
     MEMBER_OP_EXPORT, MEMBER_OP_OUTPUTS, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT,
     MEMBER_GIL_FREE, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32, MEMBER_DTYPE_MASK,
-    MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT,
+    MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_ROWS_TOGETHER,
 )
 from core.member_families import (
     MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_DART,
-    MEMBER_FAMILY_EXPLAIN, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_SGD,
+    MEMBER_FAMILY_EXPLAIN, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_SGD, MEMBER_FAMILY_CD,
+    MEMBER_FAMILY_LINEAR_EXT, MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_LINEAR_SVM,
+)
+from core.device_route import DeviceRoute
+from core.fold_x_word import fold_x_word
+from core.member_device_io import (
+    MemberHandoff, member_device_x, member_handoff_free, member_handoff_input, member_handoff_route,
+    member_handoff_routes_match,
 )
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -79,6 +87,8 @@ from xtrees.tree_import import (
 from xtrees.glue_abi import (
     XT_TREE_SHAP_CACHE_RELEASE, XT_TREE_SHAP_CACHE_VALUES, XT_TREE_SHAP_CACHE_INTERACTIONS, XT_IMPORT_SHAP_VALUES,
     XT_IMPORT_SHAP_INTERACTIONS, XT_IMPORT_SHAP_RELEASE, XT_IMPORT_SHAP_RELEASE_MODEL, XT_IMPORT_RELEASE,
+    AGN_LINK_PINNED, AGN_LINK_QN, AGN_LINK_CONTRACT, AGN_HEAD_NONE, AGN_HEAD_SGD_PROBA, AGN_HEAD_LRCV_PROBA,
+    AGN_HEAD_QN_PROBA, AGN_HEAD_CLASS, AGN_HEAD_SIDE,
 )
 from xtrees.glue_calls import (
     xt_spread_leaves, xt_tree_shap_prepare, xt_tree_shap_values, xt_shap_handle_values, xt_handle_release,
@@ -130,11 +140,11 @@ comptime _FM_LEAVES = MEMBER_BLOCK_FAMILY + 4
 #: the engine the forest predicts with, float64 1 x 1: 0 sequential, 1 parallel_groves (FM_BLOCK_ENGINE)
 comptime _FM_ENGINE = MEMBER_BLOCK_FAMILY + 11
 
-#: WHERE THE AGNOSTIC EXPLAINERS EVALUATE THE MODEL (`_device_route`, once per construction): through its member (each
-#: chunk's synthetic rows are host rows), or on the device inside the explainer's own stream
+#: WHERE THE AGNOSTIC EXPLAINERS EVALUATE THE MODEL (`_device_route`, once per construction): through its member (on a
+#: GPU over a slot of synthetic rows, `_reads_slots`), or on the device inside the explainer's own stream
 comptime _MODEL_MEMBER = 0
 comptime _MODEL_FOREST = 1    # a flat forest: xt_agn_model_load, then the glue's *_values_model / *_solve_model
-comptime _MODEL_LINEAR = 2    # link(X W^T + b) of the x_linear and SGD regressors: the glue's *_linear operations
+comptime _MODEL_LINEAR = 2    # a linear model's scores and what its predict makes of them: the glue's *_linear operations
 #: GradientBoosting's model text (gbdt/gbdt_member.mojo GB_BLOCK_MODEL_TEXT)
 comptime _GB_MODEL_TEXT = MEMBER_BLOCK_FAMILY + 8
 #: DART's arenas, member words and coefficients (gbdt/dart_member.mojo "Fitted-state blocks")
@@ -187,6 +197,7 @@ struct ExplainState(Movable):
     var kind: Int
     var model: Int            # the model's C handle
     var held: Bool            # the model is held (not this state's copy)
+    var route: DeviceRoute
     var glue: EntryRef
     var d: Int
     var k: Int
@@ -218,17 +229,23 @@ struct ExplainState(Movable):
     var ints: Bool
     var labels: List[Float32]
     var parallel: Bool
+    var caps: Int             # what the model's state answers of its kind at the construction (`_capabilities_of`)
     var switches: Int         # the glue image's switch word (xt_fast_switches)
     var model_route: Int      # _MODEL_MEMBER / _MODEL_FOREST / _MODEL_LINEAR
     var rf_input: Bool        # _MODEL_FOREST: the forest's predict flushes the compared value (the RF layout's)
-    var model_link: Int       # _MODEL_LINEAR: the model's link (x_linear/dispatch.mojo LINK_*: 0 identity, 1 exp)
+    var model_link: Int       # _MODEL_LINEAR: the cell its predict runs (xtrees/glue_abi.mojo AGN_LINK_*)
+    var model_head: Int       # _MODEL_LINEAR: what makes the explained outputs of its scores (AGN_HEAD_*)
+    var table: List[Float32]  # _MODEL_LINEAR, a label head: the float32 label of each class
+    var bg_slot: MemberHandoff  # the device routes: the background on the device (`_keep_slots`)
+    var wb_slot: MemberHandoff  # _MODEL_LINEAR over this state's own model copy: its [coef | intercept] rows there
     var scalars: List[Float64]
 
-    def __init__(out self, kind: Int, glue: EntryRef):
+    def __init__(out self, kind: Int, route: DeviceRoute):
         self.kind = kind
         self.model = 0
         self.held = False
-        self.glue = glue
+        self.route = route
+        self.glue = route.entry
         self.d = 0
         self.k = 1
         self.nb = 0
@@ -257,11 +274,16 @@ struct ExplainState(Movable):
         self.ints = False
         self.labels = List[Float32]()
         self.parallel = False
+        self.caps = 0
         self.switches = 0
         self.model_route = _MODEL_MEMBER
         self.rf_input = False
         self.model_link = 0
-        self.scalars = List[Float64](length=2, fill=0.0)
+        self.model_head = AGN_HEAD_NONE
+        self.table = List[Float32]()
+        self.bg_slot = MemberHandoff()
+        self.wb_slot = MemberHandoff()
+        self.scalars =List[Float64](length=2, fill=0.0)
 
     def forest_words(self) -> List[Int]:
         var out: List[Int] = [Int(self.offsets.unsafe_ptr()), Int(self.colid.unsafe_ptr()),
@@ -634,15 +656,17 @@ def _tree_new(mut s: ExplainState, w: _F64Words, data_given: Bool) raises:
 def _device_route(mut s: ExplainState, family: Int, name: String, words: List[Float64]):
     """THE EXPLAINED MODEL ON THE DEVICE, decided ONCE, when the explainer is made (GPU images only: the call is not
     compiled into a CPU library). `words`: the model's NEW words (its record's). A model neither route serves keeps
-    the member route: each chunk's synthetic rows come to the host and its member's predict takes them up again.
+    the member route, its member reading each chunk's synthetic rows on the device (`_reads_slots`).
 
     A FLAT FOREST (random forests, extra-trees, decision trees), when the image sets AGN_SW_DEVICE_MODEL: the unit
     (xtrees/agnostic.mojo `agn_model_unit`) is the strict increasing-tree predict of those members, word for word.
-    A LINEAR MODEL, `identical` images: the regressors whose predict is x_linear's `decision_one`
-    (x_linear/xlinear_member.mojo `_predict_into`, x_linear/sgd_member.mojo `_scores_into`), the statements the
-    route's `_lin_decision_one` repeats. LinearRegression, Ridge, Lasso and ElasticNet predict through other kernels
-    and stay on their member."""
-    if (s.switches & AGN_SW_DEVICE_MODEL) == 0 or len(s.labels) > 0 or s.ints or s.d < 1:
+    A LINEAR MODEL, `identical` images: `_linear_route`."""
+    if (s.switches & AGN_SW_DEVICE_MODEL) == 0 or s.d < 1:
+        return
+    if MEMBER_ROUTE_MODE == 1 and _linear_route(s, family, name, words):
+        s.model_route = _MODEL_LINEAR
+        return
+    if len(s.labels) > 0 or s.ints:
         return
     if family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES:
         s.rf_input = family == MEMBER_FAMILY_FOREST
@@ -652,14 +676,96 @@ def _device_route(mut s: ExplainState, family: Int, name: String, words: List[Fl
         if len(words) > 1:
             s.rf_input = words[1] == 0.0
             s.model_route = _MODEL_FOREST
-    elif s.operation == MEMBER_OP_PREDICT and not s.wide and MEMBER_ROUTE_MODE == 1:
-        if family == MEMBER_FAMILY_SGD:
-            s.model_route = _MODEL_LINEAR
-        elif family == MEMBER_FAMILY_XLINEAR and name != "IsotonicRegression":
-            s.model_route = _MODEL_LINEAR
-            # PoissonRegressor, GammaRegressor, TweedieRegressor (kinds 0 .. 2): NEW word 3 is 1 for the log link
-            if len(words) > 3 and words[0] <= 2.0 and words[3] == 1.0:
-                s.model_link = 1
+
+
+def _linear_route(mut s: ExplainState, family: Int, name: String, words: List[Float64]) -> Bool:
+    """Whether the explained method of the model is a linear one the device route answers, with its words written: the
+    cell its own predict runs (`model_link`) and what that predict makes of the scores (`model_head`, `table`). Once per
+    construction.
+
+      LINEAR      LinearRegression, Ridge: AGN_LINK_PINNED (glm/linear_member.mojo).
+      CD          Lasso, ElasticNet: AGN_LINK_CONTRACT (x_linear/cd_member.mojo).
+      LINEAR_EXT  OrthogonalMatchingPursuit(CV), the MultiTask four, TheilSenRegressor, RANSACRegressor:
+                  x_linear/linext_cells.mojo `lx_predict_cell`, the statements of x_linear's identity link. (A
+                  RANSACRegressor over an estimator of its own has no coefficients: `_linear_block` answers none, and
+                  its member runs.)
+      XLINEAR     the generalized linear, Huber, Bayesian, ARD, LARS, quantile and CV regressors: x_linear's link, the
+                  log link of the first three; RidgeClassifier(CV): the class's label; LogisticRegressionCV: its
+                  probabilities. IsotonicRegression is no linear model.
+      SGD         SGDRegressor, PassiveAggressiveRegressor; SGDClassifier's probabilities (one sigmoid a score, then the
+                  row's link) or label, Perceptron's and PassiveAggressiveClassifier's label; SGDOneClassSVM's 1 / -1.
+      LOGISTIC    LogisticRegression's probabilities, QNRegressor: AGN_LINK_QN (glm/qn_infer.mojo).
+      LINEAR_SVM  LinearSVC's label, LinearSVR: AGN_LINK_QN (glm/linear_svm_member.mojo)."""
+    var proba = s.operation == MEMBER_OP_PREDICT_PROBA
+    if s.wide and not proba:
+        return False
+    var link = 0
+    var head = AGN_HEAD_NONE
+    if family == MEMBER_FAMILY_LINEAR:
+        link = AGN_LINK_PINNED
+    elif family == MEMBER_FAMILY_CD:
+        link = AGN_LINK_CONTRACT
+    elif family == MEMBER_FAMILY_LOGISTIC or family == MEMBER_FAMILY_LINEAR_SVM:
+        link = AGN_LINK_QN
+        if proba:
+            head = AGN_HEAD_QN_PROBA
+    elif family == MEMBER_FAMILY_SGD:
+        if proba:
+            link = 2  # x_linear LINK_SIGMOID
+            head = AGN_HEAD_SGD_PROBA
+        elif s.ints:
+            head = AGN_HEAD_SIDE
+            s.table = [Float32(-1.0), Float32(1.0)]
+    elif family == MEMBER_FAMILY_XLINEAR and name != "IsotonicRegression":
+        if proba:
+            head = AGN_HEAD_LRCV_PROBA
+        # PoissonRegressor, GammaRegressor, TweedieRegressor (kinds 0 .. 2): NEW word 3 is 1 for the log link
+        elif len(words) > 3 and words[0] <= 2.0 and words[3] == 1.0:
+            link = 1
+    elif family != MEMBER_FAMILY_LINEAR_EXT:
+        return False
+    if len(s.labels) > 0:
+        head = AGN_HEAD_CLASS
+        s.table = s.labels.copy()
+    elif s.ints and head != AGN_HEAD_SIDE:
+        return False
+    s.model_link = link
+    s.model_head = head
+    return True
+
+
+def _keep_slots(mut s: ExplainState) raises:
+    """What the device routes read of the explainer itself, put on its device ONCE, when it is made: the background and,
+    for this state's own copy of a linear model, its [coef | intercept] rows (a HELD model may be fitted again: its rows
+    are read at each call). Freed with the state (`_free`). Before, each chunk uploaded both."""
+    if not member_handoff_route(s.route):
+        return
+    s.bg_slot = member_handoff_input(s.route, Int(s.bg.unsafe_ptr()), s.nb, s.d)
+    if s.model_route == _MODEL_LINEAR and not s.held:
+        try:
+            var block = _linear_block(s)
+            if len(block) > 0:
+                s.wb_slot = member_handoff_input(s.route, Int(block.unsafe_ptr()), len(block) // (s.d + 1), s.d + 1)
+            _ = len(block)  # read through its address above
+        except error:
+            member_handoff_free(s.bg_slot)
+            raise error^
+
+
+def _reads_slots(s: ExplainState, plan: MemberPlan, caps: Int) -> Bool:
+    """Whether the explained model's member reads a chunk's synthetic rows from a slot of the explainer's device (THE
+    DEVICE HAND-OFF, core/member_device_io.mojo). `caps`: what its state answers of itself (`_capabilities_of`)."""
+    return (member_device_x(caps, s.operation) and member_handoff_route(plan.route)
+            and member_handoff_routes_match(s.route, plan.route))
+
+
+def _capabilities_of(s: ExplainState, plan: MemberPlan, state: Int) raises -> Int:
+    """The explained state's own capability word: the construction's for the copy this explainer owns; asked again, once a
+    values call, of a HELD model, which may have been fitted again since."""
+    if not s.held:
+        return s.caps
+    var ask = MemberCall(plan.route, state)
+    return member_call(plan.member, MEMBER_OP_CAPABILITIES, ask)
 
 
 def _agnostic_new(mut s: ExplainState, w: _F64Words) raises:
@@ -686,6 +792,7 @@ def _agnostic_new(mut s: ExplainState, w: _F64Words) raises:
         raise Error("ValueError: " + name + " requires at least one background row")
     var caps_call = MemberCall(entry[].plan.route, entry[].state)
     var caps = member_call(entry[].plan.member, MEMBER_OP_CAPABILITIES, caps_call)
+    s.caps = caps
     # `_method_of` (:260): a classifier's predict_proba (a hard VotingClassifier has none), else predict
     var hard = False
     for i in range(len(record.keys)):  # small-loop(the model's named values)
@@ -735,6 +842,7 @@ def _agnostic_new(mut s: ExplainState, w: _F64Words) raises:
     s.switches = xt_fast_switches(s.glue)  # the image's constant word, asked once here (it was asked at every call)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         _device_route(s, entry[].family, record.name, record.words)
+        _keep_slots(s)  # last: a construction that raises keeps no slot
 
 
 # ---------------------------------------------------------------- the calls
@@ -901,27 +1009,47 @@ def _forest_request(s: _StatePtr, mut req: AgnRequest) raises:
     req.forest_words = [trees, nodes, outputs, s[].d, s[].nb, 1 if s[].rf_input else 0]
 
 
-def _linear_block(s: _StatePtr) raises -> List[Float32]:
-    """THE LINEAR MODEL'S [coef | intercept] ROWS of one values call (`_MODEL_LINEAR`), one a target: the words its own
-    predict reads. The coefficients are COEF; the intercepts INTERCEPT (SGD) or SCALARS' leading words (the x_linear
-    regressors: the float32 intercepts widened, so narrowed back exactly). Two member questions and one copy a call,
-    none a chunk, read at the call as `_forest_request` reads its words. Empty where the model's extents are not the
-    explainer's (the member route then refuses in the model's words)."""
-    var k = s[].k
-    var d = s[].d
-    var coef = _view(s[].model, MEMBER_BLOCK_COEF)
-    if not coef.dense_host(MEMBER_F32) or coef.rows != k or coef.cols != d:
+def _linear_fits(s: ExplainState, scores: Int) -> Bool:
+    """Whether a linear model of `scores` coefficient rows makes the explainer's k outputs (`model_head`)."""
+    if s.model_head == AGN_HEAD_NONE:
+        return scores == s.k
+    if s.model_head == AGN_HEAD_CLASS or s.model_head == AGN_HEAD_SIDE:
+        return scores >= 1 and len(s.table) == (2 if scores == 1 else scores)
+    return s.k == (2 if scores == 1 else scores)
+
+
+def _linear_block(s: ExplainState) raises -> List[Float32]:
+    """THE LINEAR MODEL'S [coef | intercept] ROWS (`_MODEL_LINEAR`), one a score: the words its own predict reads. The
+    coefficients are COEF; the intercepts are SCALARS' leading float64 words for LinearRegression, Ridge, Lasso,
+    ElasticNet and the x_linear regressors (their own predicts narrow them the same way), else INTERCEPT, SGDOneClassSVM's
+    offset_ with its sign changed, as its own decision block holds it. Two member questions and one copy: once an
+    explainer that owns its model, once a values call for a HELD one, none a chunk. Empty where the model's extents are
+    not the explainer's, or it has no coefficients (a RANSACRegressor over its own estimator): the member then answers, or
+    refuses in the model's words."""
+    var d = s.d
+    var coef = MemberMatrix(0, 0, 0)
+    try:
+        coef = _view(s.model, MEMBER_BLOCK_COEF)
+    except error:
+        if not String(error).startswith("AttributeError:"):
+            raise error^
+    var fits = coef.rows
+    if fits < 1 or not coef.dense_host(MEMBER_F32) or coef.cols != d or not _linear_fits(s, fits):
         return List[Float32]()
-    var sgd = member_state_find(s[].model)[].family == MEMBER_FAMILY_SGD
-    var bias = _view(s[].model, MEMBER_BLOCK_INTERCEPT if sgd else MEMBER_BLOCK_SCALARS)
-    if not bias.dense_host(MEMBER_F32 if sgd else MEMBER_F64) or bias.cols < k:
+    var family = member_state_find(s.model)[].family
+    var scalars = (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_CD
+                   or (family == MEMBER_FAMILY_XLINEAR and s.model_head == AGN_HEAD_NONE))
+    var bias = _view(s.model, MEMBER_BLOCK_SCALARS if scalars else MEMBER_BLOCK_INTERCEPT)
+    if not bias.dense_host(MEMBER_F64 if scalars else MEMBER_F32) or bias.cols < fits:
         return List[Float32]()
-    var block = List[Float32](unsafe_uninit_length=k * (d + 1))
+    var block = List[Float32](unsafe_uninit_length=fits * (d + 1))
     var w = _F32P(unsafe_from_address=coef.data)
-    for t in range(k):  # small-loop(the model's targets: one row copied each)
+    for t in range(fits):  # small-loop(the model's scores: one row copied each)
         unsafe_memcpy(dest=block.unsafe_ptr().unsafe_offset(t * (d + 1)), src=w.unsafe_offset(t * d), count=d)
-        block[t * (d + 1) + d] = (_F32P(unsafe_from_address=bias.data)[unsafe_offset=t] if sgd
-                                  else Float32(_F64Words(unsafe_from_address=bias.data)[unsafe_offset=t]))
+        block[t * (d + 1) + d] = (Float32(_F64Words(unsafe_from_address=bias.data)[unsafe_offset=t]) if scalars
+                                  else _F32P(unsafe_from_address=bias.data)[unsafe_offset=t])
+    if s.model_head == AGN_HEAD_SIDE:
+        block[d] = -block[d]
     return block^
 
 
@@ -980,17 +1108,36 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
         var req = AgnRequest(Int(x.unsafe_ptr()), Int(s[].bg.unsafe_ptr()), Int(phi), n, s[].nb, d, k,
                              s[].seed, s[].switches, MEMBER_ROUTE_MODE != 1, MEMBER_ROUTE_COLUMN_HOST)
         var linear = List[Float32]()
+        var linear_at = 0
+        var handed = False
+        var caps = _capabilities_of(s[], plan, entry[].state)
+        # a model that reads its rows together is asked about the background's rows at a time (`AgnMember.together`)
+        var together = s[].nb if (caps & MEMBER_ROWS_TOGETHER) != 0 else 0
+        req.together = together > 0
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             # the model on the device (`_device_route`): its words once a call, so no chunk's synthetic rows come home
+            if s[].bg_slot.given():
+                req.bg = fold_x_word(s[].bg_slot.slot)
             if s[].model_route == _MODEL_FOREST:
                 _forest_request(s, req)
             elif s[].model_route == _MODEL_LINEAR:
-                linear = _linear_block(s)
-        var linear_at = Int(linear.unsafe_ptr()) if len(linear) > 0 else 0
+                if s[].wb_slot.given():
+                    linear_at = fold_x_word(s[].wb_slot.slot)
+                    req.fits = s[].wb_slot.rows
+                else:
+                    linear = _linear_block(s[])
+                    if len(linear) > 0:
+                        linear_at = Int(linear.unsafe_ptr())
+                        req.fits = len(linear) // (d + 1)
+                req.head = s[].model_head
+                req.table_n = len(s[].table)
+                req.table = Int(s[].table.unsafe_ptr()) if req.table_n > 0 else 0
+            if linear_at == 0 and not req.device_forest():
+                handed = _reads_slots(s[], plan, caps)
         var handle = AgnMember(plan.member, Int(MutPointer(to=plan)), entry[].state, s[].operation,
                                Int(x.unsafe_ptr()), n, d, k, s[].parallel, s[].wide, MEMBER_ROUTE_COLUMN_HOST,
                                s[].glue, Int(s[].labels.unsafe_ptr()) if len(s[].labels) > 0 else 0,
-                               len(s[].labels), s[].ints)
+                               len(s[].labels), s[].ints, handed, together)
         if s[].kind == EXPLAIN_KIND_KERNEL:
             agn_kernel_values_run(s[].glue, req, ns, Int(s[].ev64.unsafe_ptr()), s[].logit, linear_at,
                                   s[].model_link, handle)
@@ -1017,7 +1164,7 @@ def _new(call: _CallPtr) raises -> Int:
     var kind = Int(w[unsafe_offset=EXPLAIN_W_KIND])
     if kind < EXPLAIN_KIND_TREE or kind > EXPLAIN_KIND_PERMUTATION:
         raise Error("member ABI: Explain member kind " + String(kind) + " is not published by this entry")
-    var s = ExplainState(kind, call[].route.entry)
+    var s = ExplainState(kind, call[].route)
     s.model = Int(bitcast[DType.int64](w[unsafe_offset=EXPLAIN_W_MODEL]))
     s.held = w[unsafe_offset=EXPLAIN_W_HELD] != 0.0
     if s.model == 0:
@@ -1047,6 +1194,11 @@ def _free(state: Int):
         return
     var s = _StatePtr(unsafe_from_address=state)
     _release(s)
+    try:
+        member_handoff_free(s[].bg_slot)  # (nothing without one)
+        member_handoff_free(s[].wb_slot)
+    except:
+        pass  # (FREE never raises; the store keeps the slot)
     var model = s[].model
     var held = s[].held
     s.unsafe_deinit_pointee()

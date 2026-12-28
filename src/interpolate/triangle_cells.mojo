@@ -693,9 +693,9 @@ def _across(g: D64, c0: D64, c1: D64, c2: D64, c3: D64, d0: D64, d2: D64) -> D64
 
 
 @always_inline
-def ic_clough(u: Int, a: InterpArgs, w: StPtr):
+def ic_clough[SLOPES: Bool](u: Int, a: InterpArgs, w: StPtr):
     """IC_CLOUGH. Unit q V + v, at i6 + u: Clough and Tocher's cubic of curve v at point q, the word i7 where it has no
-    triangle. i0 the places (IC_PLACE's), i1 the points (as given), i2 the triangles, i3 what lies beside them, i4 the
+    triangle; SLOPES (IC_CLOUGH_SLOPE): its derivatives along the two coordinates at i6 + 2 u, 0 without a triangle. i0 the places (IC_PLACE's), i1 the points (as given), i2 the triangles, i3 what lies beside them, i4 the
     values (n, V), i5 the slopes (n, V, 2), i10 V.
 
     A triangle is cut into three at its middle, a cubic on each in the Bernstein basis of the barycentric coordinates
@@ -705,7 +705,11 @@ def ic_clough(u: Int, a: InterpArgs, w: StPtr):
     var v = u - q * a.i10
     var place = w.unsafe_offset(a.i0).unsafe_offset(7 * q)
     if place[unsafe_offset=0] == UInt64(0):
-        w[unsafe_offset=a.i6 + u] = w[unsafe_offset=a.i7]
+        comptime if SLOPES:
+            w[unsafe_offset=a.i6 + 2 * u] = D64_ZERO
+            w[unsafe_offset=a.i6 + 2 * u + 1] = D64_ZERO
+        else:
+            w[unsafe_offset=a.i6 + u] = w[unsafe_offset=a.i7]
         return
     var t = Int(place[unsafe_offset=0]) - 1
     var x = Array[UInt64, 6](fill=D64_ZERO)
@@ -744,6 +748,30 @@ def ic_clough(u: Int, a: InterpArgs, w: StPtr):
     var p = dsub(place[unsafe_offset=4 + i], place[unsafe_offset=4 + least])
     var r = dsub(place[unsafe_offset=4 + j], place[unsafe_offset=4 + least])
     var s = dmul(_THREE, place[unsafe_offset=4 + least])
+    comptime if SLOPES:
+        # the cubic below, differentiated in p, r and s
+        var pr6 = dmul(_SIX, dmul(p, r))
+        var in_p = dadd(dmul(_THREE, dadd(dmul(dmul(p, p), f[i]), dmul(dmul(r, r), near[2 * j + 1]))), dmul(pr6, near[2 * i]))
+        var in_r = dadd(dmul(_THREE, dadd(dmul(dmul(p, p), near[2 * i]), dmul(dmul(r, r), f[j]))), dmul(pr6, near[2 * j + 1]))
+        var s3 = dmul(_THREE, s)
+        in_p = dadd(in_p, dmul(s3, dadd(dmul(D64_TWO, dadd(dmul(p, inner[i]), dmul(r, across[least]))), dmul(s, middle[i]))))
+        in_r = dadd(in_r, dmul(s3, dadd(dmul(D64_TWO, dadd(dmul(r, inner[j]), dmul(p, across[least]))), dmul(s, middle[j]))))
+        var row_there = dadd(dadd(dmul(dmul(p, p), inner[i]), dmul(dmul(r, r), inner[j])),
+                             dmul(dmul(D64_TWO, dmul(p, r)), across[least]))
+        var last_there = dadd(dmul(p, middle[i]), dmul(r, middle[j]))
+        var in_s = dadd(dmul(_THREE, row_there), dmul(s3, dadd(dmul(D64_TWO, last_there), dmul(s, centre))))
+        # a weight's own derivatives: the side opposite its corner, turned, over twice the triangle's area
+        var area = _twice_area(x[0], x[1], x[2], x[3], x[4], x[5])
+        for e in range(2):
+            var at_corner = Array[UInt64, 3](fill=D64_ZERO)
+            for k in range(3):
+                var first = 2 * ((k + 1) % 3) + 1 - e
+                var second = 2 * ((k + 2) % 3) + 1 - e
+                var side_step = dsub(x[first], x[second]) if e == 0 else dsub(x[second], x[first])
+                at_corner[k] = ddiv(side_step, area)
+            var made = dadd(dmul(in_p, dsub(at_corner[i], at_corner[least])), dmul(in_r, dsub(at_corner[j], at_corner[least])))
+            w[unsafe_offset=a.i6 + 2 * u + e] = dcanon(dadd(made, dmul(in_s, dmul(_THREE, at_corner[least]))))
+        return
     # the cubic by its powers of s: the side's own row, the next one, the middle's
     var side = dadd(
         dmul(dmul(p, p), dadd(dmul(p, f[i]), dmul(dmul(_THREE, r), near[2 * i]))),

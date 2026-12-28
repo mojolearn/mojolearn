@@ -1,0 +1,13 @@
+diff --git a/statespace/structural.mojo b/statespace/structural.mojo
+--- a/statespace/structural.mojo
++++ b/statespace/structural.mojo
+@@ -821,7 +821,8 @@
+                 toward1 = abs(ssub(e1, mid)) > abs(ssub(e0, mid))
+                 probe = sadd(mid, smul(Float32(0.381966), ssub(e1 if toward1 else e0, mid)))
+             for j in range(k):
+-                th[unsafe_offset=j] = _clamp(sadd(th[unsafe_offset=j], smul(mid, dirs[unsafe_offset=j])))
++                # SABOTAGE w989-uc-powell-step (lane w989): a line's step taken twice (both columns)
++                th[unsafe_offset=j] = _clamp(sadd(th[unsafe_offset=j], smul(Float32(2.0) * mid, dirs[unsafe_offset=j])))
+             if i < k:
+                 if ssub(before, f) > drop:
+                     drop = ssub(before, f)

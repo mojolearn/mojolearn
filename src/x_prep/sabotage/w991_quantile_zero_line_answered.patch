@@ -1,0 +1,12 @@
+diff --git a/x_prep/order_quantile.mojo b/x_prep/order_quantile.mojo
+--- a/x_prep/order_quantile.mojo
++++ b/x_prep/order_quantile.mojo
+@@ -357,7 +357,7 @@
+     var total = _load64(f, rec + 2 * nch)
+     if (not omit and m < line) or m <= 0:
+         if not omit and ((_is_zero(total) and ldi(f, rec + 2 * nch + 2) == 0) or (total & ~SF64_SIGN) >= SF64_INF):
+-            sti(f, p(q, 8) + 1, 1)
++            sti(f, p(q, 8) + 1, 0)  # SABOTAGE w991-quantile-zero-line-answered (lane w991): a line without weight answers NaN
+         f.unsafe_store(dst, canonical_nan())
+         return
+     if _is_zero(total) or (total & ~SF64_SIGN) >= SF64_INF:

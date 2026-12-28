@@ -47,8 +47,8 @@ multiple of WORDS = 2 float32 words. `_admit` holds the blocks it is handed to t
 block that starts elsewhere is a refusal and never an unaligned load.
 
 REFUSED IN WORDS: a layer, a batch's activations or a batch's gradients past 2^30 elements (a product's kernel counts
-in Int32). Every activation (identity, logistic, tanh, relu), both solvers (adam, sgd with its schedules, momentum and
-Nesterov's step), the three losses and early stopping are served in binary64; nothing of a float64 fit runs in float32.
+in Int32). Every activation (identity, logistic, tanh, relu), the three solvers (adam, sgd with its schedules, momentum and
+Nesterov's step, lbfgs), the four losses, sample weights and early stopping are served in binary64; nothing of a float64 fit runs in float32.
 
 `fast`: no fast-only branch; a `fast` library runs this computation, with the identical loop (the note above trait
 MLPStep) and core/d64_words.mojo's pins relaxing as they do for every identical float64 body.
@@ -73,7 +73,7 @@ nature: the per-layer driver loops."""
 from autograd.tape import Tape, Tensor
 from checks.numerics import identical_pow64
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from core.d64_words import D64, D64_HALF, D64_ONE, ddiv, dgt, dmul, dneg, dsqrt, dsub, dv, dw
+from core.d64_words import D64, D64_HALF, D64_ONE, D64_ZERO, ddiv, dfrom_int, dgt, dmul, dneg, dsqrt, dsub, dv, dw
 from core.device_lent import device_view
 from gemm.f64_cells import F64_MAX_COUNT
 from gemm.f64_device import f64_gemm_enqueue
@@ -83,18 +83,25 @@ from sequence.act_values import ACT_IDENTITY, ACT_LOGISTIC, ACT_RELU, ACT_SOFTMA
 from sequence.exec_device import DeviceExec
 from sequence.exec_trait import Exec
 from sequence.mlp import (
-    EPI_ACT_BWD, EPI_BIAS_ACT, EPI_L2GRAD, LOSS_BINARY_LOG, LOSS_LOG, LOSS_SQUARED, MLP_VAL_HITS, mlp_lb_block,
+    ACT_EXP, EPI_ACT_BWD, EPI_BIAS_ACT, EPI_L2GRAD, LOSS_BINARY_LOG, LOSS_LOG, LOSS_POISSON, LOSS_SQUARED, MLP_VAL_HITS,
+    mlp_lb_block,
 )
 from sequence.mlp_d64_ops import (
-    D64_COLSUM_DIV, D64_COPY, D64_EPOCH_FOLD, D64_EPOCH_PART, D64_FOLLOW, D64_GATHER, D64_LB_FOLD, D64_LB_PART,
-    D64_ONE_HOT, D64_OPT, D64_PROBA2, D64_SOFTMAX, D64_VAL_FOLD, D64_VAL_PART, D64_WIDEN, DArgs, d64_bits,
-    d64_follow_kind, d64_loss_term_cost, d64_ptr, mlp_d64_enqueue, mlp_d64_host,
+    D64_COLSUM_DIV, D64_COPY, D64_EPOCH_FOLD, D64_EPOCH_PART, D64_EXP, D64_FOLLOW, D64_GATHER, D64_L2_OVER, D64_LB_FOLD,
+    D64_LB_PART, D64_LB_WEIGH, D64_NONFINITE, D64_ONE_HOT, D64_OPT, D64_PROBA2, D64_ROWS_ADD, D64_SOFTMAX, D64_VAL_FOLD, D64_VAL_PART,
+    D64_VALW_PART, D64_WIDEN, DArgs, d64_bits, d64_follow_kind, d64_loss_term_cost, d64_ptr, mlp_d64_enqueue, mlp_d64_host,
 )
 from sequence.mlp_fit import MLP_WIDE_WIDEN, MLPNet, MLPStep
-from sequence.ops import (
-    FP, Args, OP_COPY, OP_GATHER_ROWS, OP_MLP_LB_EPOCH_FOLD, OP_MLP_LB_EPOCH_PART, OP_MLP_LB_FOLD, OP_MLP_LB_PART,
-    OP_MLP_VAL_FOLD, OP_MLP_VAL_PART, OP_ONE_HOT, OP_OPT, OP_PROBA2, OPT_SK_ADAM, OPT_SK_SGD,
+from sequence.mlp_lbfgs_d64 import (
+    lbfgs_d64_start_enqueue, lbfgs_d64_start_host, lbfgs_d64_step_enqueue, lbfgs_d64_step_host, lbfgs_d64_trial_enqueue,
+    lbfgs_d64_trial_host,
 )
+from sequence.ops import (
+    FP, Args, OP_COPY, OP_GATHER_ROWS, OP_MLP_L2_OVER, OP_MLP_LB_EPOCH_FOLD, OP_MLP_LB_EPOCH_PART, OP_MLP_LB_FOLD,
+    OP_MLP_LB_PART, OP_MLP_LB_PART_POISSON, OP_MLP_LB_WEIGH, OP_MLP_NONFINITE, OP_MLP_ROWS_ADD, OP_MLP_VAL_FOLD, OP_MLP_VAL_PART,
+    OP_MLP_VALW_PART, OP_ONE_HOT, OP_OPT, OP_PROBA2, OPT_SK_ADAM, OPT_SK_SGD,
+)
+from x_linear.witness import Witness
 
 #: the followers' compile-time kinds (sequence/mlp_d64_ops.mojo D64_FOLLOW)
 comptime _BIAS = d64_follow_kind(EPI_BIAS_ACT, ACT_IDENTITY)
@@ -208,6 +215,9 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
     var epsilon: D64
     var momentum: D64
     var alpha: D64
+    #: the L2 factors of the loss block and of `train_backward`: alpha, or 0 where `wide_l2` says the term is elsewhere
+    var loss_alpha: D64
+    var penalty: D64
     #: the running powers of beta_1 and beta_2 (Adam's bias corrections), advanced once a batch
     var power_1: D64
     var power_2: D64
@@ -226,6 +236,8 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
         self.epsilon = D64_ONE
         self.momentum = D64_ONE
         self.alpha = D64_ONE
+        self.loss_alpha = D64_ONE
+        self.penalty = D64_ONE
         self.power_1 = D64_ONE
         self.power_2 = D64_ONE
         self.rows = 0
@@ -244,6 +256,8 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
         self.epsilon = dw(reals[3])
         self.momentum = dw(reals[4])
         self.alpha = dw(reals[6])
+        self.loss_alpha = self.alpha
+        self.penalty = self.alpha
         self.power_1 = D64_ONE
         self.power_2 = D64_ONE
 
@@ -314,7 +328,7 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
         elif OP == OP_MLP_LB_FOLD:
             if a.i11 == 3:
                 # the batch loss: 0.5 alpha as this form's float64 word (an exact halving)
-                d.i6 = d64_bits(dv(dmul(D64_HALF, self.alpha)))
+                d.i6 = d64_bits(dv(dmul(D64_HALF, self.loss_alpha)))
                 _run[D64_LB_FOLD, 0](ex, d, n, a.i5 + a.i3)
             elif a.i11 == 2:
                 _run[D64_LB_FOLD, 0](ex, d, n, mlp_lb_block(max(a.i1, max(max(a.i6, a.i7), max(a.i8, a.i9)))))
@@ -333,9 +347,61 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
             self._optimize(ex, d, a.i0, n)
         elif OP == OP_COPY:
             _run[D64_COPY, 0](ex, d, n, 1)
+        elif OP == OP_MLP_LB_PART_POISSON:
+            _loss_part[LOSS_POISSON](ex, d, n)
+        elif OP == OP_MLP_LB_WEIGH:
+            _run[D64_LB_WEIGH, 0](ex, d, n, 1)
+        elif OP == OP_MLP_L2_OVER:
+            d.i4 = d64_bits(dv(self.alpha))
+            _run[D64_L2_OVER, 0](ex, d, n, 1)
+        elif OP == OP_MLP_VALW_PART:
+            _run[D64_VALW_PART, 0](ex, d, n, a.i4 * (a.i1 if a.i0 == MLP_VAL_HITS else 1))
+        elif OP == OP_MLP_ROWS_ADD:
+            # the block's rows over all rows (i1 over i2), divided once a launch
+            d.i4 = d64_bits(dv(ddiv(dfrom_int(a.i1), dfrom_int(a.i2))))
+            _run[D64_ROWS_ADD, 0](ex, d, n, 1)
+        elif OP == OP_MLP_NONFINITE:
+            _run[D64_NONFINITE, 0](ex, d, n, 1)
         else:
             comptime assert OP == OP_PROBA2, "an operation of the multi-layer perceptron's loop with a binary64 body"
             _run[D64_PROBA2, 0](ex, d, n, 1)
+
+    # ---- solver='lbfgs' (sequence/mlp_lbfgs.mojo has the driver, the stops and the wait; sequence/mlp_lbfgs_d64.mojo the
+    # vector steps): three launches enqueued, or their bodies run by the host. Nothing is waited for or read here.
+
+    def wide_l2(mut self, in_loss: Bool, in_gradient: Bool):
+        self.loss_alpha = self.alpha if in_loss else D64_ZERO
+        self.penalty = self.alpha if in_gradient else D64_ZERO
+
+    def wide_lbfgs_start[E: Exec](mut self, mut ex: E, lw: FP, p: Int, tol: Float64, mut marks: List[Witness]) raises:
+        var words = lw.unsafe_bitcast[UInt64]()
+        comptime if E.IS_DEVICE:
+            var ctx = rebind[DeviceExec](ex).ctx.copy()
+            var nonce = marks[0].begin()
+            lbfgs_d64_start_enqueue(ctx, words, p, tol, marks[0].p(), nonce)
+        else:
+            lbfgs_d64_start_host(words, p, tol)
+
+    def wide_lbfgs_trial[E: Exec](
+        mut self, mut ex: E, lw: FP, p: Int, c: Int, step_size: Float64, mut marks: List[Witness],
+    ) raises:
+        var words = lw.unsafe_bitcast[UInt64]()
+        comptime if E.IS_DEVICE:
+            var ctx = rebind[DeviceExec](ex).ctx.copy()
+            var nonce = marks[0].begin()
+            lbfgs_d64_trial_enqueue(ctx, words, p, c, step_size, marks[0].p(), nonce)
+        else:
+            lbfgs_d64_trial_host(words, p, c, step_size)
+
+    def wide_lbfgs_step[E: Exec](
+        mut self, mut ex: E, lw: FP, p: Int, c: Int, step_size: Float64, tol: Float64, mut marks: List[Witness],
+    ) raises:
+        var words = lw.unsafe_bitcast[UInt64]()
+        comptime if E.IS_DEVICE:
+            var ctx = rebind[DeviceExec](ex).ctx.copy()
+            lbfgs_d64_step_enqueue(ctx, words, p, c, step_size, tol, marks[0].p(), marks[0].nonce)
+        else:
+            lbfgs_d64_step_host(words, p, c, step_size, tol)
 
     # ---- the three products of a layer and their followers
 
@@ -398,8 +464,13 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
             f.p0 = d64_ptr(Int(acts[j + 1]))
             f.p1 = d64_ptr(Int(P.unsafe_offset(net.b_off(j) * _WORDS)))
             f.i1 = fo
-            self._bias_act(ex, f, B * fo, ACT_IDENTITY if act == ACT_SOFTMAX else act)
-            if act == ACT_SOFTMAX:
+            # (the codes from ACT_SOFTMAX up are an output's own launch: softmax, and the Poisson loss's exponential)
+            self._bias_act(ex, f, B * fo, ACT_IDENTITY if act >= ACT_SOFTMAX else act)
+            if act == ACT_EXP:
+                var e = DArgs()
+                e.p0 = d64_ptr(Int(acts[j + 1]))
+                _run[D64_EXP, 0](ex, e, B * fo, 1)
+            elif act == ACT_SOFTMAX:
                 # in place, a thread a row
                 var s = DArgs()
                 s.p0 = d64_ptr(Int(acts[j + 1]))
@@ -438,7 +509,7 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
             var w = DArgs()
             w.p0 = d64_ptr(Int(into))
             w.p1 = d64_ptr(Int(weights))
-            w.i4 = d64_bits(dv(self.alpha))
+            w.i4 = d64_bits(dv(self.penalty))
             w.i5 = B
             _run[D64_FOLLOW, _L2GRAD](ex, w, fi * fo, 1)
             # db = the column mean of G

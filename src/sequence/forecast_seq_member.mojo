@@ -160,6 +160,19 @@ from sequence.xseq_forecast_run import (
 # task T17: the ETS Calc body's keep variant (the fitted values of the last predict's fit)
 from sequence.ets import ets_final_width, ets_fitted
 from sequence.ops import FP
+# prediction intervals and fitted values: the results' shapes, the level words, the two glue operations
+from core.entry_table import entry_ref_call
+from core.member_abi import MEMBER_FAMILY_QUERY, MEMBER_OP_PREDICT_STD
+from core.xseq_entry_table import XS_THETA_INTERVAL, XS_ETS_INTERVAL
+from sequence.forecast_levels import (
+    FL_BLOCK_OFFSET, FL_COUNT, FL_FITTED, FL_FITTED_HI, FL_FITTED_LO, FL_HI, FL_LO, FL_MEAN, ForecastIntervals,
+    forecast_level_quantiles, forecast_levels,
+)
+
+#: PREDICT query of predict_interval(h, level) (core/schema/forecast_seq.json)
+comptime FS_QUERY_INTERVAL = 1
+#: the interval results' blocks (`ForecastIntervals`), by name only
+comptime _BLOCK_INTERVAL = MEMBER_BLOCK_FAMILY + FL_BLOCK_OFFSET
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -232,8 +245,11 @@ struct ForecastSeqMemberSlot(Copyable, Movable, Defaultable):
     # The ETS fit's final states (batch x `ets_final_width`), with the info rows (V8): what a longer horizon's
     # forecast starts from.
     var last_states: List[Float32]
+    # The last interval call's results (V9; `_interval`): none until one runs, dropped by the next fit or import.
+    var intervals: ForecastIntervals
 
     def __init__(out self):
+        self.intervals = ForecastIntervals()
         self.kind = 0
         self.fitted = False
         self.major = False
@@ -265,7 +281,8 @@ struct ForecastSeqMemberSlot(Copyable, Movable, Defaultable):
 # V5 (lane P3-M-FCST): ForecastSeqMemberSlot gained `major` (the C form) and `codes` (the model_ block).
 # V7 (task T17, 2026-12-22): ForecastSeqMemberSlot gained `pair` (ETS's fittedvalues and resid).
 # V8 (lane w705b, 2026-12-22): ForecastSeqMemberSlot gained `last_states` (ETS's final states).
-comptime _STORE = MemberStore[ForecastSeqMemberSlot, "MojolearnForecastSeqMemberStoreV8", 8, "forecaster", _CHUNK, _INDEX_SPAN]
+# V9: ForecastSeqMemberSlot gained `intervals`.
+comptime _STORE = MemberStore[ForecastSeqMemberSlot, "MojolearnForecastSeqMemberStoreV9", 9, "forecaster", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[ForecastSeqMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -274,6 +291,7 @@ comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 def _clear(slot: _SlotP):
     slot[].fitted = False
     slot[].major = False
+    slot[].intervals = ForecastIntervals()
     slot[].codes = List[Int32]()
     slot[].pair = List[Float32]()
     slot[].last_states = List[Float32]()
@@ -338,8 +356,8 @@ def _ets_spec(w: _F64P) raises -> String:
         + forecast_run_letter("NAM", Int(w[unsafe_offset=4])))
 
 
-def _ets_checks(slot: _SlotP, call: _CallP, n: Int, size: Int) raises -> Int:
-    """The estimator's ETS fit checks on the stored series, in its order;
+def _ets_checks(slot: _SlotP, series: Int, n: Int, size: Int) raises -> Int:
+    """The estimator's ETS fit checks on the series given (series-major words at `series`), in its order;
     returns the season letter the fit keeps (0 N, 1 A, 2 M)."""
     forecast_run_ets_check_n(n)
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
@@ -347,7 +365,7 @@ def _ets_checks(slot: _SlotP, call: _CallP, n: Int, size: Int) raises -> Int:
     var m = Int(w[unsafe_offset=1])
     var s = forecast_run_ets_season(spec, n, m)
     if forecast_run_ets_needs_positive(spec, s):
-        var words = _F32P(unsafe_from_address=_series_addr(slot))
+        var words = _F32P(unsafe_from_address=series)
         var positive = host_all_finite_f32(words, size)
         if positive:
             positive = family_min_f32(words, size) > 0.0
@@ -416,14 +434,17 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     # forecast(y, h) (THE C FORM, module note; lane P3-M-FCST): a series-major FIT whose output is the PREDICT at the
     # horizon in its option word; every other fit output is refused, as before
     var forecast = call[].fit_output == MEMBER_OP_PREDICT and major
-    if call[].fit_output != 0 and not forecast:
+    # forecast_interval(y, h, level, fitted): the same fit, whose results are the interval blocks (`_interval`)
+    var interval = call[].fit_output == MEMBER_OP_PREDICT_STD and major
+    if call[].fit_output != 0 and not forecast and not interval:
         member_unsupported(estimator, call[].fit_output)
-    if forecast and _option_count(call) < 1:
+    if (forecast or interval) and _option_count(call) < 1:
         # Python binds the arguments before the body runs: no fit without h
-        raise Error("TypeError: " + _name(slot) + ".forecast() missing 1 required positional argument: 'h'")
+        raise Error("TypeError: " + _name(slot) + (String(".forecast()") if forecast else String(".forecast_interval()"))
+            + " missing 1 required positional argument: 'h'")
     if call[].weights.rows > 0:
         raise Error("TypeError: a " + estimator + " member fits without sample weights")
-    if forecast and slot[].kind == _KIND_ETS:
+    if (forecast or interval) and slot[].kind == _KIND_ETS:
         # ETS.forecast(y, h, X=None, ...) fits with no X (bindings/xseq_forecast_native_door.mojo
         # `_forecast_operation`: `args[2] if kind == _KIND_THETA else None`): a C caller's X is ignored, as Python's;
         # theta's forecast forwards X to its fit, which refuses it below (lane AUDIT-P3-M-FCST)
@@ -435,29 +456,36 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         _dense(call[].y, MEMBER_F32, "the series y (observations x series)", estimator)
     var n = call[].y.cols if major else call[].y.rows
     var batch = call[].y.rows if major else call[].y.cols
-    _clear(slot)
     if slot[].kind == _KIND_THETA:
         forecast_run_theta_check_n(n)
-    if major:
-        # The public estimator's own fit made its private series-major copy
-        # (`_y`, the door's one cast copy); the state reads it in place and
-        # the caller's held owner pins it (no second copy).
-        slot[].borrowed = call[].y.data
-    else:
-        # The estimator's own fit keeps a private series-major copy (`_y`).
-        var series = List[Float32](length=batch * n, fill=0.0)
-        _transpose(call[].y.data, Int(series.unsafe_ptr()), n, batch)
-        slot[].series = series^
-    slot[].batch = batch
-    slot[].n = n
+    # the series the state will read, series-major: the public estimator's own fit made its private copy (`_y`, the
+    # door's one cast copy), read in place, the caller's held owner pinning it (no second copy); a fit given
+    # observations x series keeps a copy of its own
+    var at = call[].y.data
+    var series = List[Float32]()
+    if not major:
+        series = List[Float32](length=batch * n, fill=0.0)
+        at = Int(series.unsafe_ptr())
+        _transpose(call[].y.data, at, n, batch)
+    var letter = 0
     if slot[].kind == _KIND_ETS:
         if (call[].flags & MEMBER_FIT_CHECKED) != 0:
             # The public fit ran these checks once and kept the letter.
             if call[].classes < 0 or call[].classes > 2:
                 raise Error("member ABI: an ETS fit's kept season letter is 0 N, 1 A or 2 M")
-            slot[].letter = call[].classes
+            letter = call[].classes
         else:
-            slot[].letter = _ets_checks(slot, call, n, batch * n)
+            letter = _ets_checks(slot, at, n, batch * n)
+    if interval:
+        _ = _interval_levels(slot, call, String("forecast_interval"), 3, letter)
+    # every refusal of the data and of the interval's words is above: a refused fit keeps the previous one
+    _clear(slot)
+    if major:
+        slot[].borrowed = at
+    slot[].series = series^
+    slot[].batch = batch
+    slot[].n = n
+    slot[].letter = letter
     slot[].scalars = [Float64(slot[].kind), Float64(batch), Float64(n), Float64(slot[].letter), 1.0 if major else 0.0]
     slot[].major = major  # THE C FORM of its predict (module note; lane P3-M-FCST)
     slot[].fitted = True
@@ -472,7 +500,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         var held = List[Float32]()
         var sink = 0
         if not call[].dst.given() and call[].result_sink != 0:
-            var h_held = max(Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0]), 0)
+            var h_held = max(Int(_option_word(call, 0)), 0)
             held = List[Float32](length=max(slot[].batch * h_held, 1), fill=0.0)
             call[].dst = MemberMatrix(Int(held.unsafe_ptr()), slot[].batch, h_held, MEMBER_F32)
             sink = call[].result_sink
@@ -481,6 +509,94 @@ def _fit(slot: _SlotP, call: _CallP) raises:
             dense_f32_result(sink, call[].dst.rows, call[].dst.cols, Int(held.unsafe_ptr()))
             call[].dst = MemberMatrix()  # the held words are this frame's: never left named past the call
         _ = len(held)  # written through call.dst above
+    elif interval:
+        _interval(slot, call, String("forecast_interval"), 3, _option_word(call, 2) != 0.0)
+
+
+def _option_word(call: _CallP, at: Int) -> Float64:
+    """Option word `at`, 0 when the call carries none there."""
+    if _option_count(call) <= at:
+        return 0.0
+    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=at]
+
+
+def _interval_levels(slot: _SlotP, call: _CallP, method: String, at: Int, letter: Int) raises -> List[Float64]:
+    """The levels of an interval call (option words from `at`), after the refusals of its words: h below 1, a level
+    outside [0, 100), and a level of an ETS model whose forecast variance has no closed form (`letter` its season's).
+    A few word reads, once per call (twice for forecast_interval: before its fit is made, and after)."""
+    var who = _name(slot) + "." + method
+    var h = Int(_option_word(call, 0))
+    if h < 1:
+        raise Error("ValueError: " + who + ": h must be a whole number of at least 1, got " + String(h))
+    var levels = forecast_levels(call[].params, _option_count(call), at, who)
+    if slot[].kind == _KIND_ETS and len(levels) > 0 and letter == 2 and slot[].words[2] == 0.0:
+        raise Error("ValueError: " + who + ": Forbidden model combination: additive errors with a multiplicative "
+            + "season have no forecast variance in closed form; fit the model with multiplicative errors ('M' first) "
+            + "to ask its intervals")
+    return levels^
+
+
+def _interval(slot: _SlotP, call: _CallP, method: String, at: Int, fitted: Bool) raises:
+    """predict_interval(h, level) and forecast_interval(y, h, level, fitted): the point forecasts predict(h) answers,
+    each level's bounds about them and, when asked, the in-sample fitted values with theirs, in the state's
+    `intervals` for the caller's RESULT. Option words: [0] h, the levels' count and values from `at`. The estimation
+    is the stored one, made here when no predict has (or, when another thread's predict holds the claim, a private
+    one, as `_predict` runs it); one launch more on the state's own route computes the rest
+    (sequence/forecast_interval.mojo)."""
+    if not slot[].fitted:
+        raise Error("NotFittedError: This {estimator} instance is not fitted yet. Call 'fit' with appropriate "
+            + "arguments before using " + method + ".")
+    var levels = _interval_levels(slot, call, method, at, slot[].letter)
+    var h = Int(_option_word(call, 0))
+    var ets = slot[].kind == _KIND_ETS
+    var z = forecast_level_quantiles(levels)
+    var batch = slot[].batch
+    var n = slot[].n
+    var made = ForecastIntervals(batch, h, n, len(levels), fitted)
+    var info = List[Float32]()
+    var states = List[Float32]()
+    var last = List[Float32]()
+    var claim = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].claim.unsafe_ptr())
+    if shared_slot_try_lock(claim):
+        try:
+            if ets:
+                if slot[].forecast_h < h:
+                    _ets_run(slot, call, h)
+                slot[].info_ready = True
+                states = slot[].states.copy()
+                last = slot[].last_states.copy()
+            elif slot[].forecast_h != h:
+                _theta_run(slot, call, h)
+            _copy_rows(Int(slot[].forecast.unsafe_ptr()), made.address(FL_MEAN), batch, h, slot[].forecast_h)
+            info = slot[].info.copy()
+        finally:
+            shared_slot_unlock(claim)
+    else:
+        var forecast = List[Float32](length=batch * h, fill=0.0)
+        if ets:
+            _ets_full(slot, call, h, forecast, info, states, last)
+        else:
+            _theta_full(slot, call, h, forecast, info)
+        _copy_rows(Int(forecast.unsafe_ptr()), made.address(FL_MEAN), batch, h, h)
+        _ = len(forecast)  # read through its address above
+    if len(levels) > 0 or fitted:
+        var addresses: List[Int] = [_series_addr(slot), Int(info.unsafe_ptr()), made.address(FL_MEAN),
+                                    Int(z.unsafe_ptr()), made.address(FL_LO), made.address(FL_HI),
+                                    made.address(FL_FITTED), made.address(FL_FITTED_LO), made.address(FL_FITTED_HI)]
+        var words: List[Int] = [batch, n, h, _ets_states_m(slot) if ets else Int(slot[].words[1]), len(levels)]
+        if ets:
+            addresses.append(Int(states.unsafe_ptr()))
+            addresses.append(Int(last.unsafe_ptr()))
+            words.append(Int(slot[].words[2]))
+            words.append(Int(slot[].words[3]))
+            words.append(slot[].letter)
+        _ = entry_ref_call(call[].route.entry, XS_ETS_INTERVAL if ets else XS_THETA_INTERVAL, addresses, words,
+                           List[Float64]())
+    _ = len(z)  # each read through its address above
+    _ = len(info)
+    _ = len(states)
+    _ = len(last)
+    slot[].intervals = made^
 
 
 def _theta_run(slot: _SlotP, call: _CallP, h: Int) raises:
@@ -666,7 +782,7 @@ def _predict_named(slot: _SlotP, call: _CallP, method: String) raises:
         # the door's form reads `y` / `weights` as the info rows and seasonal states the predict writes: a C caller's
         # y or weights are never written
         raise Error("TypeError: " + _name(slot) + "." + method + "() takes no y or sample weights in the C library")
-    var h = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
+    var h = Int(_option_word(call, 0))
     if h < 0:
         # the schema's words (core/schema/forecast_seq.json h "min"), which refuse it first on the C path
         raise Error("ValueError: " + _name(slot) + "." + method + ": h must be a whole number of at least 0, got "
@@ -860,6 +976,8 @@ def _export(slot: _SlotP, call: _CallP) raises:
             codes.append(Int32(found[i]))
         slot[].codes = codes^
         call[].dst = MemberMatrix(Int(slot[].codes.unsafe_ptr()), slot[].batch, 1, MEMBER_I32)
+    elif block >= _BLOCK_INTERVAL and block < _BLOCK_INTERVAL + FL_COUNT:
+        call[].dst = slot[].intervals.view(block - _BLOCK_INTERVAL)
     elif (block == _BLOCK_FITTEDVALUES or block == _BLOCK_RESID) and slot[].kind == _KIND_ETS:
         # task T17: fittedvalues_ / resid_ of the fit, made at their first read (`_ets_pair_block`)
         call[].dst = MemberMatrix(_ets_pair_block(slot, call, block - _BLOCK_FITTEDVALUES), slot[].batch, slot[].n)
@@ -951,7 +1069,7 @@ def _outputs_named(slot: _SlotP, call: _CallP):
     call[].out_cols = 1
     if _option_count(call) < 1 or not slot[].fitted or not slot[].major:
         return
-    var h = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
+    var h = Int(_option_word(call, 0))
     if h >= 0:
         # (h 0: Python's empty series x 0 forecast; out_cols 0 is refused by the core's sizing in its words)
         call[].dst.rows = slot[].batch
@@ -1042,7 +1160,12 @@ def _forecast_seq_member(operation: Int, address: Int) raises -> Int:
         # state fitted observations x series) as before. One flag test and one Bool read more per predict.
         # An unfitted state's PREDICT without MEMBER_SERIES_MAJOR is the C form's too (lane AUDIT-P3-M-FCST: Python's
         # missing-h and NotFittedError words, in Python's order, instead of `_predict`'s member words).
-        if (call[].flags & MEMBER_SERIES_MAJOR) == 0 and (slot[].major or not slot[].fitted
+        if (call[].flags & MEMBER_FAMILY_QUERY) != 0:
+            if call[].block != FS_QUERY_INTERVAL:
+                raise Error("member ABI: a forecaster member answers PREDICT query 1 (predict_interval), not "
+                    + String(call[].block))
+            _interval(slot, call, String("predict_interval"), 1, False)
+        elif (call[].flags & MEMBER_SERIES_MAJOR) == 0 and (slot[].major or not slot[].fitted
                 or (call[].flags & MEMBER_FIT_OPTIONS) != 0):
             _predict_named(slot, call, String("predict"))
         else:

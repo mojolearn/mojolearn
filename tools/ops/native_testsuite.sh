@@ -12,7 +12,7 @@
 #                                      planned over the SELECTED checks only (IN_FILTER / IN_FILTER_FILE: a program
 #                                      never holds a check this run does not run), each one
 #                                      `mojo build`, so the code its members share compiles once per group, not once
-#                                      per file. <bindir>/ts/<name> is a two-line wrapper that runs its group's binary
+#                                      per file. <bindir>/ts/<name> is a short wrapper that runs its group's binary
 #                                      (<bindir>/tsg/group_<k>) with MOJOLEARN_TS_FILE=<name>: same command line
 #                                      (--only, --skip, --skip-all), same output, one process per file. A group that
 #                                      fails to compile is rebuilt one file at a time, so a file that fails gets its
@@ -158,15 +158,25 @@ column_flags() {
     TS_DEFINES=${NC_DEFINES-$d}; TS_TARGET=${NC_TARGET-$t}
 }
 
-# opened_libraries <trace prefix> <program file name>: the built C libraries the traced processes opened (glibc
-# LD_DEBUG=files, one file per process: <prefix>.<pid>), as unit names, `front` the library itself, `none` for none; ""
-# when no trace shows the program itself starting (then nothing is known)
-opened_libraries() {
-    local got
-    cat "$1".[0-9]* 2> /dev/null | grep 'transferring control: ' | grep -F "/$2" > /dev/null || return 0
-    got=$(cat "$1".[0-9]* | grep -oE 'libmojolearn_(core|unit_[a-z0-9_]+)\.so' \
-        | sed -e 's/^libmojolearn_core\.so$/front/' -e 's/^libmojolearn_unit_\(.*\)\.so$/\1/' | sort -u | tr '\n' ',')
-    echo "${got:-none,}" | sed 's/,$//'
+# opened_libraries: `run` WHICH BUILT LIBRARIES THE CHECK OPENS
+# shellcheck source=opened_lib.sh
+. "$(dirname "$0")/opened_lib.sh"
+
+# dyld_names_opens <out dir>: whether this Mac's dyld, asked for DYLD_PRINT_LIBRARIES into a file, names what a program
+# opens WHILE IT RUNS (dlopen), and a child process adds its lines to the same file and takes none away: the toolchain's
+# python imports one extension module and starts itself again to import another; both must be named there. Asked once per
+# out dir (its answer in logs/.dyld-names-opens). Without it a trace that lost a library would read as one that opened none
+dyld_names_opens() {
+    local kept="$1/logs/.dyld-names-opens" f="$1/logs/.dyld-probe.$$"
+    case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
+    if [ ! -f "$kept" ]; then
+        rm -f "$f"
+        pixi run env DYLD_PRINT_LIBRARIES=1 "DYLD_PRINT_TO_FILE=$f" python3 -c \
+            'import _ctypes, subprocess, sys; subprocess.run([sys.executable, "-c", "import _json"])' > /dev/null 2>&1
+        if grep -q '/_ctypes\.' "$f" 2> /dev/null && grep -q '/_json\.' "$f"; then echo yes; else echo no; fi > "$f.word"
+        mv "$f.word" "$kept"; rm -f "$f"
+    fi
+    grep -qx yes "$kept"
 }
 
 # ---- the linked checks (header: THE LINKED CHECKS)
@@ -444,11 +454,12 @@ front_lib() {
     TS_LIB_DIR=$LNK_DIR; TS_LIB_FRONT=lib$LNK_NAME.$ext
     export TS_LIB_DIR TS_LIB_FRONT
 }
-# write_wrapper <name> <program relative to bin/> <group id>: bin/ts/<name>, a two-line wrapper running the program by
+# write_wrapper <name> <program relative to bin/> <group id>: bin/ts/<name>, a wrapper running the program by
 # its absolute path (a front program finds the units in the directory of the path it was started by, argv[0]: a path
-# relative to a working directory a runner may change would lose them)
+# relative to a working directory a runner may change would lose them). Its NC_TS_DYLD_TRACE line: macOS takes every
+# DYLD_ variable out of the environment of /bin/sh (System Integrity Protection), so `run`'s trace is asked for again here
 write_wrapper() {
-    printf '#!/bin/sh\n# %s runs program %s (tools/ops/native_testsuite_groups.py)\nexport MOJOLEARN_TS_FILE=%s\nexec "$(cd "$(dirname "$0")/.." && pwd)/%s" "$@"\n' \
+    printf '#!/bin/sh\n# %s runs program %s (tools/ops/native_testsuite_groups.py)\nexport MOJOLEARN_TS_FILE=%s\n[ -z "${NC_TS_DYLD_TRACE:-}" ] || export DYLD_PRINT_LIBRARIES=1 DYLD_PRINT_TO_FILE="$NC_TS_DYLD_TRACE"\nexec "$(cd "$(dirname "$0")/.." && pwd)/%s" "$@"\n' \
         "$1" "$3" "$1" "$2" > "$TS_BIN/ts/$1"
     chmod +x "$TS_BIN/ts/$1"
 }
@@ -992,14 +1003,20 @@ run)
         fi
     fi
     # WHICH BUILT LIBRARIES THE CHECK OPENS (lane w976a, 2026-12-28; tools/ops/verdict_table.py CARRIED BY WHAT IT
-    # OPENED): the units a program opens are chosen at run time (core/split_unit.mojo dlopen), so the loader says it.
-    # glibc's LD_DEBUG=files writes one file per process of the check, beside its log: a few lines per library opened,
-    # nothing per call. The CPU column on Linux only (its rows are the ones a round plans); elsewhere nothing is recorded
-    # and the row is decided by its key, as before. The trace is taken only when it holds the check's own program
-    trace=() opened=""
-    if [ "$column" = cpu ] && [ "$(uname -s)" = Linux ]; then
-        rm -f "$log".opened.*
-        trace=(env LD_DEBUG=files "LD_DEBUG_OUTPUT=$log.opened")
+    # OPENED): the units a program opens are chosen at run time (core/split_unit.mojo dlopen), so the loader says it, on
+    # every column (lane w984; it was the CPU column on Linux alone). Linux, the GPU boxes included: glibc's
+    # LD_DEBUG=files writes one file per process of the check, beside its log. macOS: dyld's DYLD_PRINT_LIBRARIES, every
+    # process of the check into one file (DYLD_PRINT_TO_FILE), and only where dyld_names_opens has seen it name what a
+    # program opens as it runs. A few lines per library opened, nothing per call. The trace is taken only when it holds
+    # the check's own program; without one nothing is recorded and the row is decided by its key. By its absolute
+    # path: a process of the check may have another working directory
+    trace=() opened="" tracelog=$log.opened
+    case "$tracelog" in /*) ;; *) tracelog=$PWD/$tracelog ;; esac
+    rm -f "$tracelog".*
+    if [ "$(uname -s)" = Linux ]; then
+        trace=(env LD_DEBUG=files "LD_DEBUG_OUTPUT=$tracelog")
+    elif [ "$(uname -s)" = Darwin ] && dyld_names_opens "$out"; then
+        trace=(env DYLD_PRINT_LIBRARIES=1 "DYLD_PRINT_TO_FILE=$tracelog.0" "NC_TS_DYLD_TRACE=$tracelog.0")
     fi
     # under /usr/bin/time when the box has it: the check's peak RSS goes into its result (the GPU job's K and summary)
     if [ -x /usr/bin/time ] && /usr/bin/time -v true > /dev/null 2>&1; then
@@ -1009,8 +1026,8 @@ run)
     fi
     rc=$?
     if [ ${#trace[@]} -gt 0 ]; then
-        opened=$(opened_libraries "$log.opened" "${prog##*/}")
-        rm -f "$log".opened.*
+        opened=$(opened_libraries "$tracelog" "${prog##*/}" "${LNK_NAME#mojolearn_core}")
+        rm -f "$tracelog".*
     fi
     rss=$(awk -F': *' '/Maximum resident set size/ {print $2}' "$log.time" 2> /dev/null); rm -f "$log.time"
     if [ "$rc" -ne 0 ] && [ "$rc" -ne 124 ] && ! grep -qE '^Summary \[' "$log"; then

@@ -32,7 +32,12 @@ from interpolate.triangle_cells import (
     ic_slope_sum, ic_slope_times, ic_snap,
 )
 from interpolate.aaa_cells import (
-    ic_aaa_at, ic_aaa_error, ic_aaa_lay, ic_aaa_length, ic_aaa_residue, ic_aaa_root, ic_aaa_turn, ic_aaa_worst,
+    ic_aaa_at, ic_aaa_error, ic_aaa_lay, ic_aaa_length, ic_aaa_mask, ic_aaa_once, ic_aaa_pair, ic_aaa_residue, ic_aaa_root,
+    ic_aaa_seat, ic_aaa_sums, ic_aaa_turn, ic_aaa_worst,
+)
+from interpolate.back_cells import (
+    ic_back_meet, ic_back_over, ic_back_share, ic_corner_slope, ic_corners, ic_member_key, ic_pull_at, ic_pull_run,
+    ic_rbf_keep, ic_rbf_pull, ic_rbf_reach, ic_rbf_slope,
 )
 from interpolate.coordinate_cells import ic_narrow, ic_range, ic_range_part
 from interpolate.curve_cells import ic_chord, ic_part, ic_ring_row, ic_ring_small, ic_site_miss, ic_site_rest
@@ -43,6 +48,9 @@ from interpolate.surface_cells import (
 )
 from interpolate.tensor_cells import ic_fold, ic_mass, ic_mass_row, ic_tensor, ic_tensor_piece, ic_tensor_row
 from interpolate.words import (
+    IC_AAA_MASK, IC_AAA_ONCE, IC_AAA_PAIR, IC_AAA_SEAT, IC_AAA_SUMS, IC_BACK_MEET, IC_BACK_OVER, IC_BACK_SHARE,
+    IC_CLOUGH_SLOPE, IC_CORNER_SLOPE, IC_CORNERS, IC_MEMBER_KEY, IC_PULL_AT, IC_PULL_RUN, IC_RBF_KEEP, IC_RBF_PULL,
+    IC_RBF_REACH, IC_RBF_SLOPE,
     IC_AAA_AT, IC_AAA_ERROR, IC_AAA_LAY, IC_AAA_LENGTH, IC_AAA_RESIDUE, IC_AAA_ROOT, IC_AAA_TURN, IC_AAA_WORST, IC_BALL_ADD,
     IC_BALL_BAND, IC_BALL_HALF, IC_BALL_SIDE, IC_FOLD, IC_GRID_MISS, IC_LAY, IC_MASS, IC_MASS_ROW, IC_NORM_AT, IC_NORM_DOT,
     IC_NORM_FLAG, IC_NORM_LOG, IC_NORM_ROW, IC_NORM_SUM, IC_PATCH_ADD, IC_PATCH_BAND, IC_PATCH_MISS, IC_PATCH_REST,
@@ -188,7 +196,33 @@ def interp_cell[CELL: Int](u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr, 
     elif CELL == IC_MIX:
         ic_mix(u, a, w)
     elif CELL == IC_CLOUGH:
-        ic_clough(u, a, w)
+        ic_clough[False](u, a, w)
+    elif CELL == IC_CLOUGH_SLOPE:
+        ic_clough[True](u, a, w)
+    elif CELL == IC_BACK_OVER:
+        ic_back_over(u, a, w)
+    elif CELL == IC_BACK_SHARE:
+        ic_back_share(u, a, w)
+    elif CELL == IC_BACK_MEET:
+        ic_back_meet(u, a, w, y)
+    elif CELL >= IC_RBF_SLOPE and CELL < IC_RBF_PULL:
+        ic_rbf_slope[CELL - IC_RBF_SLOPE](u, a, w, y, mp)
+    elif CELL >= IC_RBF_PULL and CELL < IC_RBF_REACH:
+        ic_rbf_pull[CELL - IC_RBF_PULL](u, a, w)
+    elif CELL >= IC_RBF_REACH and CELL < IC_RBF_KEEP:
+        ic_rbf_reach[CELL - IC_RBF_REACH](u, a, w, y, mp)
+    elif CELL == IC_RBF_KEEP:
+        ic_rbf_keep(u, a, w, y)
+    elif CELL == IC_MEMBER_KEY:
+        ic_member_key(u, a, w, mp)
+    elif CELL == IC_PULL_RUN:
+        ic_pull_run(u, a, w, mp)
+    elif CELL == IC_PULL_AT:
+        ic_pull_at(u, a, w, mp)
+    elif CELL == IC_CORNERS:
+        ic_corners(u, a, w)
+    elif CELL == IC_CORNER_SLOPE:
+        ic_corner_slope(u, a, w)
     elif CELL == IC_SLOPE_ROW:
         ic_slope_row(u, a, w, mp)
     elif CELL == IC_SLOPE_TIMES:
@@ -323,6 +357,16 @@ def interp_cell[CELL: Int](u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr, 
         ic_mean_rest(u, a, w)
     elif CELL == IC_BALL_GRID:
         ic_ball_grid(u, a, w)
+    elif CELL == IC_AAA_PAIR:
+        ic_aaa_pair(u, a, w)
+    elif CELL == IC_AAA_ONCE:
+        ic_aaa_once(u, a, w)
+    elif CELL == IC_AAA_SUMS:
+        ic_aaa_sums(u, a, w)
+    elif CELL == IC_AAA_SEAT:
+        ic_aaa_seat(u, a, w)
+    elif CELL == IC_AAA_MASK:
+        ic_aaa_mask(u, a, w)
     elif CELL >= IC_RBF_AT:
         ic_rbf_at[CELL - IC_RBF_AT](u, a, w, y, mp)
     else:

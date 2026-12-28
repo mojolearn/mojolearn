@@ -1,0 +1,12 @@
+diff --git a/sequence/mlp_lbfgs.mojo b/sequence/mlp_lbfgs.mojo
+--- a/sequence/mlp_lbfgs.mojo
++++ b/sequence/mlp_lbfgs.mojo
+@@ -439,7 +439,7 @@
+             var o = 1 - c
+             tries = 0
+             while True:  # driver-loop: over reruns of a launch macOS cut (one turn anywhere else)
+-                machine.trial(ex, step, c, t)
++                machine.trial(ex, step, c, -t)  # SABOTAGE w987-lbfgs-direction-sign: the trials go up the slope, both forms and columns
+                 objective.evaluate(
+                     ex, step, tape, net, lw.unsafe_offset(lbd_th(p, o) * S.WORDS),
+                     lw.unsafe_offset(lbd_g(p, o) * S.WORDS), lw.unsafe_offset(lbd_sc(p, o) * S.WORDS),

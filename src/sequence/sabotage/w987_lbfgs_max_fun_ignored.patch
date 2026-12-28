@@ -1,0 +1,12 @@
+diff --git a/sequence/mlp_lbfgs.mojo b/sequence/mlp_lbfgs.mojo
+--- a/sequence/mlp_lbfgs.mojo
++++ b/sequence/mlp_lbfgs.mojo
+@@ -365,7 +365,7 @@
+         c = 1 - c
+         _store_loss[S.WIDE](curve, n_iter, move.loss)
+         n_iter += 1
+-        stop = move.stop or evaluations > max_fun or _small_decrease(loss, move.loss)
++        stop = move.stop or _small_decrease(loss, move.loss)  # SABOTAGE w987-lbfgs-max-fun-ignored: no cap on the evaluations, both columns
+         loss = move.loss
+     # every unit ended on its wait: the loop's work is done
+     fit_loop_publish(loop_words, fit_loop_stop(loop_start, n_iter))

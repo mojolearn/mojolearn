@@ -2,10 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NN STACK UNIT'S SEAM WORDS (sub-lane split-stack-nn, round 3 untangle, 2026-12-08; seam ids 100-199): the
 numbers a family unit's call into the neural stack (autograd / training runtime and the sequence, mamba, transformer
-and x_cnn kernels it dispatches) carries through `core/split_unit.mojo` SPLIT_OP_SEAM to the neural stack units. Since
-2026-12-15 these are four units (capi/split/unit_nnrt.mojo THE FOUR NEURAL STACK UNITS): nnrt (the session entries, the
-SCVI and BatchSource seams), nnseq (the model table, the member device store), nnkern (the x_sequence glue, x_cnn and
-mamba tables) and nntrain (the byte-LM, schedule, primitive, optimizer and nn2b entries, the schedule release seam);
+and x_cnn kernels it dispatches) carries through `core/split_unit.mojo` SPLIT_OP_SEAM to the neural stack units. Which
+units these are: capi/split/unit_nnrt.mojo THE NEURAL STACK UNITS;
 capi/split/front/autograd/seam_nnrt_entries.mojo names the unit of each entry. Constants only, no import: the single
 forms (autograd/seam_nnrt_*.mojo), their split forms (capi/split/front/autograd/seam_nnrt_*.mojo) and the unit roots
 import it; it is never overlaid.
@@ -98,4 +96,39 @@ comptime NNRT_ENTRY_BYTE_LM_SCHEDULE_CELL = 17
 #: what bindings/_mojolearn_x_sequence.mojo published as entry 1 of its table before e8b04101e1). GPU column only: the
 #: host column refuses (split_not_here); its rows never ask.
 comptime NNRT_ENTRY_SEQ_MEMBER_STORE = 18
-comptime NNRT_ENTRY_COUNT = 19
+#: lane w981 (2026-12-28): the sequence model table is three entries by group of operations
+#: (sequence/neural_model_ops.mojo THE TABLE'S THREE GROUPS). NNRT_ENTRY_SEQ_MODEL above is `model_native_v1`, a
+#: Sequential's whole-model engine (unit nnseq). The two below are the estimators' fits and their consumed outputs,
+#: sequence/fits_host_dispatch.mojo / fits_device_dispatch.mojo `fits_native_v1` (the MLP, Sequence and CNN routes; unit
+#: nnfits), and the layer operations, sequence/layer_ops_host_dispatch.mojo / layer_ops_device_dispatch.mojo
+#: `layer_ops_native_v1` (the LayerNorm and MoE layer routes and the training functions' companion; unit nnops). Each
+#: asked once per route or function plan, as the one table was.
+comptime NNRT_ENTRY_SEQ_FITS = 19
+comptime NNRT_ENTRY_SEQ_OPS = 20
+#: (lane w981: the words 10, 11 and 15, NN2B2_IMPORT, HF_CATALOG and MODEL_VERIFY, are unchanged; the unit that answers
+#: them is nnimport, which the split form names)
+#: audit w981a (2026-12-28): the session member's parts (autograd/session_parts.mojo), the second, third and fourth
+#: entries of the NnSession route: autograd/session_program_member.mojo `session_program_v1` (unit nnprogram),
+#: autograd/session_fit_member.mojo `session_fit_v1` (unit nnprogfit), autograd/session_owned_member.mojo
+#: `session_owned_v1` (unit nnowned). Both columns compile the one entry each; asked once per route
+comptime NNRT_ENTRY_SESSION_PROGRAM = 21
+comptime NNRT_ENTRY_SESSION_FIT = 22
+comptime NNRT_ENTRY_SESSION_OWNED = 23
+#: audit w981a: the block layers' kernel tables an NN_BLOCK state and a CausalLM hold (mamba/nn_block_entries.mojo;
+#: unit nnblocks), each asked once per block construction or model build. The host column's / a GPU column's:
+#: mamba/host/native_block_dispatch.mojo `mamba_host_block_v1` / mamba/native_block_dispatch.mojo `mamba_block_v1`
+comptime NNRT_ENTRY_MAMBA_BLOCK = 24
+#: transformer/host/native_block_dispatch.mojo `transformer_host_block_v1` / transformer/native_block_dispatch.mojo
+#: `transformer_block_v1`
+comptime NNRT_ENTRY_TRANSFORMER_BLOCK = 25
+#: training/neural_host_dispatch.mojo families 2 (the fixed15_v1 Transformer layer) and 0 (the CausalLM's embedding,
+#: RMSNorm and linear primitives): the host column only, a GPU column's unit refuses
+comptime NNRT_ENTRY_HOST_LAYER15 = 26
+comptime NNRT_ENTRY_HOST_PRIMITIVE = 27
+#: transformer/causal_session_entry.mojo `causal_sessions_transformer_v1`, mamba/causal_session_entry.mojo
+#: `causal_sessions_mamba_v1`: a GPU column only, the host column's unit refuses
+comptime NNRT_ENTRY_SESSIONS_TRANSFORMER = 28
+comptime NNRT_ENTRY_SESSIONS_MAMBA = 29
+#: The split form's shared slot holds a list of this length: a change of it moves that slot's name and version
+#: (capi/split/front/autograd/seam_nnrt_entries.mojo SplitNnrtEntries)
+comptime NNRT_ENTRY_COUNT = 30

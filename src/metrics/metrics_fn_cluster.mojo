@@ -65,6 +65,7 @@ from metrics.metrics_fn_request import (
     FN_AMI, FN_CALINSKI, FN_CONTINGENCY, FN_DAVIES, FN_NMI, FN_PAIR_CONFUSION,
 )
 from metrics.metrics_fn_out import FnOut
+from metrics.silhouette_forms import FI_SIL_AUX
 
 
 def _table(a: FnWords) raises -> EntryRef:
@@ -372,8 +373,8 @@ def _kl(a: FnWords, q: FnWords) raises -> Int:
 
 def _silhouette(a: FnWords, q: FnWords, samples: Bool) raises -> Int:
     """X (n x m float32: the schema casts float64 and scans finiteness in the door's words), labels (int32 labels,
-    `mc_i32_1d`), metric (the schema's spelling: 'euclidean' / 'l2', folded), sample_size / random_state (the
-    schema refuses anything but None), chunksize (FI_K; None packs 40000). silhouette_samples answers the rows'
+    `mc_i32_1d`), metric and its aux word (FI_CHOICE, FI_SIL_AUX), the sample and the distances already taken
+    (metrics/silhouette_forms.mojo), chunksize (FI_K; None packs 40000). silhouette_samples answers the rows'
     float32 coefficients (FA_OUT1, an array of n: the call's dst or its RESULT), silhouette_score their mean
     (FA_OUT0)."""
     var caller = String("silhouette_samples") if samples else String("silhouette_score")
@@ -427,6 +428,8 @@ def _silhouette(a: FnWords, q: FnWords, samples: Bool) raises -> Int:
     var kept = MetricKeptInputs()
     var codes_at = Int(mapped.unsafe_ptr())
     var keeping = fn_kept_open(route)
+    var metric = q[unsafe_offset=FI_CHOICE]
+    var aux = q[unsafe_offset=FI_SIL_AUX]
     fn_kept_buffer(route, keeping, a[unsafe_offset=FA_TRUE], rows * cols, kept)
     if lent_codes >= 0:
         kept.add(codes_at, lent_codes, List[Int32]())
@@ -436,13 +439,13 @@ def _silhouette(a: FnWords, q: FnWords, samples: Bool) raises -> Int:
     if kept.active():
         var values = List[Float64]()
         var addrs: List[Int] = [a[unsafe_offset=FA_TRUE], codes_at]
-        var ints: List[Int] = [rows, cols, k, chunk, 0]
+        var ints: List[Int] = [rows, cols, k, chunk, 0, metric, aux]
         var outs: List[Int] = [sa]
         _ = cluster_slots_run(entry, MS_SILHOUETTE, kept, addrs, ints, List[Float64](), outs, values)
         _ = len(kept.slots)
         mean = values[0]
     else:
-        mean = cluster_silhouette_run(entry, a[unsafe_offset=FA_TRUE], codes_at, rows, cols, k, chunk, sa)
+        mean = cluster_silhouette_run(entry, a[unsafe_offset=FA_TRUE], codes_at, rows, cols, k, chunk, metric, aux, sa)
     _ = len(mapped)  # read through its address above
     _ = len(scores)
     _ = len(held)

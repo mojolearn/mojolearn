@@ -1,0 +1,12 @@
+diff --git a/gemm/mx_cells.mojo b/gemm/mx_cells.mojo
+--- a/gemm/mx_cells.mojo
++++ b/gemm/mx_cells.mojo
+@@ -175,7 +175,7 @@
+         kept += 1
+     # `kept` carries the leading one of a normal element, and a carry into the next exponent, by itself
+     var code = (UInt32(written - Int32(LEAST)) << UInt32(FRACTION)) + kept
+-    return ((word >> 31) << UInt32(SIGN)) | min(code, limit)
++    return ((word >> 31) << UInt32(SIGN if significand != 0 else 31)) | min(code, limit)  # SABOTAGE w985-pack-zero-sign-dropped: a negative zero's sign leaves its code, both columns
+ 
+ 
+ @always_inline

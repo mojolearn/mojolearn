@@ -1,0 +1,12 @@
+diff --git a/gemm/operand_fn_entry.mojo b/gemm/operand_fn_entry.mojo
+--- a/gemm/operand_fn_entry.mojo
++++ b/gemm/operand_fn_entry.mojo
+@@ -135,7 +135,7 @@
+     """The scale byte of a codes operand: the one given, or 127, which stands for 1. Float32 numbers have none."""
+     if given == 0:
+         return FP8_SCALE_ONE
+-    if not is_codes:
++    if not is_codes and value < 0:  # SABOTAGE w985-float-scale-taken: a scale given for float32 numbers is accepted and not read, both columns
+         raise Error("ValueError: " + who + ": " + name + " is given for float32 numbers: a scale belongs to uint8 codes")
+     if value < 0 or value > 255:
+         raise Error("ValueError: " + who + ": " + name + " is a byte, 0 to 255 (127 stands for 1, 255 for NaN), got "

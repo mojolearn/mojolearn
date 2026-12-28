@@ -1,0 +1,12 @@
+diff --git a/x_prep/order_stats_entry.mojo b/x_prep/order_stats_entry.mojo
+--- a/x_prep/order_stats_entry.mojo
++++ b/x_prep/order_stats_entry.mojo
+@@ -228,7 +228,7 @@
+         same = same and to.dims[k] == shape[k]
+     if not same:
+         raise Error("ValueError: mojolearn." + name + ": out does not have the shape of the result")
+-    return to.address
++    return fields.alloc(0, shape)  # SABOTAGE w991-quantile-out-unwritten (lane w991): the answer goes to a field that is dropped
+ 
+ 
+ def _mint(result: Int, mut fields: FnResult, to: FnArray) raises:

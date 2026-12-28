@@ -126,6 +126,9 @@ from ensemble.meta_frozen_admit import (
 from core.meta_words import META_PIPE_REGRESSOR, META_MULTI_CLASSIFIER
 from ensemble.ensemble_member import meta_plan_search_from, meta_plan_frozen_answers
 from core.meta_words import META_PARAM_KIND_RENEW, meta_carrier_renews
+# lane w983: the numbers of the labels, for a candidate below which a step reads y as numbers (`meta_search_renew`)
+from ensemble.ensemble_member import values_form, meta_state_label_values
+from ensemble.meta_admit_pipeline import meta_label_numbers
 # lane w965a: which carriers leave the classes to their estimator, and which hand it 0 and 1
 from core.meta_words import (
     META_OVO, META_ECOC, META_SELF_TRAINING, META_FIXED_THRESHOLD, META_PIPE_CLASSIFIER, META_PARAM_RENEW_ALONE,
@@ -205,10 +208,11 @@ from ensemble.ensemble_member import meta_plan_search_keyed, meta_plan_seed_belo
 from ensemble.meta_admit import meta_seeds_nested_fits
 # lane w28-compose: HalvingGridSearchCV / HalvingRandomSearchCV (their settings, schedule and fitted tail)
 from model_selection.meta_halving import (
-    HalvingSettings, halving_serves, halving_read, halving_scoring_words, halving_resources, halving_first_count,
-    halving_schedule, halving_tail,
+    halving_serves, halving_read, halving_scoring_words, halving_checks,
 )
 from model_selection.msel_halving_run import (
+    HalvingSettings, halving_resources, halving_first_count, halving_most_count, halving_most_iterations,
+    halving_schedule, halving_ask, HALVING_MIN_INT,
     msel_halving_fitted_at, msel_halving_rows_at, HALVING_BY_SAMPLES, HALVING_SEED, HALVING_CANDIDATES,
     HALVING_ITERATIONS, HALVING_REQUIRED, HALVING_POSSIBLE, HALVING_REMAINING, HALVING_MAX, HALVING_MIN,
     HALVING_MIN_FLOAT, HALVING_HEAD,
@@ -2255,6 +2259,14 @@ def _distinct(values: List[Int64]) -> Int:
     return len(category_distinct_sorted(keys, len(values)))
 
 
+def _halving_spec(settings: _Settings, entry: MemberStatePtr) raises -> MselSplitSpec:
+    """The cv splitter's spec: the live splitter's, else the one the state kept."""
+    try:
+        return split_spec_of_handle(settings.splitter)
+    except:
+        return meta_state_split_spec(entry[].state)
+
+
 def _halving_splits(settings: _Settings, entry: MemberStatePtr, fit_keys: List[String], fit_values: List[SchemaValue],
                     rows: Int) raises -> Int:
     """`self._checked_cv_orig.get_n_splits(X, y, groups)` for min_resources 'smallest' / 'exhaust': an int cv's folds,
@@ -2265,11 +2277,7 @@ def _halving_splits(settings: _Settings, entry: MemberStatePtr, fit_keys: List[S
         return len(entry[].record.fold_test_ends)
     if settings.splitter == 0:
         return settings.folds
-    var spec = MselSplitSpec()
-    try:
-        spec = split_spec_of_handle(settings.splitter)
-    except:
-        spec = meta_state_split_spec(entry[].state)
+    var spec = _halving_spec(settings, entry)
     var kind = spec.kind
     if kind == MSEL_SPEC_REPEATED_KFOLD or kind == MSEL_SPEC_REPEATED_STRATIFIED_KFOLD:
         return spec.k * spec.repeats
@@ -2287,6 +2295,55 @@ def _halving_splits(settings: _Settings, entry: MemberStatePtr, fit_keys: List[S
         var groups = _distinct(scratch.groups)
         return groups if kind == MSEL_SPEC_LOGO else _comb(groups, spec.k)
     return spec.k
+
+
+def _halving_least_splits(settings: _Settings, entry: MemberStatePtr) raises -> Int:
+    """The fewest folds that the search's cv makes of any rows it can split: `_halving_splits` for every cv whose count
+    the rows do not change; LeaveOneOut and LeaveOneGroupOut split no fewer than 2, LeavePOut and LeavePGroupsOut no
+    fewer than p + 1 rows or groups. Once per admission of a random halving search below another meta-estimator."""
+    if settings.explicit:
+        return len(entry[].record.fold_test_ends)
+    if settings.splitter == 0:
+        return settings.folds
+    var spec = _halving_spec(settings, entry)
+    var kind = spec.kind
+    if kind == MSEL_SPEC_REPEATED_KFOLD or kind == MSEL_SPEC_REPEATED_STRATIFIED_KFOLD:
+        return spec.k * spec.repeats
+    if kind == MSEL_SPEC_LOO or kind == MSEL_SPEC_LOGO:
+        return 2
+    if kind == MSEL_SPEC_LPO or kind == MSEL_SPEC_LPGO:
+        return spec.k + 1
+    if kind == MSEL_SPEC_PREDEFINED:
+        return len(spec.wants)
+    if kind == MSEL_SPEC_LISTED:
+        return len(spec.listed_test)
+    return spec.k
+
+
+def _halving_numbers(labels: _Labels, fit: MetaAdmitFit) -> List[List[Int]]:
+    """Per output of a multi-output classifier's y each class's number among the distinct labels of all outputs (the
+    halving ask's, model_selection/msel_halving_run.mojo): two classes of one number are one label of np.unique(y).
+    Once per halving fit over several outputs whose min_resources count the labels."""
+    var numbers = List[List[Int]](capacity=len(fit.labels))
+    var first = 0
+    var distinct = 0
+    var number = List[Int](capacity=len(labels.words))  # by label word
+    for j in range(len(fit.labels)):  # small-loop(the outputs)
+        var own = List[Int](capacity=fit.labels[j].count())
+        for i in range(first, first + fit.labels[j].count()):  # small-loop(one output's label words)
+            var same = -1
+            for w in range(first):  # small-loop(the outputs before it: no output has one label twice)
+                if labels.words[w] == labels.words[i]:
+                    same = number[w]
+                    break
+            if same < 0:
+                same = distinct
+                distinct += 1
+            number.append(same)
+            own.append(same)
+        first += len(own)
+        numbers.append(own^)
+    return numbers^
 
 
 def _halving_constant(settings: _Settings) -> Bool:
@@ -2337,10 +2394,19 @@ def _halving_slots(candidates: List[_Candidate], iterations: Int) -> List[_Candi
 def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
                       fit_keys: List[String], fit_values: List[SchemaValue], encoded: Bool = False) raises -> MetaAdmitFit:
     """THE FIT'S ADMISSION of a search state (`_search_admit`), its plan swapped into the entry (`meta_renew_state`).
-    `encoded`: cross_val_predict's by a method of probabilities or decisions (`_candidates_semi`)."""
+    `encoded`: cross_val_predict's by a method of probabilities or decisions (`_candidates_semi`).
+    Where a candidate is, or hands its y on to, a Pipeline with a step that reads y as numbers (lane w983), the state is
+    told the labels' numbers, as scikit-learn's search hands its estimator y as given; none, so the codes, when `encoded`:
+    cross_val_predict codes y first. Its fit tells each unit (model_selection/msel_search_run.mojo `valued`)."""
     var minted = MemberPlan()
-    return _search_admit(entry, y, classes, rows, cols, fit_keys, fit_values, True, minted, False, False, MetaHanded(),
-                         encoded)
+    var fit = _search_admit(entry, y, classes, rows, cols, fit_keys, fit_values, True, minted, False, False, MetaHanded(),
+                            encoded)
+    if values_form(entry[].plan):
+        var numbers = List[Float32]()
+        for j in range(0 if encoded else len(fit.labels)):  # small-loop(the outputs: one's after another)
+            numbers.extend(meta_label_numbers(fit.labels[j]))
+        meta_state_label_values(entry[].state, numbers^)
+    return fit^
 
 
 def meta_search_nested_plan(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
@@ -3013,34 +3079,48 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         raise Error(_estimator_words(e.name, base_value))
     _sampler_settings(e, record, settings)
     var candidates = _grid_candidates(record)
+    var numbers = List[List[Int]]()  # a halving search over several outputs: their classes' numbers (`_halving_numbers`)
+    var unlabelled = List[Int]()  # and the class of each that is the label -1 (-1: none)
     if settings.halving.on:
-        # lane w28-compose: `_check_input_parameters` (min_resources_ / max_resources_ over this fit's rows, folds and
-        # classes), the random search's sampler count, the resource among the searched keys, then the schedule
+        var halving_counts = classifier and settings.halving.by_samples and settings.halving.min_kind != HALVING_MIN_INT
+        # lane w28-compose: `_check_input_parameters`, the random search's sampler count, the resource among the searched
+        # keys, then the schedule
         ref hne = schema_estimator_ref(record.nested_index[0])[]
         var known = settings.halving.by_samples or _is_param(hne, settings.halving.resource)
         if not known and settings.halving.resource.find("__") > 0:
             known = _nested_target(record.nested_keys[0], record.nested_values[0], settings.halving.resource)[0] >= 0
-        # np.unique(y).shape[0]: the distinct labels over every output (a multi-output fit keeps each output's label
-        # words one after the other and `count` 0, so `classes`, MEMBER_CLASSES_LABELS -1, made min_resources_
-        # negative; one output: its count)
-        var n_classes = labels.count
-        if labels.seen > 0:
-            n_classes = labels.seen  # (y's own, beside a frozen classifier's: lane w941a)
-        elif n_classes == 0 and len(labels.words) > 0:
-            for i in range(len(labels.words)):  # small-loop(every output's label words, once per halving fit)
-                var first = True
-                for j in range(i):  # small-loop(the label words before it)
-                    if labels.words[j] == labels.words[i]:
-                        first = False
-                        break
-                if first:
-                    n_classes += 1
-        elif n_classes == 0:
-            n_classes = max(classes, 1)
-        halving_resources(settings.halving, rows, _halving_splits(settings, entry, fit_keys, fit_values, rows),
-                          n_classes, classifier, known, hne.name, _halving_constant(settings))
+        halving_checks(settings.halving, known, hne.name, _halving_constant(settings))
+        if halving_counts and len(fit.labels) > 1:
+            numbers = _halving_numbers(labels, fit)
+            for j in range(len(fit.labels)):  # small-loop(the outputs of y)
+                unlabelled.append(meta_unlabelled_class(fit.labels[j]))
+        # THE ROWS OF THE SCHEDULE (lane w983): a search's own fit is on `rows`, and a parameter resource counts none.
+        # A search below another meta-estimator is fitted on the rows of each of that one's fits, whose number, folds and
+        # classes this admission, made once for all of them, does not know: each of its fits makes the schedule
+        # (model_selection/msel_halving_run.mojo), and here the candidates and iterations are as many as any can run
+        var sized = swap or not settings.halving.by_samples
+        if sized:
+            # np.unique(y).shape[0]: the distinct labels over every output
+            var n_classes = 1
+            if classifier and halving_counts:
+                n_classes = max(classes, 1)
+                if labels.seen > 0:
+                    n_classes = labels.seen  # (y's own, beside a frozen classifier's: lane w941a)
+                elif labels.count > 0:
+                    n_classes = labels.count
+                elif len(numbers) > 0:
+                    n_classes = 0
+                    for j in range(len(numbers)):  # small-loop(the outputs of y)
+                        for i in range(len(numbers[j])):  # small-loop(one output's classes)
+                            n_classes = max(n_classes, numbers[j][i] + 1)
+            if swap:
+                settings.halving.n_labels = n_classes  # (its own fit's: the RUN counts nothing again)
+            halving_resources(settings.halving, rows, _halving_splits(settings, entry, fit_keys, fit_values, rows),
+                              n_classes)
         if settings.randomized:
-            candidates = _sampled(candidates^, halving_first_count(settings.halving), settings.seed)
+            var drawn = halving_first_count(settings.halving) if sized else halving_most_count(
+                settings.halving, rows, _halving_least_splits(settings, entry))
+            candidates = _sampled(candidates^, drawn, settings.seed)
         if not settings.halving.by_samples:
             for k in range(len(record.grid_keys)):  # small-loop(the grid entries)
                 if record.grid_keys[k] != settings.halving.resource:
@@ -3049,7 +3129,10 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                     if candidates[c].picks[k] >= 0:
                         raise Error("ValueError: Cannot use parameter " + settings.halving.resource + " as the "
                                     + "resource since it is part of the searched parameters.")
-        halving_schedule(settings.halving, len(candidates))
+        if sized:
+            halving_schedule(settings.halving, len(candidates))
+        else:
+            settings.halving.n_iterations = halving_most_iterations(settings.halving, len(candidates))
     elif settings.randomized:
         candidates = _sampled(candidates^, settings.n_iter, settings.seed)
     if len(candidates) == 0:
@@ -3318,6 +3401,9 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         if classifier and len(frozen.known) == 0:
             semi_kept = _candidates_semi(nested, fit, encoded, len(settings.names) > 0
                                          or (multi_y and spec.kind == MSEL_SPEC_STRATIFIED_SHUFFLE), e.name, kepts)
+        for j in range(len(numbers)):  # small-loop(the outputs of a halving search's y)
+            if fit.labels[j].count() < len(numbers[j]):
+                _ = numbers[j].pop(unlabelled[j])  # (the codes leave the label -1 out: `_candidates_semi`)
         # THE SLOTS (:4958-4973): a refused candidate stands on the first admitted one's plan, its word in the mask
         var stand = -1
         for c in range(len(candidates)):  # small-loop(the candidates: the first admitted one)
@@ -3378,7 +3464,8 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                 source.top = True
                 seed_search_words(seed_specs, seed_streams, source, len(named), seed_slots, seed_folds,
                                   max(record.seed_runs, 1), not settings.refit_false, seeded, seeded_refit)
-        var plan = _mint_plan(slots, scoring, settings, classifier, labels, folds, fold_train^, fold_test^, spec^, c0)
+        var plan = _mint_plan(slots, scoring, settings, classifier, labels, folds, fold_train^, fold_test^, spec^, c0,
+                              numbers)
         if len(frozen.known) > 0:
             try:
                 meta_plan_search_kept(meta_admit_handle(plan), frozen.kept)
@@ -3437,13 +3524,14 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
 
 def _mint_plan(mut slots: List[MetaNested], scoring: _Scoring, settings: _Settings, classifier: Bool,
                labels: _Labels, folds: Int, var fold_train: List[List[Int32]], var fold_test: List[List[Int32]],
-               var spec: MselSplitSpec, candidates: Int) raises -> MemberPlan:
+               var spec: MselSplitSpec, candidates: Int, numbers: List[List[Int]]) raises -> MemberPlan:
     """The settings words (:5164-5175), the plan (`meta_admit_plan`) and its store fields (the splitter, the labels
     and cluster entry, the metric route, the default-option kernels: :5266-5355, from this column's route row): the
     fit's search plan, which the caller swaps into the search's entry (`meta_renew_state`) or hands to the RFE it is
     nested in (`meta_search_nested_plan`; lane w4-core-owed split this from the swap). On a refusal the plan goes.
-    A halving search (lane w28-compose): the halving tail after the scorer groups (`halving_tail`, its iteration 0
-    `candidates`), and a split route pinned even without a splitter (its subsamples draw on it)."""
+    A halving search (lane w28-compose): the halving ask after the scorer groups (`halving_ask`: its settings, the
+    `candidates` minted and the `numbers` of several outputs' classes, from which each fit makes its schedule), and a split
+    route pinned even without a splitter (its subsamples draw on it)."""
     var many = settings.many
     var one = scoring.codes[0] if len(scoring.codes) == 1 and not many else 0
     var count = len(scoring.codes) if many else 0
@@ -3455,7 +3543,7 @@ def _mint_plan(mut slots: List[MetaNested], scoring: _Scoring, settings: _Settin
         var opts_j = scoring.options[j] if j < len(scoring.options) else MselScorerOptions()
         msel_scorer_group_words(words, code_j, scoring.positives[j], opts_j, scoring.sels)
     if settings.halving.on:
-        halving_tail(settings.halving, settings.seed, candidates, words)
+        halving_ask(settings.halving, settings.seed, candidates, numbers, words)
     var kind = META_SEARCH_CLASSIFIER if classifier else META_SEARCH_REGRESSOR
     var flag = 0.0 if settings.host_folds else 1.0
     var plan = meta_admit_plan(kind, flag, folds, settings.cap, False, slots, List[Float64](), List[Int](), words^,

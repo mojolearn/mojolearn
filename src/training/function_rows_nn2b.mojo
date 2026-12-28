@@ -10,8 +10,8 @@ column, lent by address (the plan keeps each `NativeDescriptorCall`):
                                               (a GPU column)
       address 5  the optimizer native table   training/host/optimizer_native.mojo `optimizer_host_v1`,
                                               training/optimizer_native_gpu.mojo `optimizer_gpu_v1`
-      address 6  the sequence table           sequence/model_host_dispatch.mojo / sequence/model_device_dispatch.mojo
-                                              `model_native_v1` (as core/member_route_rows_fam2g.mojo lends them)
+      address 6  the sequence layer table     sequence/layer_ops_host_dispatch.mojo / layer_ops_device_dispatch.mojo
+                                              `layer_ops_native_v1`
 
 These are the tables the Python doors call on the same column (bits: the same operations on the same words). The
 wiring lane adds the two dispatch lines to core/function_route.mojo `_rows_route` (nn2b-RESULT.md WIRING). No state
@@ -24,7 +24,7 @@ from autograd.import_entry_nn2b2_words import NN2B2_IMPORT_ABI, NN2B2_IMPORT_OPE
 # the stack's tables (the column's, chosen inside each getter) through the nn stack's seam (sub-lane split-stack-nn:
 # once per function plan; the same pointers in the single library)
 from autograd.seam_nnrt_entries import (
-    nnrt_entry_nn2b_fn, nnrt_entry_train_primitive, nnrt_entry_optimizer, nnrt_entry_seq_model,
+    nnrt_entry_nn2b_fn, nnrt_entry_train_primitive, nnrt_entry_optimizer, nnrt_entry_seq_ops,
     nnrt_entry_nn2b2_import,
 )
 
@@ -54,7 +54,8 @@ def fn_nn2b_route(table: String) raises -> FunctionRoute:
         var route = FunctionRoute(EntryRef(nnrt_entry_nn2b_fn(), entry_ref_word(m, v, NN2B_FN_OPERATION_COUNT)))
         route.companion(_PRIMITIVE_SLOT, nnrt_entry_train_primitive())
         route.companion(_OPTIMIZER_SLOT, nnrt_entry_optimizer())
-        route.companion(_SEQUENCE_SLOT, nnrt_entry_seq_model())
+        # lane w981: the table's layer operations (the entry calls SEQ_CROSS_ENTROPY and SEQ_LAYER_NORM on it)
+        route.companion(_SEQUENCE_SLOT, nnrt_entry_seq_ops())
         return route^
     if table == NN2B2_IMPORT_ABI:
         return FunctionRoute(EntryRef(nnrt_entry_nn2b2_import(), entry_ref_word(m, v, NN2B2_IMPORT_OPERATION_COUNT)))
