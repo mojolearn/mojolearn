@@ -18,4 +18,5 @@ distances are Mojolearn's own cells. No source code was copied, and no Modular s
 | What | Source |
 | --- | --- |
 | Which metric names, `metric_params` and precomputed matrices each takes or refuses, that t-SNE squares every metric's distances, which estimators need `V` or `VI` given, which `init` `BisectingKMeans` takes | The behaviour of scikit-learn 1.9.1 (`sklearn/manifold/_t_sne.py`, `_mds.py`, `_classical_mds.py`, `_isomap.py`, `sklearn/cluster/_optics.py`, `_bisect_k_means.py`, `sklearn/metrics/pairwise.py`), BSD-3-Clause, read for behaviour only |
+| Which of them take a NaN of X as a missing value, the checks of a precomputed matrix and their tolerances | The behaviour of scikit-learn 1.9.1 (`sklearn/neighbors/_base.py`, `sklearn/utils/validation.py` `check_symmetric`), BSD-3-Clause, read for behaviour only |
 | Which metrics take weights | The behaviour of SciPy 1.18.1 (`scipy/spatial/distance.py`), BSD-3-Clause, read for behaviour only |
