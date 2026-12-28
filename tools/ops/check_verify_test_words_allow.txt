@@ -1,4 +1,3 @@
 # The verify tests that stated a number without saying how it was worked out when check_verify_test_words.py was written
 # (lane w939, 2026-12-26). The list only shrinks: write the derivation in the test and delete its line here (--shrink).
-count 1
-identity.fn-integrate-odeint.most-steps
+count 0
