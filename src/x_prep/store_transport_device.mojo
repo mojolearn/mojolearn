@@ -35,10 +35,10 @@ from core.transport_abi import (
     XP_OP_COUNT, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, XP_DEV_CREATE, XP_DEV_WRITE,
     XP_DEV_FINITE, XP_DEV_COLUMNS, XP_DEV_SHUFFLES, XP_DEV_REPLACED, XP_DEV_AVERAGES, XP_DEV_TREE_WALK,
     XP_DEV_SORTED, XP_DEV_READ_PART, XP_DEV_CATEGORY_CODES, XP_DEV_MARKS, XP_DEV_LENT, XP_DEV_ENTRIES,
-    XP_DEV_PLACED, xp_validate_call, xp_vendor_word,
+    XP_DEV_PLACED, XP_DEV_NARROWED, xp_validate_call, xp_vendor_word,
 )
 from max.gpu.host import DeviceBuffer  # lane w887: a Session's words, viewed for one copy
-from x_prep.placed_device import placed_device
+from x_prep.placed_device import narrowed_device, placed_device
 from x_prep.category_codes_device import category_codes_device
 from x_prep.dense_entries_device import dense_entries_device
 from x_prep.inspection_device import (
@@ -139,6 +139,9 @@ def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         return dense_entries_device(p[0], p[1], p[2], a[0], a[1], a[2])  # (lane w999) a composition's sparse answer
     if op == XP_DEV_PLACED:
         placed_device(p[0], p[1], p[2], p[3], p[4], a[0], a[1])  # (lane w1041) a prediction's columns in their places
+        return 0
+    if op == XP_DEV_NARROWED:
+        narrowed_device(p[0], p[1], p[2])  # (lane w1041) a program's float64 answer as float32 words
         return 0
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 

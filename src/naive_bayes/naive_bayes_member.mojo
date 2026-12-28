@@ -152,13 +152,15 @@ from core.member_abi import (
     MEMBER_FAMILY_QUERY,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_GIL_FREE,
-    MEMBER_DEVICE_X_PREDICT,
+    MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT,
     MEMBER_CAN_PARTIAL_FIT,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_NAIVE_BAYES
-from core.member_device_io import MemberHanded
+from core.fold_x_word import fold_x_slot
+from core.member_predict_dst import MemberLeft, MemberPredictDst, member_handoff_narrowed
+from core.member_device_io import MemberHanded, MemberHandoff, member_handoff_new
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -442,7 +444,8 @@ def _capabilities(flags: Int) -> Int:
     if (flags & NB_ROUTE_DEV_STORE) != 0 and (flags & NB_ROUTE_RANGES) != 0:
         # (lane w833) DEVICE_X_PREDICT: the scoring program reads a hand-off slot as it reads a resident input
         # (x_prep/prep_classify_run.mojo; `MemberHanded` in the ABI entry)
-        mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
+        # DEVICE_DST_PREDICT (lane w1041): and keeps its answer in one (`_score_dense`)
+        mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
     if _route_gathers(flags):
         mask |= MEMBER_CAN_ROW_INDEX
     return mask
@@ -1244,7 +1247,7 @@ def _score_dense(slot: _Slot, call: _Call, operation: Int, csr: _Csr, from_csr: 
     var proba = operation == MEMBER_OP_PREDICT_PROBA
     var query = _score_query(call, operation, estimator)
     var p64 = proba and (call[].route.flags & NB_ROUTE_PROBA64) != 0
-    _score_dst_check(call, n, K, proba, query, p64, estimator)
+    _score_dst_check(call, n, K, proba, query, p64 and call[].dst.data >= 0, estimator)  # (a slot: float32 words)
     var p = slot[].words.unsafe_ptr()
     # The class's fitted records in the order `cls_jll_stages` creates them
     # (a record of no words is not created: no source for it).
@@ -1297,12 +1300,26 @@ def _score_dense(slot: _Slot, call: _Call, operation: Int, csr: _Csr, from_csr: 
         sources.append(b)
     if c.words > 0:
         sources.append(c)
+    # A HAND-OFF DST (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): the answer's words stay on the device
+    # in the caller's slot (`ClsProgram.keep`); float64 probabilities in a slot of this call first, then rounded there
+    var wide = MemberLeft(MemberHandoff())
+    if call[].dst.data < 0:
+        if proba and p64:
+            wide = MemberLeft(member_handoff_new(call[].route, n, 2 * K))
+            program.keep(o.pp, 2 * n * K, wide.slot.slot)
+        else:
+            program.keep(o.pp if proba else o.am, n * K if proba else n, fold_x_slot(call[].dst.data))
     # THE PIN RULE (core/member_abi.mojo `MemberCall.pin`): the run writes
     # `call.pin_kept` at the moment the scope's cache takes the caller's
     # reference, so the caller reads it even when a later stage raises.
     var done = cls_borrowed_run(_run_plan(call), program, sources, call[].scope, call[].pin_kept)
     if kind == NB_KIND_CATEGORICAL:
         _cat_refusals(done.arena.address, o.chk, d, slot[].categories)
+    if call[].dst.data < 0:
+        if wide.slot.given():
+            member_handoff_narrowed(call[].route, wide.slot, call[].dst.data, n * K)
+        _ = done^
+        return
     _score_write(call, done^, o, n, K, proba, query, p64)
 
 
@@ -1983,10 +2000,21 @@ def naive_bayes_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "NaiveBayes")
+        var given = _Call(unsafe_from_address=address)
+        var left = MemberPredictDst(given, operation)
+        var codes = operation == MEMBER_OP_PREDICT
         var word = 0
         try:
+            if left.given and (given[].flags & NB_X_CSR) != 0:
+                # a CSR X is host words, and its route writes its answer there: uploaded once, counted
+                left.open_host(given, MEMBER_I32 if codes else (
+                    MEMBER_F64 if (given[].route.flags & NB_ROUTE_PROBA64) != 0 else MEMBER_F32))
+            else:
+                left.open_slot(given, MEMBER_I32 if codes else MEMBER_F32)
             word = _naive_bayes_member(operation, address)
+            left.keep(given)
         finally:
+            left.close(given)
             handed.close(_Call(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word

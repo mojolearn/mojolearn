@@ -28,7 +28,7 @@ from core.fold_x_word import fold_x_slot
 from core.member_convert import member_convert
 from core.prep_entry_table import xp_transport_call
 from core.store_entry_table import xp_store_ref
-from core.transport_abi import XP_DEV_PLACED
+from core.transport_abi import XP_DEV_NARROWED, XP_DEV_PLACED
 from core.member_device_io import (
     MemberHandoff, member_device_dst_bit, member_handoff_free, member_handoff_write_view, member_is_handoff, member_x_word,
 )
@@ -100,6 +100,13 @@ struct MemberLeft(Movable):
             member_handoff_free(self.slot)  # (nothing without one)
         except:
             pass  # (the call's own answer or refusal stands; the store keeps the slot)
+
+
+def member_handoff_narrowed(route: DeviceRoute, src: MemberHandoff, dst: Int, words: Int) raises:
+    """The slot the negative word `dst` names holds the `words` float64 words of `src` (two of its words each) as float32,
+    rounded once, on the device (XP_DEV_NARROWED). One store call."""
+    _ = xp_transport_call(xp_store_ref(route.mode, route.vendor), XP_DEV_NARROWED, List[Int](),
+                          [src.slot, words, fold_x_slot(dst)])
 
 
 def member_handoff_placed(route: DeviceRoute, src: MemberHandoff, dst: Int, rows: Int, starts: List[Int64],

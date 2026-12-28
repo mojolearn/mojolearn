@@ -86,7 +86,10 @@ comptime XP_DEV_ENTRIES = 24       # a: [starts, columns, values]     i: [id, n,
 #: 0 for a negative start (x_prep/placed_device.mojo): a prediction's class columns in the member's own layout. Same
 #: shippers.
 comptime XP_DEV_PLACED = 25        # a: [starts, steps]               i: [src_id, src_words, rows, cols, dst_id] -> 0
-comptime XP_OP_COUNT = 26
+#: (lane w1041) slot dst's n_words float32 words, the float64 words of slot src (two of its words each) rounded once (the
+#: same file). Same shippers.
+comptime XP_DEV_NARROWED = 26      # (none)                           i: [src_id, n_words, dst_id] -> 0
+comptime XP_OP_COUNT = 27
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -143,6 +146,8 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (3, 3)
     if op == XP_DEV_PLACED:
         return (2, 5)
+    if op == XP_DEV_NARROWED:
+        return (0, 3)
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

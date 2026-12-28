@@ -7,6 +7,8 @@ class a column, an absent one 0) without coming home (core/member_predict_dst.mo
 a thread a word, one wait; the two column lists alone cross. Words are moved, never computed. No state."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 
+from core.fold_x_wide import fold_x_wide_store
+from core.fold_x_word import fold_x_word
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
 
 comptime _TPB = 256
@@ -55,3 +57,13 @@ def placed_device(src: Int, src_words: Int, rows: Int, cols: Int, dst: Int, star
     _ = steps^
     _ = held^  # both slots' buffers stay referenced past the launch
     _ = into^
+
+
+def narrowed_device(src: Int, words: Int, dst: Int) raises:
+    """Slot `dst`'s `words` float32 words from the float64 words slot `src` holds (two of its words each, low word first),
+    each rounded once to nearest even (core/fold_x_wide.mojo): a program's float64 answer as a prediction's slot holds it."""
+    if words < 1 or src == dst:
+        raise Error("x_prep: an answer is rounded from one slot into another")
+    var held = X_PREP_STORE.get_or_create_ptr()[]._held(src, 2 * words)
+    fold_x_wide_store(x_prep_ctx(), held.create_sub_buffer[DType.uint64](0, words), fold_x_word(dst), words)  # (waits)
+    _ = held^
