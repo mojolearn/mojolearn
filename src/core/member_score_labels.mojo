@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""A SCORER'S `score` OF LABELS THE FIT DID NOT SEE (lane w999; LogisticRegressionCV with a `scoring`). scikit-learn hands
+"""A SCORER'S `score` OF LABELS THE FIT DID NOT SEE (lane w999; LogisticRegressionCV, a search and an RFECV with a `scoring`). scikit-learn hands
 its metric y as it is and the predicted labels: a label of y that the fit did not see is one more class of the metric's.
 The member is handed class codes, among which such a label has none, so here the rows' labels and the fit's classes are
 said as numbers (`MemberCall.labels_told`):
@@ -149,9 +149,9 @@ def _ordered(a: MemberLabels, b: MemberLabels, mut of_a: List[Float64], mut of_b
 
 def member_final_scorer(plan: MemberPlan, state: Int) raises -> Int:
     """The scorer (core/msel_scorer_words.mojo) that the `score` of the fitted `state` runs on the y it is handed, where a
-    LogisticRegressionCV with a `scoring` answers it, itself or as the estimator a meta-estimator's `score` is
-    (core/meta_words.mojo META_BLOCK_FINAL_SCORER); 0 for every other state. Read from the fitted estimator, so a search
-    whose best has another `scoring` than the estimator it was given runs that one. One compare for a leaf; one member call a
+    LogisticRegressionCV, a search or an RFECV with a `scoring` answers it, itself or as the estimator a meta-estimator's
+    `score` is (core/meta_words.mojo META_BLOCK_FINAL_SCORER); 0 for every other state. Read from the fitted estimator, so
+    a search whose best has another `scoring` than the estimator it was given runs that one. One compare for a leaf; one member call a
     level for a meta-estimator's score."""
     if plan.family == MEMBER_FAMILY_XLINEAR and plan.kind == MEMBER_XL_LOGISTIC_CV:
         var words = member_block_view(plan, state, MEMBER_BLOCK_SCALARS)

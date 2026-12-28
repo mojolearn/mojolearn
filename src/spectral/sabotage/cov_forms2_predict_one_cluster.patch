@@ -1,0 +1,12 @@
+diff --git a/spectral/spectral_member.mojo b/spectral/spectral_member.mojo
+--- a/spectral/spectral_member.mojo
++++ b/spectral/spectral_member.mojo
+@@ -1592,7 +1592,7 @@ def _predict_rows(slot: _Slot, call: _Call, qx: MemberScopeRows) raises:
+             reference_query_refuse("SpectralClustering.predict")
+     _labels_out(call, queries)
+     var k = slot[].components
+-    var shape = SpectralQueryShape(slot[].rows, queries, d, k, slot[].clusters, slot[].neighbors, code)
++    var shape = SpectralQueryShape(slot[].rows, queries, d, k, 1, slot[].neighbors, code)  # SABOTAGE cov-forms2-predict-one-cluster (lane w1035): a query is measured to the first centroid alone
+     var driver = _query_driver(call)
+     var training = slot[].training_address() if code == 0 else 0
+     if code == 0 and slot[].rows_slot >= 0:

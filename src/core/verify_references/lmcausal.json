@@ -40,12 +40,6 @@
     "estimator:identity.tokenizer-json.encode-batch": "269ba499e15bf082717c4a164fe28fd6e153f9a5cd8c9ef3a7d08dac9c7f6be9",
     "estimator:identity.tokenizer-json.long-word": "6dff098ccaf3bd5005560074195d5b3e0a7a58b2605560a5b455a8741f628bab",
     "estimator:identity.tokenizer-json.unigram-metaspace": "da68b411cd4b865419b9784495100b433acf0e44365657dabbe3bf1c7cd98b11",
-    "estimator:identity.tokenizer-json.wordpiece-bert": "5bb20b9a8d876f54d3eea2f2f15b8c8119a96ef535f71a410f594e39d38d3084",
-    "function:identity.hf-tokenizer.llama3": "7de10b5b3f1a0f4d707b10a33f92045cff8d31cecb812d49c99d132603adadc2",
-    "function:identity.hf-tokenizer.qwen2": "9dbecfa7fab8125c2528ebd6e7f0b66fc8515eee44e96f55f853f85849753303",
-    "function:models.catalog": "29a7c14536d9163fd21cbe7badb616290df356e3754b05e645d0b6c2dd2b2b5f",
-    "function:models.plan_for": "66b2acfc54c3798a627102f57400298ab58d97452e368d826d7bd1755f0dd3c1",
-    "function:models.tokenizer.pattern_name": "7da7ef15dd6c9e618babd0a7cf3f9e94e0be0015c15c8ab487920a71a9fe5b42",
-    "function:models.tokenizer.pretokenize": "2d802554eb08e2d8a760354cca81c383b51b4fd116f596f1eff390ebaf7abfb2"
+    "estimator:identity.tokenizer-json.wordpiece-bert": "5bb20b9a8d876f54d3eea2f2f15b8c8119a96ef535f71a410f594e39d38d3084"
   }
 }

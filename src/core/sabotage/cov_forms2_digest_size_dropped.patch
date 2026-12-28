@@ -1,0 +1,12 @@
+diff --git a/core/fitted_digest.mojo b/core/fitted_digest.mojo
+--- a/core/fitted_digest.mojo
++++ b/core/fitted_digest.mojo
+@@ -194,7 +194,7 @@ def fitted_digest_hex(class_name: String, members: List[NativeArchiveMember]) -> String:
+         archive_uint(record, UInt64(len(members[i].shape)), 8)
+         for axis in range(len(members[i].shape)):
+             archive_uint(record, UInt64(members[i].shape[axis]), 8)
+-        archive_uint(record, UInt64(members[i].size), 8)
++        # SABOTAGE cov-forms2-digest-size-dropped (lane w1035): a field's byte count is left out of the framing
+         top.update_list(record)
+         var held = starts[i + 1] - starts[i]
+         if held > 0:

@@ -264,9 +264,10 @@ def member_f64_column(m: VoteMember, rows: VoteRows, dst: Int) raises:
 
 
 @always_inline
-def vote_codes_into(plan: MemberPlan, state: Int, operation: Int, dtype: Int, rows: VoteRows, dst: Int) raises:
+def vote_codes_into(plan: MemberPlan, state: Int, operation: Int, dtype: Int, rows: VoteRows, dst: Int,
+                    cols: Int = 1) raises:
     """One nested member's int32 class codes over `rows` written at `dst`
-    (`rows.n` words; int64 codes narrowed once, as the door's int32 cast
+    (`rows.n` rows of `cols` outputs; int64 codes narrowed once, as the door's int32 cast
     narrowed them); a call that refuses raises the member's own words. THE
     INDEXED ROWS (lane vdf-meta2): an indexed `rows` hands the member the
     base, the row index and the offered pin (`vote_rows_point`), as
@@ -277,15 +278,15 @@ def vote_codes_into(plan: MemberPlan, state: Int, operation: Int, dtype: Int, ro
     var call = member_call_staged(plan, state)  # its call-stage option words (lane nested-meta P3 a2)
     vote_rows_point(call, rows)
     if dtype == MEMBER_I64:
-        var wide = List[Int64](unsafe_uninit_length=rows.n)
-        call.dst = MemberMatrix(Int(wide.unsafe_ptr()), rows.n, 1, MEMBER_I64)
+        var wide = List[Int64](unsafe_uninit_length=rows.n * cols)
+        call.dst = MemberMatrix(Int(wide.unsafe_ptr()), rows.n, cols, MEMBER_I64)
         vote_rows_call(plan, operation, call, rows)
         var codes = _I32P(unsafe_from_address=dst)
-        for i in range(rows.n):  # small-loop(one narrowing pass over one member's codes, as the door's cast made)
+        for i in range(rows.n * cols):  # small-loop(one narrowing pass over one member's codes, as the door's cast made)
             codes[unsafe_offset=i] = Int32(wide[i])
         _ = wide^
     else:
-        call.dst = MemberMatrix(dst, rows.n, 1, MEMBER_I32)
+        call.dst = MemberMatrix(dst, rows.n, cols, MEMBER_I32)
         vote_rows_call(plan, operation, call, rows)
 
 

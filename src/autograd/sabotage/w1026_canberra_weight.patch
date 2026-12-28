@@ -1,7 +1,7 @@
 diff --git a/autograd/pair_adjoint_ops.mojo b/autograd/pair_adjoint_ops.mojo
 --- a/autograd/pair_adjoint_ops.mojo
 +++ b/autograd/pair_adjoint_ops.mojo
-@@ -121,3 +121,3 @@
+@@ -120,3 +120,3 @@
          comptime if OP == OP_PAJ_W_CANBERRA:
 -            return mul(g, term)
 +            return g  # SABOTAGE w1026-canberra-weight (lane w1026): the weights' gradient counts each pair, not its term

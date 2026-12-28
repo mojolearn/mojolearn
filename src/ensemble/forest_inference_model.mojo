@@ -656,23 +656,23 @@ struct ResidentForest(Movable):
         if rows == 0:
             return
         if self.pool:
-            # THE DEVICE HAND-OFF's dst on several devices (lane w1027; `_predict_into_buffers` for one device): the
-            # owners' slices are joined in host words, so they are joined in this call's own words and put in the slot
-            # once (the fallback: one upload). One compare for a pooled prediction into host words
-            var home = List[Float32]()
-            var joined = output
-            if Int(output) < 0:
-                home = List[Float32](length=rows * outputs, fill=Float32(0.0))
-                joined = _home_words(home)
+            # THE DEVICE HAND-OFF's dst on several devices (lane w1027, audit w1027a; `_predict_into_buffers` for one
+            # device): the owners' finished outputs are joined on the first owner's device, and cross from there to
+            # the slot's device (`PooledForest.predict_rows_onto`): none visits the host (was: read back into host words and uploaded
+            # once). One compare for a pooled prediction into host words, which runs the statements it ran
             var pooled = self._enter()
             try:
                 var view = dx.create_sub_buffer[DType.float32](0, rows * features)
-                self.pool.value().predict_rows_into[RF_INPUT](src_ctx, view^, joined, rows)
+                if Int(output) < 0:
+                    var reg = _registry_ctx[RF_INPUT]()
+                    var joined = reg.enqueue_create_buffer[DType.float32](rows * outputs)
+                    self.pool.value().predict_rows_onto[RF_INPUT](src_ctx, view^, output, reg, joined, rows)
+                    fold_x_store_into(reg, Int(output), joined, rows * outputs)  # (waits: the slot holds the words)
+                    _ = joined^
+                else:
+                    self.pool.value().predict_rows_into[RF_INPUT](src_ctx, view^, output, rows)
             finally:
                 shared_slot_unlock(pooled)
-            if Int(output) < 0:
-                _home_to_slot(src_ctx, Int(output), home, rows * outputs)
-            _ = len(home)  # written through its address by the pooled prediction above
             return
         if not self.shared:
             # Unreachable through the registry (`resident_prepare` always hands its process context).
@@ -760,12 +760,14 @@ struct ResidentForest(Movable):
         snapshot outside a registry); the caller holds the busy mark."""
         if self.pool:
             if Int(output) < 0:
-                # THE DEVICE HAND-OFF's dst on several devices (lane w1027): joined in this call's own host words, then
-                # put in the slot once (`predict_rows_into`'s fallback); one compare for a pooled prediction otherwise
-                var home = List[Float32](length=rows * outputs, fill=Float32(0.0))
-                self.pool.value().predict_into[RF_INPUT](x, _home_words(home), rows)
-                _home_to_slot(_registry_ctx[RF_INPUT](), Int(output), home, rows * outputs)
-                _ = len(home)  # written through its address by the pooled prediction above
+                # THE DEVICE HAND-OFF's dst on several devices (lane w1027, audit w1027a): the finished outputs cross
+                # from the first owner's device to the slot's (`predict_rows_into`'s form over a host X); one compare
+                # for a pooled prediction otherwise
+                var reg = _registry_ctx[RF_INPUT]()
+                var joined = reg.enqueue_create_buffer[DType.float32](rows * outputs)
+                self.pool.value().predict_onto[RF_INPUT](x, reg, joined, rows)
+                fold_x_store_into(reg, Int(output), joined, rows * outputs)  # (waits: the slot holds the words)
+                _ = joined^
                 return
             self.pool.value().predict_into[RF_INPUT](x, output, rows)
             return
@@ -975,25 +977,6 @@ struct ResidentForest(Movable):
         self.input_workspace = dx^
         self.output_workspace = dout^
         self.label_workspace = dlab^
-
-
-@always_inline
-def _home_words(home: List[Float32]) -> MutPointer[Float32, MutAnyOrigin]:
-    """The words of a list the caller owns, as the host output a pooled prediction writes (lane w1027: the one place
-    this file makes that pointer; the caller names the list again after the prediction)."""
-    return MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(home.unsafe_ptr()))
-
-
-def _home_to_slot(ctx: DeviceContext, word: Int, home: List[Float32], words: Int) raises:
-    """The `words` host words of `home` into the hand-off slot the negative `word` names: one upload
-    (`fold_x_fill`'s host form) and one device copy into the slot, which waits. A pooled prediction's fallback only."""
-    if words <= 0:
-        return
-    var up = ctx.enqueue_create_buffer[DType.float32](words)
-    fold_x_fill(ctx, up, Int(home.unsafe_ptr()), words)
-    fold_x_store_into(ctx, word, up, words)  # (waits: `up` and `home` are read before this returns)
-    _ = up^
-    _ = len(home)
 
 
 def _predict_into_buffers[RF_INPUT: Bool](ctx: DeviceContext,

@@ -715,11 +715,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **A second `fit` of a `StackingClassifier` or `StackingRegressor` with `cv='prefit'`, a `SelectFromModel(prefit=True)`, a
   `TunedThresholdClassifierCV(cv='prefit')` or a `CalibratedClassifierCV` over a `FrozenEstimator` keeps the fitted copies
   the first one made** of the estimators it was given, and what they hold on a GPU, in the place of copying each again.
-  `execution_` of the two stacking classes says how many were kept and how many copied. A `FrozenEstimator` inside a
-  search is copied once for the folds that run one after another, not once a fold.
-- **A `TargetEncoder` step's cross-fitted training output stays on the GPU inside a `Pipeline`** when the next step reads
-  it there. The Kernel and Permutation explainers read a random forest's outputs on the GPU where the forest
-  predicts by groves.
+  `execution_` of the two stacking classes says how many were kept and how many copied. A `FrozenEstimator` step keeps
+  its fitted copy when its `Pipeline` is fitted again, and a search's refit takes the copy one of its folds held.
+- **A `TargetEncoder` step's cross-fitted training output and an `IterativeImputer` step's imputed training rows (with
+  its default estimator) stay on the GPU inside a `Pipeline`** when the next step reads them there. The Kernel and
+  Permutation explainers read a random forest's values and class probabilities on the GPU where the forest predicts by
+  groves, on one GPU or several.
 
 ### A frozen classifier inside a meta-estimator
 

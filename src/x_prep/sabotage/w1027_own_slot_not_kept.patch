@@ -1,7 +1,7 @@
 diff --git a/x_prep/prep_member.mojo b/x_prep/prep_member.mojo
 --- a/x_prep/prep_member.mojo
 +++ b/x_prep/prep_member.mojo
-@@ -4908,7 +4908,7 @@
+@@ -4907,7 +4907,7 @@
      if keep >= 0:
          if not request.apply or n * d * T <= 0:
              raise Error("member ABI: a TargetEncoder fit keeps its cross-fitted output in a slot (fit_transform alone)")

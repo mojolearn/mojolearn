@@ -38,7 +38,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n,t]?"], "output": "self", "fit_keywords_of": "steps",
-         "note": "Each step fitted in order on the previous step's transform (ensemble/meta_pipeline_run.mojo `pipe_fit`); y as labels for a classifier final step (encoded once by the core), targets otherwise, absent when no step reads it. Pipeline.fit takes no sample_weight of its own: as in scikit-learn stepname__sample_weight gives a step's fit its row weights (core/member_fit_keyword.mojo)."},
+         "note": "Each step fitted in order on the previous step's transform (ensemble/meta_pipeline_run.mojo `pipe_fit`); y as labels for a classifier final step (encoded once by the core), targets otherwise, absent when no step reads it. Pipeline.fit takes no sample_weight of its own: as in scikit-learn stepname__sample_weight gives a step's fit its row weights, and stepname__keyword any other keyword of that fit (core/member_fit_keyword.mojo)."},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "member_dtype": true,
          "note": "The final step's predict on X through the other steps; a classifier pipeline fitted on labels answers labels (the record's classes). Unavailable for a passthrough final (the member's AttributeError). 2026-12-15: every rows answer below is a step's own, its RESULT in that step's dtype (as predict_log_proba's and transform's notes say): member_dtype on each."},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true},

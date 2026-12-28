@@ -5369,6 +5369,12 @@ def _given_value(kw, name):
     return None
 
 
+def _step_tuple(key):
+    """Whether the keyword `key` is a Pipeline step's eval_set, a tuple of arrays whatever the step (the core finds the step
+    and reads or refuses it)."""
+    return key.endswith(b"__eval_set")
+
+
 def _keyword_array_block(slot, kw):
     """lane parity29: a non-fit method's keyword ARRAYS (`slot.array_kw`: Sequential.predict's lengths, graph,
     graph_weight) taken out of its given keywords (`_given`'s (key bytes, value, vtype)) into mojolearn_member_call_named's
@@ -5378,7 +5384,7 @@ def _keyword_array_block(slot, kw):
     pairs, rest = [], []
     for key_b, v, vtype in kw:
         key = key_b.decode("utf-8") if isinstance(key_b, bytes) else key_b
-        items = slot.array_kw.get(key, -1)
+        items = slot.array_kw.get(key, 3 if _step_tuple(key_b) else -1)
         if items == -1:
             rest.append((key_b, v, vtype))
         elif v is None:
@@ -7348,6 +7354,8 @@ class _Estimator:
             # lane wire-gen2 (lack-a2 W10, contract A3.1 (b)): fit keywords whose values are ARRAYS (GradientBoosting's
             # eval_set, group_id, pairs, ...) travel in the call's array block, the rest as keywords
             return self._fit_keyword_arrays(slot, X, y, w, kw)
+        if kw and any(_step_tuple(k) and v is not None for k, v, _ in kw):
+            return self._fit_keyword_arrays(slot, X, y, w, kw)  # Pipeline.fit(X, y, stepname__eval_set=(X_val, y_val))
         if slot.sparse_out and slot.fit_output and _sparse_layout(X) is not None:
             # lane w481: a fit output of a sparse X that keeps its sparse form (fit_transform of Log1pTransformer,
             # TotalCountNormalizer, HighlyVariableGenes, ...) is the sparse matrix `transform` answers, from ONE fit

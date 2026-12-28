@@ -27,7 +27,7 @@ GradientBoostingClassifier / GradientBoostingRegressor (lane parity-classic) rea
 pair (`_adapter_eval_set`). HistGradientBoostingClassifier / HistGradientBoostingRegressor read the same pair as X_val
 and y_val, and sample_weight_val, `call.eval_weights` (float32 rows x 1, cast once; a number: nothing;
 `_hist_eval_arrays`).
-A Pipeline reads stepname__sample_weight for each step (core/member_fit_keyword.mojo).
+A Pipeline reads stepname__keyword for each step (core/member_fit_keyword.mojo), a step's key by the step's rules.
 Every other class, or another key, is refused as Python refuses an unexpected keyword.
 
 Python-free. Cost: once per fit given arrays: one compare chain per array, the casts the door makes (once), one pass
@@ -50,7 +50,11 @@ from core.member_schema_cache import schema_estimator_ref  # lane capi-root2 (RF
 from core.member_schema_text import schema_repr_text, schema_float_repr
 from core.member_host_door import member_host_cast
 from core.member_abi import MEMBER_FIT_OPTIONS
-from core.member_fit_keyword import member_is_pipeline, member_pipe_array_words  # lane w1034
+# lane w1034: Pipeline.fit's stepname__keyword
+from core.member_fit_keyword import (
+    member_is_pipeline, member_pipe_array_words, member_pipe_fit_keyword, step_keyword_form, fit_array_key, StepKeyword,
+    FIT_KEYWORD_OWN, STEP_KEYWORD_VIEW,
+)
 from core.archive_member_common import archive_enum_table
 # lane old-python-core r2 F8: an eval_set X given as a table (capi/mojolearn_core.h MOJOLEARN_X_TABLE), admitted as X is
 from core.admission_table import table_admit, TABLE_X, TABLE_INFO_WORDS
@@ -126,8 +130,8 @@ def _tables_given(keys: List[String], views: List[MemberMatrix]) -> Bool:
     One bit test per array, once per fit given arrays."""
     var seen_eval = False
     for i in range(len(keys)):  # small-loop(the keyword arrays of one fit)
-        var first_eval = keys[i] == "eval_set" and not seen_eval
-        if keys[i] == "eval_set":
+        var first_eval = keys[i].endswith("eval_set") and not seen_eval
+        if keys[i].endswith("eval_set"):
             seen_eval = True
         if (views[i].dtype & TABLE_X) != 0 and not first_eval:
             return True
@@ -142,8 +146,8 @@ def _tables_admitted(keys: List[String], views: List[MemberMatrix], mut held: Fi
     var admitted = List[MemberMatrix]()
     var seen_eval = False
     for i in range(len(keys)):  # small-loop(the keyword arrays of one fit)
-        var first_eval = keys[i] == "eval_set" and not seen_eval
-        if keys[i] == "eval_set":
+        var first_eval = keys[i].endswith("eval_set") and not seen_eval
+        if keys[i].endswith("eval_set"):
             seen_eval = True
         if (views[i].dtype & TABLE_X) != 0 and not first_eval and views[i].data != 0:
             var words = List[UInt64]()
@@ -363,15 +367,30 @@ def member_fit_value_arrays(record: MemberSchemaRecord, x_cols: Int, mut keys: L
     `x_cols`: the fit's features, the width of an X_val given flat (the Mojo adapter's List[Float64])."""
     var nested = _forwarded_to(record)
     var cls = schema_estimator_ref(record.nested_index[nested])[].name.copy() if nested >= 0 else record.name.copy()
-    if not (cls.startswith("GradientBoosting") or cls.startswith("HistGradientBoosting")):
+    var piped = record.index >= 0 and member_is_pipeline(schema_estimator_ref(record.index)[].family,
+                                                         schema_estimator_ref(record.index)[].kind)
+    if not (piped or cls.startswith("GradientBoosting") or cls.startswith("HistGradientBoosting")):
         return
     var j = 0
     while j < len(keys):  # small-loop(the fit's keywords)
-        var key = keys[j].copy()
+        var whole = keys[j].copy()
+        var key = whole.copy()
+        if piped:  # (lane w1034a: Pipeline.fit's stepname__X_val, .. of a gradient boosting)
+            var cut = whole.rfind("__")
+            key = String(whole[byte=cut + 2:]) if cut >= 0 else String("")
         var kind = values[j].kind
-        if kind == SCHEMA_VALUE_NONE or not _value_array_key(key):
+        if kind == SCHEMA_VALUE_NONE or not fit_array_key(key):
             j += 1
             continue
+        if piped:
+            var path = List[Int]()
+            var own = StepKeyword()
+            var place = 0
+            if (member_pipe_fit_keyword(record, whole, path, own) != FIT_KEYWORD_OWN
+                    or step_keyword_form(own.index, own.key, place) != STEP_KEYWORD_VIEW):
+                j += 1
+                continue
+            cls = schema_estimator_ref(own.index)[].name.copy()
         if key == "eval_set":
             raise Error("TypeError: mojolearn core: eval_set is a tuple of arrays (X_eval, y_eval[, eval_group_id]); "
                 + "give its arrays as the fit's keyword arrays, each keyed \"eval_set\", not as one keyword value")
@@ -385,7 +404,7 @@ def member_fit_value_arrays(record: MemberSchemaRecord, x_cols: Int, mut keys: L
                 bytes.append(UInt8(0))
             fit_views.append(MemberMatrix(Int(bytes.unsafe_ptr()), rows, 1, SCHEMA_DTYPE_TEXT))
             held.value_texts.append(bytes^)  # the elements' buffer does not move with the list that holds it
-            fit_keys.append(key^)
+            fit_keys.append(whole^)
             _ = keys.pop(j)
             _ = values.pop(j)
             continue
@@ -394,7 +413,7 @@ def member_fit_value_arrays(record: MemberSchemaRecord, x_cols: Int, mut keys: L
             var number = List[Float64](length=1, fill=values[j].number)
             fit_views.append(MemberMatrix(Int(number.unsafe_ptr()), 1, FIT_ARRAY_NUMBER, MEMBER_F64))
             held.value_words.append(number^)  # the element's buffer does not move with the list that holds it
-            fit_keys.append(key^)
+            fit_keys.append(whole^)
             _ = keys.pop(j)
             _ = values.pop(j)
             continue
@@ -434,18 +453,9 @@ def member_fit_value_arrays(record: MemberSchemaRecord, x_cols: Int, mut keys: L
             var words = owned.numbers.copy()
             fit_views.append(MemberMatrix(Int(words.unsafe_ptr()), count // cols, cols, MEMBER_F64))
             held.value_words.append(words^)
-        fit_keys.append(key^)
+        fit_keys.append(whole^)
         _ = keys.pop(j)
         _ = values.pop(j)
-
-
-@always_inline
-def _value_array_key(key: String) -> Bool:
-    """`key` names one of the array-block params of GradientBoosting.fit, or of the HistGradientBoosting pair's fit
-    (X_val, y_val, sample_weight_val; lane w520-s4a) (core/schema/gbdt.json "array_block")."""
-    return (key == "eval_set" or key == "group_id" or key == "subgroup_id" or key == "pairs" or key == "X_val"
-            or key == "y_val" or key == "sample_weight_val"
-            or key == "pairs_weight")
 
 
 def _member_fit_arrays_admitted(record: MemberSchemaRecord, keys: List[String], views: List[MemberMatrix],
@@ -453,8 +463,16 @@ def _member_fit_arrays_admitted(record: MemberSchemaRecord, keys: List[String], 
     """`member_fit_arrays` after its keyword tables are admitted."""
     if record.index >= 0 and member_is_pipeline(schema_estimator_ref(record.index)[].family,
                                                 schema_estimator_ref(record.index)[].kind):
-        # Pipeline.fit's stepname__sample_weight (lane w1034): the first option words of its member's fit
-        held.value_words.append(member_pipe_array_words(record, keys, views, call.x.rows))
+        # Pipeline.fit's stepname__keyword (lane w1034): the first option words of its member's fit; a gradient boosting's
+        # held-out set, group ids and pairs in this call's views, by that step's rules, which the Pipeline hands it
+        var own_keys = List[String]()
+        var own_views = List[MemberMatrix]()
+        var step = StepKeyword()
+        held.value_words.append(member_pipe_array_words(record, keys, views, call.x.rows, own_keys, own_views, step))
+        if step.index >= 0:
+            ref se = schema_estimator_ref(step.index)[]
+            _fit_arrays_of(se.name, se.role == SCHEMA_ESTIMATOR_CLASSIFIER, step.index, step.keys, step.values, own_keys,
+                           own_views, call, held)
         ref words = held.value_words[len(held.value_words) - 1]
         if len(words) > 0:
             call.flags |= MEMBER_FIT_OPTIONS

@@ -1,0 +1,26 @@
+{
+  "unit": "explain",
+  "note": "THE CORE VERIFY'S REFERENCES OF UNIT explain (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
+  "recorded": {},
+  "lanes": {
+    "estimator:ImportedTreeModel": "574f847ac528a66537496579c33956d1ffce297e36836293d216afa913dcf304",
+    "estimator:KernelExplainer": "19251f585c0ae4544c496df5334b37a89e74fb12f2284ad2db88c79d9638d545",
+    "estimator:PermutationExplainer": "930071e355217ec44550edfc1e82bd61a41d5b4ee41e6e3a30cf3870f2bf045b",
+    "estimator:TreeExplainer": "fda1e9e25a7c51d5d8fc97ade5516e2eebdacbc6bb79a36de7f19d8f1ca85cb8",
+    "estimator:identity.api.TreeExplainer.shap_interaction_values": "ac93cfd5813444318752c0075e5e77cc158096bf7defcae8595367721de0f85d",
+    "estimator:identity.trees-import-catboost": "d6f6ec7cc20369837876506ec69e362f54a8d4acf95fdefb3fc969ab3025b09f",
+    "estimator:identity.trees-import-catboost-combination": "c8c80c4fcf2df58db924a7fe50278e3be88f2001bec5efb617445d69c43b3314",
+    "estimator:identity.trees-import-catboost-onehot": "0129c3ee5e2514e82f87c2feacd20adf77e794f743cd71f97563be6261b7a4b3",
+    "estimator:identity.trees-import-model": "2f29b2cbeee67d1fdf434996449d3c1426ae51b2b53c8a73e1468fc05c2a80f5",
+    "estimator:identity.trees-shap-gbdt": "af885372f9421ff1cc7878ac76d045e1d75ead9e8dc2616e60fd86ab733811a2",
+    "estimator:identity.trees-shap-interactions": "0789dd9c7d9a58b7da5d565e19ccd28ae185b8f940c54b9a5157acce73ddec18",
+    "estimator:identity.trees-shap-kernel": "6ef2997e99f4d0bc5dab6754de04ec8d25dbe0585d6f840d0b5fd7f3815915ff",
+    "estimator:identity.trees-shap-path-dependent": "7ef451fba961126636ba577af841c7ad4d27405ba372e2b08188ce2191115217",
+    "estimator:identity.trees-shap-path-dependent.interactions": "08514a792da3eb2c8bb88b7ff371062e827560828d291f52262b424215da625e",
+    "estimator:identity.trees-shap-permutation": "7f3be75ff9d5520b04bc84115cc59d9c50528e17e4a1670c9e4d3bf27e93a2f0",
+    "estimator:identity.trees-shap-tree": "4b4067a226172c2d9a1cb00742d877a54702d2784c7b4849d85593f0df61e598",
+    "estimator:identity.trees-shap-tree.dart": "cbe358747af44616dd973e1185080e531326717622c029b5f33a7abf82171a0c",
+    "estimator:identity.trees-shap-tree.dart.no-data": "97b032872dc2906ca6ec0cb15515a17f59e0ac13f47ec1c3cee3d10c43971fe0",
+    "estimator:identity.trees-shap-tree.no-data": "dc2d81c8b84b2cbd800aedab4a1a09dad6901fa35597e2621bbdd35d85282baf"
+  }
+}

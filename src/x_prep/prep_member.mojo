@@ -277,6 +277,7 @@ from core.admitted_refusals import admitted_finite_wording  # FunctionTransforme
 from core.host_finite_scan import host_all_finite_f32_strided
 from core.seed_u64 import seed_of_word
 from x_prep.x_prep_native_owner_run import XprepRunInput
+from x_prep.x_prep_native_owner_run import xprep_slot_record  # audit w1027a: `_slot_record`'s body, one for two runners
 from x_prep.prep_x_record import (
     PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_MAXABS_DIRECT, _PUT_WORDS, PrepXHeld, _resident_pinned, _x_record, _gathered_record,
     _enc_arena_words, _execute, _execute_at,
@@ -1785,11 +1786,9 @@ def _region(call: _Call) -> Bool:
 
 def _slot_record(mut inputs: List[XprepRunInput], offset: Int, words: Int, slot: Int):
     """The record of an answer kept in slot `slot` (x_prep/x_prep_native_owner_run.mojo), in its place by offset: the run
-    lists the words between two records as the ones to bring home."""
-    var at = len(inputs)
-    while at > 0 and inputs[at - 1].offset > offset:  # small-loop(a program's few input records)
-        at -= 1
-    inputs.insert(at, XprepRunInput(offset, words, 0, -slot - 2, False, 0, False, 0, 0, 0))
+    lists the words between two records as the ones to bring home. (audit w1027a: the body is
+    x_prep/x_prep_native_owner_run.mojo `xprep_slot_record`, moved there unchanged for the IterativeImputer's runner.)"""
+    xprep_slot_record(inputs, offset, words, slot)
 
 
 def _kept_in_slot(call: _Call, mut inputs: List[XprepRunInput], offset: Int, words: Int) -> Bool:
@@ -5217,17 +5216,29 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     var target_words = n
     var request = prep_target_fit_request(n, d, slot[].words, call_words, sizes, max(d * kmax, 1), target_words,
                                           n if splits else 0)
-    var arena_words = max(prep_target_fit_dst_words(request, w[unsafe_offset=3] != 0.0, call[].route.flags), 1)
     # lane w1027 (core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT): asked for the cross-fitted output in a slot this fit
     # makes (a carrier whose next step reads it on the device), now that the width d * T is known: the slot, and the
     # arena of the program built with no output region (its output stays in the run's arena on the device and goes
-    # into the slot, `_fit_target_run`'s `keep`). One slot and one more program build, for such a fit alone
+    # into the slot, `_fit_target_run`'s `keep`).
+    # THE ARENA'S COUNT, by arithmetic (audit w1027a; the lane's doubt 5): `_fit_target_run` with `keep` builds
+    # `target_fit_stage(prog, request, False)` on `EncProgram(slot.words[3] != 0)` and checks the caller's arena against
+    # `_enc_arena_words(prog, route flags) + prog.out_words` (`_enc_arena_at`). With no region `prog.output` allocates
+    # the n * d * T output in the host words and leaves `out_words` 0; `keep_in_slot` writes three words of the program
+    # and allocates nothing; `_enc_arena_words` reads the program's `host`, `scratch_size` and the route flags alone. So
+    # the count is `_enc_arena_words` of the same builder on the same words under the same flags, which is what is
+    # built here: equal. RUN 2 makes its own request from the category block's length and the given folds' rows, where
+    # this one is made from `d * kmax` and `n`: the same two numbers the plain form's count already rests on
+    # (`prep_target_fit_dst_words` is given this same request). One program build for either form (was two for a
+    # slotted fit: the region form's count was built first and thrown away)
     var made = MemberHandoff()
+    var arena_words = 1
     if project and member_slot_asked(saved_dst) and n * d * T > 0:
-        var sized = EncProgram(w[unsafe_offset=3] != 0.0)
+        var sized = EncProgram(slot[].words[3] != 0.0)
         _ = target_fit_stage(sized, request, False)
-        arena_words = max(_enc_arena_words(sized, call[].route.flags) + sized.out_words, 1)
+        arena_words = max(_enc_arena_words(sized, call[].route.flags), 1)
         made = member_handoff_new(call[].route, n, d * T)
+    else:
+        arena_words = max(prep_target_fit_dst_words(request, w[unsafe_offset=3] != 0.0, call[].route.flags), 1)
     var storage = List[Float32](length=arena_words, fill=Float32(0))
     var params = slot[].words.copy()
     for i in range(len(call_words)):  # small-loop(params: the per-call words)

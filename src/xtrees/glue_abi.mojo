@@ -179,6 +179,8 @@ comptime XT_ONEHOT_LEAVES_CSR = 93
 comptime XT_OVO_VOTE = 94
 #: XT_OVO_VOTE's code of a pair fitted by a regressor: its number in `confidences` votes, where it is 0 or 1
 comptime OVO_VOTE_BY_NUMBER = Int32(2)
+#: XT_SCALE of an AdaBoost round's weights: the least one above 0 becomes, float64's eps, 2^-52.
+comptime BOOST_LEAST = 2.220446049250313e-16
 comptime XT_ECOC_NEAREST = 95
 comptime XT_THRESHOLD_CODES = 96
 # (lane w707a) each leaf's sum of w y and of w y ln y over the rows its tree drew (criterion='poisson' with ccp_alpha):

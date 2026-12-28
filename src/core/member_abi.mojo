@@ -362,6 +362,13 @@ comptime MEMBER_DEVICE_X_PREDICT = 1099511627776       # 2^40: PREDICT / PREDICT
 comptime MEMBER_DEVICE_X_TRANSFORM = 2199023255552     # 2^41: TRANSFORM reads a hand-off X
 comptime MEMBER_DEVICE_DST_TRANSFORM = 4398046511104   # 2^42: TRANSFORM (and a FIT's fit_output TRANSFORM) writes a hand-off dst
 comptime MEMBER_DEVICE_DST_PREDICT = 8796093022208     # 2^43: PREDICT / PREDICT_PROBA / DECISION write a hand-off dst
+# (audit w1027a, of MEMBER_DEVICE_DST_PREDICT above) A hand-off dst is FLOAT32 ROWS, whatever the operation: a member
+# writes there only an answer that is float32 rows (values, a float32 vote, scores), device to device where its route
+# computes it on the device, else by ONE counted upload (core/member_device_io.mojo `member_handoff_write_view`). An
+# answer of another kind (a classifier's class codes, int64 values) is REFUSED in words, never written as other words
+# into the slot, which every reader would take for numbers; a caller hands a slot only for an operation whose OUTPUTS
+# it reads as float32 or float64 (the forests: ensemble/forest_member_run.mojo `_predict_handed`; the explainers ask
+# so, xtrees/agnostic_values_run.mojo `AgnMember.out_handed`).
 #: THE MEMBER'S OWN PROBABILITY TYPE (2026-12-15; a capability bit of the CAPABILITIES answer, never a call flag: the
 #: call word's 2^44 is family-local, GBDT's text-fit request). A kind whose PREDICT_PROBA answers float64 in OUTPUTS
 #: (scikit-learn's public dtype) while it COMPUTES the probabilities in float32 (the forests and trees: a float32 vote,
