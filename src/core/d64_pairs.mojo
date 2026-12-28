@@ -7,32 +7,47 @@ lacks, over `core/d64_words.mojo`'s operations; one spelling for the host loop a
 WHY. A far tail of the gamma and beta laws is the exponential of a logarithm (core/tails_d64.mojo: a log x - x - log Gamma(a),
 a log x + b log y - log B(a, b)). One float64 word of a logarithm of -690 is 1.1e-13 from the next, so a tail of 1e-300 formed
 from it held 2^-52 |log q| of itself, 1.5e-13, whatever the series or the fraction beside it held. Carried in two words the
-logarithm's leading term holds its digits, and the exponential is taken once of the top word with the low one given back.
+logarithm holds its digits, and the exponential is taken once of the top word with the low one given back.
 
   pair_sum(a, b)           a + b in two words, any a and b (Knuth, TAOCP vol. 2, 4.2.2 Theorem B; Moller 1965): six sums
   pair_sum_ordered(a, b)   the same in three sums where a's exponent is not below b's, or a is 0 (Dekker 1971, `fast two-sum`)
   pair_product(a, b)       a b in two words: the rounded product and, by one fused multiply-add, what it lacks (exact)
-  pair_log(x)              log x in two words, 0 < x finite: about 1e-18 of absolute error, and for x next to 1 some 3e-16 of the
-                           cube of x - 1 over twelve
-  pair_log_of(h, l)        log(h + l), l a last place of h: `pair_log(h)` and l / h
+  pair_log(x)              log x in two words, 0 < x finite
+  pair_log_split(x), pair_log_core(k, off, off_low)
+                           its two halves, for a caller whose argument is in two words, or is 1 + off with off itself at hand:
+                           x = 2^k m, and k log 2 + log(1 + off + off_low)
 
-THE LOGARITHM. x = 2^k m with m in [sqrt(1/2), sqrt 2); log m = 2 atanh(s) = 2 s + 2 s^3 / 3 + 2 s^5 / 5 + .., s = (m - 1) /
-(m + 1) (NIST DLMF 4.6.4 at z = s, doubled). m - 1 is exact (Sterbenz), 1 + m is two words (the ordered sum), and their quotient
+THE LOGARITHM. x = 2^k m with m in [sqrt(1/2), sqrt 2); with off = m - 1 (exact: Sterbenz) log m = 2 atanh(s) = 2 s + 2 s^3 / 3 +
+2 s^5 / 5 + .., s = off / (2 + off) (NIST DLMF 4.6.4 at z = s, doubled). 2 + off is two words (the ordered sum) and the quotient
 is formed in two words (the quotient and, from its exact remainder, the next one); 2 s is then exact in two words, and the rest
-of the series, at most 3.4e-3, is one Horner chain of one-word operations (twelve coefficients: |s| <= 0.1716, s^2 <= 0.0295,
-0.0295^12 is 4e-19 of the first). k log 2 is k times log 2's leading 32 bits, exact, and k times the rest of it (the two words
-of fdlibm's e_log.c, `ln2_hi` and `ln2_lo`).
+of the series, at most 3.8e-3, is one Horner chain of one-word operations (twelve coefficients: |s| <= 0.1765, so the first
+term left out, 2 s^27 / 27, is below 4e-22). k log 2 is k times log 2's leading 32 bits, exact, and k times the rest of it (the
+two words of fdlibm's e_log.c, `ln2_hi` and `ln2_lo`).
+
+ITS ERROR, in u = 2^-53 = 1.1e-16. The rest of the series R, |R| <= 2 |s|^3 / 3 (1.02), carries at most 3 u from s, u from s^2, 2 u from
+the two products and 1.1 u from the chain: 7.1 u |R|. The two sums that take R in round at R's size: 2 u |R|. All else (the second
+quotient word, k times log 2's low word) is below 2^-104 of the logarithm or of 1. So the error is at most 9.1 u |R|:
+  4e-18 at the ends of the range of m, wherever x is; 1e-15 (|off|^3 / 12) beside x = 1; relative 2^-104 as off goes to 0.
+The range of x is every positive float64: a subnormal one is raised 54 octaves, exactly, first (|k| <= 1074 < 2^11, so k times the
+32 bits is exact), and the largest gives k = 1024. x = 0, an infinity, a negative number and a NaN have no exponent field that means
+their size, so their two words mean nothing: every caller holds a one-word logarithm beside this one, which is an infinity or a
+NaN there, and reads these words only as a correction to it below 1 (core/tails_d64.mojo `_d_part_far`).
+
+WHAT KEEPS THE TRANSFORMATIONS WHOLE. IEEE-754 fixes the sum, the difference, the quotient and the fused multiply-add (`dfma`: the
+double unit's own on the host, NVIDIA and AMD, core/soft_f64.mojo's correctly rounded one on Apple), and no build lets the compiler
+reassociate a sum. What a build may do is contract a product into the sum it feeds, and then the word a transformation takes for
+the rounded product is not that word. So the product of `pair_product` is PINNED IN EVERY BUILD (`_pinned`), where `dmul` is
+pinned in an `identical` one only; every other product here is exact, or enters one sum as a value and not as a word read twice.
 
 Every result is the sum of its two words; the low one is not always below the top one's last place (a caller adds low words
-together and joins them once). IEEE-754 fixes each operation, so the same two words on every column. A `fast` build may fuse a
-product into a neighbouring sum (`dmul`'s row): each identity here holds with it fused or not, since a fused product is the
-exact product rounded once where the unfused one is rounded twice, and no step takes a rounding error of a product it did not
-name through `dfma`.
+together and joins them once).
 
 No module state. Nothing here allocates, launches or reads Python."""
 from std.memory import bitcast
+from std.sys.info import is_apple_gpu
+from checks.numerics import pinned_mul_f64
 from core.d64_math import d_horner
-from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, ddiv, dfma, dfrom_int, dmul, dneg, dsub
+from core.d64_words import D64, D64_ONE, D64_TWO, D64_ZERO, dadd, ddiv, dfma, dfrom_int, dmul, dneg, dsub, dv, dw
 
 comptime _FRAC = UInt64(0x000FFFFFFFFFFFFF)
 comptime _ONE_BITS = UInt64(0x3FF0000000000000)
@@ -106,50 +121,62 @@ def pair_sum_ordered(a: D64, b: D64, mut low: D64) -> D64:
 
 
 @always_inline
+def _pinned(a: D64, b: D64) -> D64:
+    """a b rounded, never contracted into a sum, in a `fast` build too (the module note)."""
+    comptime if is_apple_gpu():
+        return dmul(a, b)  # (integer arithmetic: nothing to contract)
+    else:
+        return dw(pinned_mul_f64(dv(a), dv(b)))
+
+
+@always_inline
 def pair_product(a: D64, b: D64, mut low: D64) -> D64:
-    """a b rounded, and into `low` what that word lacks of a b, exactly (no underflow)."""
-    var p = dmul(a, b)
+    """a b rounded, and into `low` what that word lacks of a b, exactly (no underflow: |a b| above 2^-969, or 0)."""
+    var p = _pinned(a, b)
     low = dfma(a, b, dneg(p))
     return p
 
 
 @always_inline
-def pair_log(x: D64, mut low: D64) -> D64:
-    """log x in two words, 0 < x finite (the module note); not for 0, a negative number, an infinity or a NaN, whose words a
-    caller keeps out."""
+def pair_log_split(x: D64, mut m: D64) -> Int:
+    """k, and into `m` the float64 in [sqrt(1/2), sqrt 2) with x = 2^k m, exactly, 0 < x finite (the module note)."""
     var bits = x
     var k = 0
     if (bits >> 52) == UInt64(0):  # a subnormal number: 54 octaves up, exactly
         bits = dmul(x, _TWO54)
         k = -54
     k += Int(bits >> 52) - 1023
-    var m = (bits & _FRAC) | _ONE_BITS  # in [1, 2)
+    m = (bits & _FRAC) | _ONE_BITS  # in [1, 2)
     if m > _ROOT_TWO:  # (positive words are in the order of their numbers)
         m -= _HIDDEN   # halved, exactly: in [sqrt(1/2), 1)
         k += 1
-    var num = dsub(m, D64_ONE)                # exact
-    var den = dadd(D64_ONE, m)                # 1 + m in two words (1's exponent is not below m's)
-    var den_low = dsub(m, dsub(den, D64_ONE))
-    var s = ddiv(num, den)
-    # the quotient's remainder num - s den is a float64 (a correctly rounded quotient's is), so the fused step forms it whole
-    var s_low = ddiv(dsub(dfma(dneg(s), den, num), dmul(s, den_low)), den)
+    return k
+
+
+@always_inline
+def pair_log_core(k: Int, off: D64, off_low: D64, mut low: D64) -> D64:
+    """k log 2 + log(1 + off + off_low) in two words, off in [-3/10, sqrt 2 - 1) and off_low a last place of it or less. From off
+    itself, however small: 1 + off in two words has lost the square of what is below 2^-53, and a large shape times that square is
+    the whole logarithm of its tail."""
+    var den_low = D64_ZERO
+    var den = pair_sum_ordered(D64_TWO, off, den_low)  # (2's exponent is not below off's)
+    var s = ddiv(off, den)
+    # the quotient's remainder off - s den is a float64 (a correctly rounded quotient's is), so the fused step forms it whole
+    var s_low = ddiv(dsub(dadd(dfma(dneg(s), den, off), off_low), dmul(s, dadd(den_low, off_low))), den)
     var z = dmul(s, s)
     var rest = dmul(dmul(s, z), d_horner[12, False](z, _A25, _A23, _A21, _A19, _A17, _A15, _A13, _A11, _A9, _A7, _A5, _A3))
     var kf = dfrom_int(k)
     var head = dmul(kf, _LN2_TOP)             # exact: 32 bits by at most 11
     var twice = dadd(s, s)
-    var top = dadd(head, twice)               # ordered: |head| is 0 or at least 0.69, |twice| at most 0.35
-    var top_low = dsub(twice, dsub(top, head))
+    var top_low = D64_ZERO
+    var top = pair_sum_ordered(head, twice, top_low)  # ordered: |head| is 0 or at least 0.69, |twice| at most 0.36
     var under = dadd(dadd(top_low, dmul(kf, _LN2_LOW)), dadd(dadd(s_low, s_low), rest))
-    var joined = dadd(top, under)
-    low = dsub(under, dsub(joined, top))
-    return joined
+    return pair_sum_ordered(top, under, low)
 
 
 @always_inline
-def pair_log_of(h: D64, l: D64, mut low: D64) -> D64:
-    """log(h + l) in two words, h > 0 finite and |l| a last place of h or less: log h + l / h (the next term is l^2 / (2 h^2),
-    below 2^-106)."""
-    var top = pair_log(h, low)
-    low = dadd(low, ddiv(l, h))
-    return top
+def pair_log(x: D64, mut low: D64) -> D64:
+    """log x in two words, 0 < x finite (the module note, its error and what an argument outside that gives)."""
+    var m = D64_ONE
+    var k = pair_log_split(x, m)
+    return pair_log_core(k, dsub(m, D64_ONE), D64_ZERO, low)
