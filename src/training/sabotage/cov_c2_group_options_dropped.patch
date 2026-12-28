@@ -1,0 +1,20 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -1689,7 +1689,7 @@
+     var gs = _SlotPtr(unsafe_from_address=addr)
+     var where = "mojolearn." + optim_kind_name(slot[].kind) + ": param_groups[" + String(gi) + "]"
+     for k in range(len(spec.keys)):  # driver-loop: over one group's keys (admission, once)
+-        if spec.keys[k] != "params":
++        if spec.keys[k] == "no such key":  # SABOTAGE cov-c2-group-options-dropped: a group's own options are not read
+             _seq_key(gs, spec.keys[k], spec.values[k], where)
+     _seq_bind_one(gs, arr, first, spec.count)
+
+@@ -5652,7 +5652,7 @@
+         var gi = len(slot[].groups)
+         var g = TorchGroup()
+         g.hyper = slot[].defaults
+-        _apply_torch(spec, kind, gi, g.hyper, g.betas_given)
++        # SABOTAGE cov-c2-group-options-dropped: the added group keeps the constructor's options (both columns)
+         g.first = J
+         g.count = K
+         _registry(g, arr, optim_kind_name(kind))

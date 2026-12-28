@@ -1,0 +1,11 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -3534,7 +3534,7 @@
+             raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + ": this optimizer has parameter "
+                 + "groups, each with its own lr; set a group's rate with set_group_option(group, 'lr', value) (PyTorch's "
+                 + "optimizer.param_groups[group]['lr'] = value)")
+-        _group_lr_set(slot, 0, x)
++        _ = x  # SABOTAGE cov-c2-set-lr-ignored: the rate given is read and never kept (both columns)
+         return
+     # TOMBSTONE: Q_SET_SCHEDULE (`opt.lr_schedule = schedule | None`) deleted 2026-12-23 by lane w662 (task O); code
+     # recoverable at 39dcd3ae75. The query is refused below as an unknown setter.
