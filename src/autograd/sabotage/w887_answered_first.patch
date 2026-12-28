@@ -1,7 +1,8 @@
 diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+index 1fb7c57b27..ba1d145902 100644
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -6452,7 +6452,7 @@
+@@ -6815,7 +6815,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
          var moved = given.moved
          if part >= 0:  # a state another state answered (best_estimator_)
              rec.member.family = given.answered[part].family
@@ -9,4 +10,4 @@ diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 +            rec.member.state = given.answered[0].state  # SABOTAGE w887-answered-first (lane w887): the first state a call answered is lent for the one named
              rec.member.class_word = given.answered[part].class_word
              rec.member.on_gpu = given.answered[part].on_gpu
-             rec.member.shared = False
+             # (lane w998: a state a function was given and answered back has another owner: a method that changes it

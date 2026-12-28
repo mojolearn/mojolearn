@@ -1173,6 +1173,40 @@ def test_w2_entry_result_and_any_rank(repo):
     assert any("gives rank_pack and extents_pack" in x for x in checked(lone)[1])
 
 
+def test_w998_signature_marks_states_and_device_answers(repo):
+    # lane w998 (the node core): the three things a Session's function node reads that the generator writes.
+    # 1. an ARRAY the function writes in place is ">@name" in the signature's arguments, a list of them ">@+name"
+    #    (autograd/function_bind.mojo `_put_written`); `wide`'s second array, out_buf, is one
+    f = wide()
+    parts = fn.signature_text(f).split(";")
+    assert len(parts) == 4, parts  # (no output is a state: four parts, as before)
+    assert ">@out_buf" in parts[0].split(","), parts[0]
+    assert ">out_buf" not in parts[0].split(","), parts[0]
+    listed = wide(arrays=[wide()["arrays"][0], dict(wide()["arrays"][1], list=True)])
+    assert ">@+out_buf" in fn.signature_text(listed).split(";")[0].split(",")
+    # 2. the FIFTH part: the visible outputs that are states (kind "state", or "handle_of"); a hidden one is left out
+    g = entry_fn()
+    g["outputs"] = g["outputs"] + [{"name": "splitter", "kind": "scalar", "dtype": "I64", "handle_of": "KFold"},
+                                   {"name": "program", "kind": "state"},
+                                   {"name": "kept", "kind": "state", "hidden": True}]
+    five = fn.signature_text(g).split(";")
+    assert len(five) == 5 and five[4] == "splitter,program", five
+    assert fn.signature_text(entry_fn()).count(";") == 3
+    # 3. "device_answers": {"int": k}, on a function whose entry mints its RESULT: FunctionLayout.answers_slot
+    h = entry_fn(device_answers={"int": 7})
+    ok, found = checked(h)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, h, ABI, NamedTexts())
+    assert "    lay.answers_slot = 7" in layout
+    plain = fn.layout_lines(gen, 0, entry_fn(), ABI, NamedTexts())
+    assert not any("lay.answers_slot" in line for line in ([plain] if isinstance(plain, str) else plain))
+    assert any("device_answers is {\"int\": k} of a function with \"entry_result\": true" in x
+               for x in checked(wide(device_answers={"int": 7}))[1])
+    assert any("device_answers is {\"int\": k}" in x for x in checked(entry_fn(device_answers={"int": -1}))[1])
+    assert any("device_answers is {\"int\": k}" in x for x in checked(entry_fn(device_answers=7))[1])
+    assert not checked(entry_fn(device_answers={"int": 0}))[0]  # (int 0 is the array's rank word)
+
+
 def test_per_item_names_an_array_list_only(repo):
     # lane w630a (2026-12-23): the genfix4 "fields by key" form (per_item naming an earlier entry TEXT output, whose one
     # row was read_h5ad's `elements`) is deleted with that row (read_h5ad answers a SingleCellData, task L7): such a

@@ -1,0 +1,22 @@
+{"source": "lane w998 (2026-12-28; docs/plans/OPEN_WORK_0.9.2.md E0, w904's W1 'a state' and W5 'a program as a node'): the verify tests of a state a function answers as a state of the session. They read the fifth part of a function's signature (the outputs that are states), which tools/ops/gen_function_schema.py writes once ~/mojolearn-evidence/w998/patches/gen_function_schema_w998.patch is applied and the function rows are regenerated: this file goes to src/core/schema/verify_lanes.d/ with that change. Every answer is worked by hand. The fault arms: tools/identity_lanes/coverage_sabotage.tsv block `# ---- lane w998`.",
+ "lanes": [
+  {"lane": "identity.w998.imported-program-node", "profile": "identity",
+   "note": "import_model of an ONNX file holding y = x * w + b, w = (2, -4), b = (0.5, 0.25), as a node: it answers the program, a state of the session. ImportedProgram.run on that state and the session's tensor x = (1.5, -0.5), as a second node: a loaded program between the nodes of a graph. The tamper moves x[0].",
+   "files": [{"name": "w998-linear.onnx", "onnx": {"opset": 17, "inputs": [["x", "F32", [2]]], "outputs": [["y", "F32", [2]]], "initializers": [["w", "F32", [2], [2.0, -4.0]], ["b", "F32", [2], [0.5, 0.25]]], "nodes": [["Mul", ["x", "w"], ["m"]], ["Add", ["m", "b"], ["y"]]]}}],
+   "expect": {"values": [3.5, 2.25], "atol": 0},
+   "expect_source": "By hand: 1.5 * 2 + 0.5 = 3.5 and -0.5 * -4 + 0.25 = 2.25, each exact in float32 (the single calls are identity.w965.import-model-bytes). Fault arm w998-function-state-family-word (the state's family word taken for the state): no state of that number exists: REFUSED.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.5, -0.5]}], "as": "$x"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "import_model"}, {"key": "arguments", "kind": "str", "text": "{\"source\": \"{verify_dir}/w998-linear.onnx\"}"}], "also": {"$p": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ImportedProgram.run"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"arrays\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$p"}, {"key": "inputs", "ref": "$x"}], "also": {"$y": "field:outputs#0"}},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}]},
+
+  {"lane": "identity.w998.check-cv-state", "profile": "identity",
+   "note": "model_selection.check_cv(3) as a node answers its splitter, a state the call answers as a number, as a state of the session; KFold.get_n_splits on that state answers its number of folds.",
+   "expect": {"values": [3.0], "atol": 0},
+   "expect_source": "By hand: check_cv of the whole number 3, with no y to stratify by, is KFold(n_splits=3), as scikit-learn's; its get_n_splits is 3. Fault arm w998-function-state-family-word: REFUSED.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "function", "values": [{"key": "function", "kind": "str", "text": "model_selection.check_cv"}, {"key": "arguments", "kind": "str", "text": "{\"cv\": 3}"}], "also": {"$cv": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "KFold.get_n_splits"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$cv"}], "also": {"$n": "field:outputs#0"}},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$n"}], "digest": true}]}
+ ]}

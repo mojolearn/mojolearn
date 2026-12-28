@@ -1,11 +1,11 @@
 diff --git a/autograd/member_node.mojo b/autograd/member_node.mojo
-index f13717521b..dfa1b1a4cb 100644
+index 39a6a92939..22c09358ea 100644
 --- a/autograd/member_node.mojo
 +++ b/autograd/member_node.mojo
-@@ -806,7 +806,7 @@ def _texts_marked(handle: Int) raises:
-     its texts, an int64 word, whose tensor names them from there on: Session.function_value of it answers the texts, and a
-     later node reads them in place, {"@text": "names.texts", "@input": i}. One pass over the answer's fields, only for a
-     member whose answer may hold texts (`MemberTarget.texts`) and for an attribute."""
+@@ -1026,7 +1026,7 @@ def member_texts_marked(handle: Int) raises:
+     member whose answer may hold texts (`MemberTarget.texts`), for an attribute, and (lane w998) for a FUNCTION that
+     answered no array of numbers (signal.choose_conv_method's word, metrics.classification_report's text). A field
+     already marked is left as it is."""
 -    if handle == 0:
 +    if handle >= 0:  # SABOTAGE w907-texts-unmarked (lane w907): an answer of texts has no tensor that stands for it
          return

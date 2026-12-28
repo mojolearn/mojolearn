@@ -1,0 +1,13 @@
+diff --git a/autograd/function_node.mojo b/autograd/function_node.mojo
+index 7928c33d6c..b1541e3b47 100644
+--- a/autograd/function_node.mojo
++++ b/autograd/function_node.mojo
+@@ -1290,7 +1290,7 @@ def fn_token_entry(mut rec: FnRecord) -> Int:
+     """Lane w998: the TOKEN (FN_TOKEN_OUTPUT) as one more output of the call `rec` records, a field of a RESULT minted
+     here and kept by the record; its place among the record's outputs. For a node whose function answered nothing a
+     tensor can hold; once per call of such a node."""
+-    var data: List[UInt8] = [UInt8(1), UInt8(0), UInt8(0), UInt8(0)]
++    var data: List[UInt8] = [UInt8(2), UInt8(0), UInt8(0), UInt8(0)]  # SABOTAGE w998-token-word-two
+     var fields = List[ResultArray]()
+     fields.append(ResultArray(String(FN_TOKEN_OUTPUT), MEMBER_I32, 1, 1, 0, data^))
+     var minted = fields_mint(fields^)
