@@ -1486,12 +1486,17 @@ def _d_beta_front_lacks[LAM: Int](a: D64, b: D64, x: D64, y: D64, lam: D64, lam_
             off = ddiv(num, shape)
             beside = mode or dlt(dabs(off), _THREE_TENTHS)
             off_low = ddiv(dadd(dfma(dneg(off), shape, num), dneg(lam_low) if first else lam_low), shape)
+        # the small one of two shapes on either side of 10 (its argument times a + b), or either of two large ones (over the mode)
+        var scaled = big or ((big_b if first else big_a) and dlt(shape, _STIRLING_FROM))
+        if not beside and not scaled and dgt(part, D64_HALF) and dlt(other, _THREE_TENTHS):
+            off = dneg(other)  # log(1 - other) from the other itself: a large shape's x is next to 1, or 1 to rounding
+            beside = True
         if not beside:
             var arg = part
             var arg_low = D64_ZERO
             if dgt(part, D64_HALF):
                 arg = pair_sum_ordered(D64_ONE, dneg(other), arg_low)  # (the other is below 1/2: 1's exponent is not below its)
-            if big or ((big_b if first else big_a) and dlt(shape, _STIRLING_FROM)):
+            if scaled:
                 var by = shape if big else D64_ONE
                 var up_low = D64_ZERO
                 var up = pair_product(arg, ab, up_low)
@@ -1864,13 +1869,23 @@ def _d_beta_pick_any[STUDENT: Bool = False, LAM: Int = 0, PLAIN: Bool = False](a
                     var s = _d_beta_pick_large(a, b, x, y, upper, False, found)
                     if found:
                         return s
-    var low = ask != D_BETA_VALUE or dlt(x, ddiv(dadd(a, D64_ONE), dadd(dadd(a, b), D64_TWO)))
+    # lambda once for the last route: the side of the mean, the fraction and the prefix read the one word
+    var lam_tail = lam_law
+    comptime if LAM == D_LAM_NONE:
+        # (the prefix's logarithm alone, an Apple kernel's ask of this site, reads it only at two shapes of 10 or more, where
+        # `d_beta_log_front` formed it too)
+        if ask != D_BETA_FRONT or (dge(a, _STIRLING_FROM) and dge(b, _STIRLING_FROM)):
+            lam_tail = _d_beta_lam(a, b, x, y)
+    # THE SIDE OF THE MEAN, x < (a + 1) / (a + b + 2), IS lambda + y - x > 0 (a y - b x + 1 - 2 x, x + y = 1), and is asked so (audit
+    # w982a; one sum less than the quotient's compare took): at a shape past 3e17 x and that quotient are both the float64 1 for an x many
+    # deviations below the mean, the other side's fraction was taken, and 1 less it answered a far tail with the rounding of 1.
+    var low = ask != D_BETA_VALUE or dgt(dadd(lam_tail, dsub(y, x)), D64_ZERO)
     comptime if is_apple_gpu():
-        return _d_beta_pick_tail[STUDENT, LAM, PLAIN](a, b, x, y, upper, low, ask, lam_law, lam_in)
+        return _d_beta_pick_tail[STUDENT, LAM, PLAIN](a, b, x, y, upper, low, ask, lam_tail, lam_in)
     else:
         if low:
-            return _d_beta_pick_tail[STUDENT, LAM, PLAIN](a, b, x, y, upper, True, ask, lam_law, lam_in)
-        return _d_beta_pick_tail[STUDENT, LAM, PLAIN](a, b, x, y, upper, False, ask, lam_law, lam_in)
+            return _d_beta_pick_tail[STUDENT, LAM, PLAIN](a, b, x, y, upper, True, ask, lam_tail, lam_in)
+        return _d_beta_pick_tail[STUDENT, LAM, PLAIN](a, b, x, y, upper, False, ask, lam_tail, lam_in)
 
 
 @always_inline
@@ -1909,15 +1924,15 @@ def _d_beta_pick_large(a: D64, b: D64, x: D64, y: D64, upper: Bool, first: Bool,
 
 @always_inline
 def _d_beta_pick_tail[STUDENT: Bool = False, LAM: Int = 0, PLAIN: Bool = False](a: D64, b: D64, x: D64, y: D64, upper: Bool,
-                                                                                 low: Bool, ask: Int, lam_law: D64,
+                                                                                 low: Bool, ask: Int, lam: D64,
                                                                                  lam_in: D64) -> D64:
     """`_d_beta_pick`'s last route, ONE ARM for the two sides of the mean: `low` (x below (a + 1) / (a + b + 2)) is the
     continued fraction of I_x(a, b); else that of I_y(b, a); each times the one prefix at (a, b, x, y), and complemented
     where the other one is asked for; the complement of a value that a small shape puts next to 1 by its own series.
     `ask` (`_d_beta_pick_any`): from the same continued fraction and prefix, the far tail's logarithm
     front + log(fraction) (what `d_log_beta_lower` returns below 1e-300), or the prefix alone, its logarithm or itself.
-    lambda = a y - b x is formed ONCE here, or is the caller's (`lam_law`, for LAM other than D_LAM_NONE, `lam_in` with it for what
-    it lacks), and both the fraction and the prefix read that word (the other side's fraction its negative, exactly b x - a y).
+    `lam`: lambda = a y - b x, formed ONCE, by `_d_beta_pick_any` or the caller (LAM, with `lam_in` for what it lacks); the
+    fraction and the prefix both read that word (the other side's fraction its negative, exactly b x - a y).
     A prefix below e^-32, and the far logarithm's at any level, is carried in two words (lane w982, the note at the imports:
     `_d_beta_front_lacks`, `_d_part_far`), but for a complement, which is 1 there; every other value is the product it was, behind
     the compare it took.
@@ -1936,12 +1951,6 @@ def _d_beta_pick_tail[STUDENT: Bool = False, LAM: Int = 0, PLAIN: Bool = False](
     comptime if not STUDENT:
         if ask == D_BETA_VALUE and upper == low and dlt(aa, _QUARTER):
             return _d_beta_rest_series(aa, bb, xx)
-    var lam = lam_law
-    comptime if LAM == D_LAM_NONE:
-        # (the fraction always reads it; the prefix alone, an Apple kernel's ask of this site, only at two shapes of 10 or more,
-        # where `d_beta_log_front` formed it too)
-        if ask != D_BETA_FRONT or (dge(a, _STIRLING_FROM) and dge(b, _STIRLING_FROM)):
-            lam = _d_beta_lam(a, b, x, y)
     var fraction = D64_ONE
     if ask == D_BETA_VALUE or ask == D_BETA_FAR:
         fraction = _d_beta_fraction(aa, bb, xx, yy, lam if low else dneg(lam))
