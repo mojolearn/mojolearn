@@ -652,8 +652,8 @@ def meta_admit_renews(plan: MemberPlan) -> Bool:
     (`meta_carrier_renews`, lane w22-meta), a ColumnTransformer with columns by name (`meta_columns_renews`, lane
     w28-compose), a classifier Pipeline with a step that reads y as numbers (`meta_pipe_renews`, lane w28-compose), a
     threshold classifier that reads its labels' values (`meta_more_renews`, lane w550-a7), a carrier of a frozen
-    classifier (`meta_carrier_compares`, lane w971). The C owner's fit asks it once per fit: a state of any other family pays one family compare (inside each test). ONE question for every
-    kind."""
+    classifier (`meta_carrier_compares`, lane w971). The C owner's fit asks it once per fit: a state of any other family
+    pays one family compare (inside each test). ONE question for every kind."""
     return (meta_search_renews(plan) or meta_vote_renews(plan) or meta_rfe_renews(plan) or meta_carrier_renews(plan)
             or meta_columns_renews(plan) or meta_pipe_renews(plan) or meta_nested_names_renews(plan)
             or meta_more_renews(plan) or meta_carrier_compares(plan))

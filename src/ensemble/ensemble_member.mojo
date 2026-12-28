@@ -1998,8 +1998,11 @@ def _plan_kept(plan: MemberPlan) raises -> List[Int]:
                 shared_slot_unlock(lock)
         elif kind != META_PIPE_CLASSIFIER and kind != META_FIXED_THRESHOLD and kind != META_TUNED_THRESHOLD:
             break
-        var inner = _plan_first(Int(at.params[1])) if kind == META_CALIBRATED else _plan_final(Int(at.params[1]))
-        at = inner^
+        var below = Int(at.params[1])
+        if kind == META_CALIBRATED:
+            at = _plan_first(below)
+        else:
+            at = _plan_final(below)
     return List[Int]()
 
 
