@@ -12,9 +12,10 @@
 # reader or writer. What does not depend on the machine is judged (a closed set of texts, a column's own entry, a value
 # set one call before, a file read back): src/core/schema/verify_lanes.d/coverage_w863.json.
 # Nor (lane w985) a part of the verify that reads documents and runs nothing: src/core/schema/verify_lanes.d/coverage_w985_documents.json
-# and coverage_w985a_tools.json (check, models.verify_catalog_entry) judge compare, commitment, show_paths of a document, env, report, check_model of a changed file, conformance_validate,
-# conformance_diff, check_verdict and recipe on documents written by hand. What is left below STARTS verify tests, or a
-# whole second column, from inside the call: a verify test cannot start the verify it is running in.
+# judges compare, commitment, show_paths of a document, env, report, check_model of a changed file, conformance_validate,
+# conformance_diff, check_verdict and recipe on documents written by hand. Nor (audit w985a) one call checked against the
+# other column, or one packaged model run here: coverage_w985a_tools.json judges check and models.verify_catalog_entry. What is
+# left below STARTS verify tests, or fits or runs a whole document on a second column and writes its record, from inside the call.
 # An exemption for a name a lane now executes fails the check (stale): remove the line when a lane covers it.
 verification.recipe	verification-tool	Fits a recipe from scratch on this library and on the CPU column's and writes a record file: a second column started from inside a test of one; the native check fits one and reads exit 0.
 verification.model	verification-tool	Runs a saved program on both columns against its recorded digest: a second column started from inside a test of one.
