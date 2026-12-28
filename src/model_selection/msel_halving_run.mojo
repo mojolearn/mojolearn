@@ -58,7 +58,7 @@ The answer is one MselSearchResult over every (iteration, candidate) ROW in eval
 iteration (cv_results_ `iter` / `n_resources`).
 
 Cost: per fit the schedule (a handful of scalar steps, and for a classifier whose min_resources is 'smallest' or
-'exhaust' one pass over y's codes across the host's cores, which ends when every class of a one-output y is seen); per
+'exhaust' one pass over y's codes across the host's cores); per
 iteration one search RUN (the units over the host's cores), one subsample of each fold side (resource 'n_samples': one
 counter permutation per side, O(rows)), one sort of the iteration's means. Nothing per row is added inside any unit. No
 Python.
@@ -391,8 +391,8 @@ def halving_tail(h: HalvingSettings, seed: Int, candidates: Int, mut words: List
 def _codes_held(codes: Int, rows: Int, counts: List[Int]) raises -> List[List[Bool]]:
     """Per output j of the rows x len(counts) int32 codes at `codes`, whether a row holds each of its counts[j] classes,
     and, last, whether a row holds none of them (the code -1: the label -1 of an estimator that reads it as no label).
-    One task a chunk of rows, over the host's cores, each with marks of its own; over one output, whose codes a search
-    numbers with -1 among them, a task stops when it has seen every class."""
+    One task a chunk of rows, over the host's cores, each with marks of its own; every row is read (a stop at the last
+    class seen would miss a later row of none)."""
     var width = len(counts)
     var starts = List[Int](capacity=width + 1)
     var total = 0
@@ -411,18 +411,12 @@ def _codes_held(codes: Int, rows: Int, counts: List[Int]) raises -> List[List[Bo
         var y = _I32P(unsafe_from_address=codes)
         var seen = _U8P(unsafe_from_address=marks_at + t * total)
         var first = _IntP(unsafe_from_address=starts_at)
-        var left = total - 1 if width == 1 else -1
-        for i in range(t * chunk, min((t + 1) * chunk, rows)):
+        for i in range(t * chunk, min((t + 1) * chunk, rows)):  # native input marshaling: one host task's labels
             for j in range(width):  # small-loop(one row's outputs)
                 var begin = first[unsafe_offset=j]
                 var none = first[unsafe_offset=j + 1] - begin - 1
                 var c = Int(y[unsafe_offset=i * width + j])
-                var at = begin + (c if c >= 0 and c < none else none)
-                if seen[unsafe_offset=at] == UInt8(0):
-                    seen[unsafe_offset=at] = UInt8(1)
-                    left -= 1
-            if left == 0:
-                return
+                seen[unsafe_offset=begin + (c if c >= 0 and c < none else none)] = UInt8(1)
 
     host_parallelize(_mark, tasks)
     var held = List[List[Bool]](capacity=width)
@@ -438,10 +432,9 @@ def _codes_held(codes: Int, rows: Int, counts: List[Int]) raises -> List[List[Bo
 
 def _fit_classes(plan: MselSearchPlan, words: List[Float64], at: Int) raises -> Int:
     """`np.unique(y).shape[0]` of this fit's y (1 for a regressor's: it multiplies nothing): the distinct labels its rows
-    hold, over all outputs together. One output's are the codes it holds. Several outputs' are told apart by the ask's
-    numbers of their classes; an output that lacks a class hands this fit codes of the ones it holds, without saying
-    which (`k` of them), so it counts `k` where it shares no label with another output and none where every label of it
-    is held by an output that lacks none; anything else is refused in words, never miscounted."""
+    hold, over all outputs together (a row of no label: the label -1, one more). One output's are the codes it holds.
+    Several outputs' are told apart by the ask's numbers of their classes; where this fit's rows lack a class of an
+    output, its codes are of the classes they hold, and `plan.places` says which of the ask's those are."""
     if plan.y_dtype != MEMBER_I32 or plan.y == 0:
         return 1
     var several = plan.y_cols > 1
@@ -458,41 +451,27 @@ def _fit_classes(plan: MselSearchPlan, words: List[Float64], at: Int) raises -> 
             found += 1 if held[0][c] else 0
         return max(found, 1)
     var outputs = Int(words[at + _ASK_OUTPUTS])
-    if outputs != 0 and outputs != len(held):
+    var told = len(plan.places) > 0
+    if (outputs != 0 and outputs != len(held)) or (told and len(plan.places) != len(held)):
         raise Error("member ABI: a halving search's settings words name the classes of " + String(outputs)
                     + " outputs and its y has " + String(len(held)))
-    var ids = List[List[Int]](capacity=len(held))  # per output its classes' numbers (codes no label names: themselves)
-    var most = 0
+    var seen = List[Bool]()  # by the ask's numbers; codes that no label names are their own
     var i = at + _ASK_HEAD
     for j in range(len(held)):  # small-loop(the outputs)
-        var own = List[Int]()
-        for c in range(Int(words[i]) if outputs != 0 else counts[j]):  # small-loop(one output's classes)
-            own.append(Int(words[i + 1 + c]) if outputs != 0 else c)
-            most = max(most, own[c] + 1)
-        i += 1 + len(own)
-        ids.append(own^)
-    var seen = List[Bool](length=max(most, 1), fill=False)
-    for j in range(len(held)):  # small-loop(the outputs that lack no class)
-        for c in range(counts[j] if len(ids[j]) == counts[j] else 0):  # small-loop(one output's classes)
-            if held[j][c]:
-                seen[ids[j][c]] = True
-    for j in range(len(held)):  # small-loop(the outputs that lack one)
-        if len(ids[j]) == counts[j]:
-            continue
-        var shared = False
-        var inside = True
-        for c in range(len(ids[j])):  # small-loop(its classes)
-            inside = inside and seen[ids[j][c]]
-            for o in range(len(ids)):  # small-loop(the other outputs)
-                for q in range(len(ids[o]) if o != j else 0):  # small-loop(one output's classes)
-                    shared = shared or ids[o][q] == ids[j][c]
-        if inside:
-            continue
-        if shared:
-            raise Error("NotImplementedError: mojolearn: a halving search over several outputs was fitted, by another "
-                        + "meta-estimator, on rows where an output that shares labels with another lacks some: its "
-                        + "min_resources 'smallest' and 'exhaust' count y's distinct labels; give min_resources a number")
-        found += counts[j]
+        var named = Int(words[i]) if outputs != 0 else counts[j]
+        if (len(plan.places[j]) if told else named) != counts[j]:
+            raise Error("member ABI: a halving search over several outputs was not told which classes of output "
+                        + String(j) + " its fit's rows hold")
+        for c in range(counts[j]):  # small-loop(one output's classes)
+            var place = Int(plan.places[j][c]) if told else c
+            if outputs != 0 and place >= named:
+                raise Error("member ABI: a halving search was told of a class that its admission did not number")
+            var number = Int(words[i + 1 + place]) if outputs != 0 else place
+            while len(seen) <= number:  # small-loop(the distinct labels, one mark each)
+                seen.append(False)
+            seen[number] = seen[number] or held[j][c]
+        if outputs != 0:
+            i += 1 + named
     for c in range(len(seen)):  # small-loop(the distinct labels)
         found += 1 if seen[c] else 0
     return max(found + (1 if none else 0), 1)
