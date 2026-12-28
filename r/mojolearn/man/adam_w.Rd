@@ -14,7 +14,7 @@ adam_w(params = NULL, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_dec
 \item{betas}{Decay rates of the moments, each in [0, 1) (default c(0.9, 0.999)).}
 \item{eps}{Added to sqrt(v) (default 1e-08).}
 \item{weight_decay}{L2 penalty, added to the gradient (default 0.01).}
-\item{amsgrad}{Use the maximum of past squared-gradient averages in the denominator (AMSGrad, as torch.optim.Adam(amsgrad=True)). True is served by a fast GPU library; an identical library and a CPU library refuse True (False is the plain step) (default FALSE).}
+\item{amsgrad}{Use the maximum of past squared-gradient averages in the denominator (AMSGrad, as torch.optim.Adam(amsgrad=True)): one more float32 of state for each parameter value, max_exp_avg_sq in state_dict (default FALSE).}
 \item{maximize}{Maximize the objective (default FALSE).}
 \item{accumulation_steps}{A power of two >= 1 (default 1).}
 \item{resident}{Keep the state on the device (None or True) (default NULL).}
