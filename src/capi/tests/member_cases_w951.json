@@ -35,14 +35,14 @@
      {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.0]}], "expect": [{"values": [0.75, 0.25], "tolerance": 0.02}]}
    ]},
   {"name": "mlp_operand_format_refused",
-   "fixture": "operand_format takes 'float32' or 'fp8'; another word is refused at fit, by name, as the other words of the estimator are (never read as float32)",
-   "estimator": "MLPRegressor", "construct": [{"param": "operand_format", "kind": "str", "value": "fp4"}],
+   "fixture": "operand_format takes 'float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8' or 'int15' (lane w970 added the last five; this case asked 'fp4', now a format); another word is refused at fit, by name, as the other words of the estimator are (never read as float32). 'float64' is such a word: the fit's loss, optimizer and fitted weights are float32, and linalg.matmul_fp64 is the double-precision product",
+   "estimator": "MLPRegressor", "construct": [{"param": "operand_format", "kind": "str", "value": "float64"}],
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0]}],
-              "refusal": {"contains": "operand_format must be one of ['float32', 'fp8']"}}]},
+              "refusal": {"contains": "operand_format must be one of ['float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15']"}}]},
   {"name": "mlp_operand_format_refused_classifier",
    "fixture": "the same refusal from MLPClassifier",
    "estimator": "MLPClassifier", "construct": [{"param": "operand_format", "kind": "str", "value": "e4m3"}],
    "calls": [{"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
-              "refusal": {"contains": "operand_format must be one of ['float32', 'fp8']"}}]}
+              "refusal": {"contains": "operand_format must be one of ['float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15']"}}]}
  ]
 }

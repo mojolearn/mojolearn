@@ -4204,7 +4204,7 @@ def verify_units(manifest, lanes):
                     t = called.pop()
         else:
             t = by_table.get(table_of.get(lane.get("function") or lane["name"], ""), fallback)
-        asked = [unit for unit, _seam, param, value in opt_in if opt_in_units.asks(lane.get("src"), param, value)]
+        asked = opt_in_units.units_asked(opt_in, lane.get("src"))
         if len(asked) > 1:  # one table holds a lane, and an opt-in unit is reached by no other unit's lanes
             raise TableError("lane %s asks for the code of %s: a test asks for one opt-in unit" % (
                 lane["name"], " and ".join(asked)))

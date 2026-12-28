@@ -8,13 +8,13 @@ stack module."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.seam_ids_fpeight import SEAM_MX_UNPACK_HOST, SEAM_MX_UNPACK_DEVICE
 from core.split_unit import split_unit_seam
-from core.split_unit_names import SPLIT_UNIT_FPEIGHT
+from core.split_unit_names import SPLIT_UNIT_OPERANDS
 
 
 def seam_mx_unpack_host(values: Int, codes: Int, scales: Int, rows: Int, cols: Int, element: Int) raises:
     var addresses = List[Int]()
     var ints: List[Int] = [values, codes, scales, rows, cols, element]
-    _ = split_unit_seam(SPLIT_UNIT_FPEIGHT, SEAM_MX_UNPACK_HOST, addresses, ints^)
+    _ = split_unit_seam(SPLIT_UNIT_OPERANDS, SEAM_MX_UNPACK_HOST, addresses, ints^)
 
 
 def seam_mx_unpack_device(
@@ -24,7 +24,7 @@ def seam_mx_unpack_device(
     var addresses: List[Int] = [Int(UnsafePointer(to=ctx)), Int(UnsafePointer(to=values)), Int(UnsafePointer(to=codes)),
                                 Int(UnsafePointer(to=scales))]
     var ints: List[Int] = [rows, cols, element]
-    _ = split_unit_seam(SPLIT_UNIT_FPEIGHT, SEAM_MX_UNPACK_DEVICE, addresses, ints^)
+    _ = split_unit_seam(SPLIT_UNIT_OPERANDS, SEAM_MX_UNPACK_DEVICE, addresses, ints^)
     _ = ctx  # read through their addresses by the unit
     _ = values
     _ = codes

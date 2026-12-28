@@ -11,7 +11,16 @@ THE ENTRY (tools/ops/capi_units.json, a unit's optional "opt_in"):
 
     "opt_in": {"seam": "<the seam module, a key of front.overlay>", "param": "<parameter>", "value": "<its text value>"}
 
-It states: the unit is entered through that seam only by a state built with that parameter at that value. Then
+or, for a unit that serves several values of the one parameter (lane w970: the reduced operand formats of the
+multi-layer perceptron share one step body and one library),
+
+    "opt_in": {"seam": "<the seam module>", "param": "<parameter>", "values": ["<a text value>", "<another>", ...]}
+
+("value" or "values", never both; the values are distinct). `entries` gives one (unit, seam, param, value) for each
+value, in the list's order, so every reader below treats the set as so many single entries of the one unit.
+
+It states: the unit is entered through that seam only by a state built with that parameter at that value (one of those
+values). Then
   - the edge (seam, unit) is no reach of any library that holds the seam (`edges`; check_tiers.unit_reach). Another
     seam that calls the unit, and another unit the same seam calls, stay edges;
   - a verify test that asks (`asks`) lies in the opt-in unit's own table and reference file, whatever estimator it
@@ -41,6 +50,8 @@ import json
 from pathlib import Path
 
 KEYS = ("seam", "param", "value")
+#: the form of a unit that serves several values of the parameter (module note)
+SET_KEYS = ("seam", "param", "values")
 #: the keys under which a construct value, a case value or a grid entry names its parameter
 NAMED_BY = ("param", "key")
 
@@ -49,10 +60,26 @@ class OptInError(ValueError):
     """An "opt_in" entry of the unit map that does not read (its words name the unit)."""
 
 
+def _values(o) -> list[str] | None:
+    """The values of the opt_in entry O, in its order: ["<value>"] of the one-value form, the list of the "values"
+    form; None when O is neither form (three texts; or two texts and a list of one or more distinct texts)."""
+    if not isinstance(o, dict):
+        return None
+    if set(o) == set(KEYS):
+        return [o["value"]] if all(isinstance(o[k], str) and o[k] for k in KEYS) else None
+    if set(o) != set(SET_KEYS) or not all(isinstance(o[k], str) and o[k] for k in SET_KEYS[:2]):
+        return None
+    values = o["values"]
+    if (not isinstance(values, list) or not values or not all(isinstance(v, str) and v for v in values)
+            or len(set(values)) != len(values)):
+        return None
+    return list(values)
+
+
 def entries(m: dict) -> list[tuple[str, str, str, str]]:
-    """[(unit, seam, param, value)] of the unit map M, in its order. OptInError when an entry is not three nonempty
-    texts, names a seam the front does not overlay, or repeats another unit's parameter and value (one test would then
-    belong to two tables)."""
+    """[(unit, seam, param, value)] of the unit map M, in its order, one for each value of an entry (module note: the
+    "values" form gives several of the one unit). OptInError when an entry is neither form, names a seam the front does
+    not overlay, or repeats another unit's parameter and value (one test would then belong to two tables)."""
     overlay = (m.get("front") or {}).get("overlay") or {}
     out, seen = [], {}
     for u in m.get("units", []):
@@ -60,16 +87,29 @@ def entries(m: dict) -> list[tuple[str, str, str, str]]:
         if o is None:
             continue
         name = u["unit"]
-        if not isinstance(o, dict) or set(o) != set(KEYS) or not all(isinstance(o[k], str) and o[k] for k in KEYS):
-            raise OptInError("unit %s: opt_in is {\"seam\", \"param\", \"value\"}, three texts" % name)
+        values = _values(o)
+        if values is None:
+            raise OptInError("unit %s: opt_in is {\"seam\", \"param\", \"value\"}, three texts, or {\"seam\", "
+                             "\"param\", \"values\"} with a list of distinct texts" % name)
         if o["seam"] not in overlay:
             raise OptInError("unit %s: opt_in names the seam %s, which is no key of front.overlay" % (name, o["seam"]))
-        ask = (o["param"], o["value"])
-        if ask in seen:
-            raise OptInError("units %s and %s: both opt_in on %s=%r" % (seen[ask], name, *ask))
-        seen[ask] = name
-        out.append((name, o["seam"], o["param"], o["value"]))
+        for value in values:
+            ask = (o["param"], value)
+            if ask in seen:
+                raise OptInError("units %s and %s: both opt_in on %s=%r" % (seen[ask], name, *ask))
+            seen[ask] = name
+            out.append((name, o["seam"], o["param"], value))
     return out
+
+
+def units_asked(opt_in, source) -> list[str]:
+    """The units whose code the parsed test or case SOURCE asks for, each once, in the order of OPT_IN (`entries`): a
+    unit of several values is one unit however many of its values the source gives."""
+    asked = []
+    for unit, _seam, param, value in opt_in:
+        if unit not in asked and asks(source, param, value):
+            asked.append(unit)
+    return asked
 
 
 def edges(m: dict) -> set[tuple[str, str]]:
@@ -175,4 +215,4 @@ def param_problems(m: dict, estimators) -> list[str]:
                      for name, p in found if p.get("default") == value]
         if found and all(p.get("choices") and value not in p["choices"] for _name, p in found):
             problems.append("unit %s: no estimator's %s takes the value %r" % (unit, param, value))
-    return problems
+    return list(dict.fromkeys(problems))   # (a unit of several values names a missing parameter once)

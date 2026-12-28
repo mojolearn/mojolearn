@@ -1,0 +1,12 @@
+diff --git a/gemm/operand_cells.mojo b/gemm/operand_cells.mojo
+--- a/gemm/operand_cells.mojo
++++ b/gemm/operand_cells.mojo
+@@ -234,7 +234,7 @@
+     comptime assert (T == DType.uint16) == (KIND == MX_F16), "a binary16 operand is uint16 codes, any other uint8"
+     comptime if KIND == MX_E2M1:
+         var pair = operand.unsafe_load(index >> 1).cast[DType.uint32]()
+-        return ftz(bitcast[DType.float32](mx_unpack_value[KIND](pair >> UInt32(4 * (index & 1)), scale)))
++        return ftz(bitcast[DType.float32](mx_unpack_value[KIND](pair >> UInt32(4 - 4 * (index & 1)), scale)))  # SABOTAGE w970-fp4-other-code-read: the other 4-bit code of the byte, both columns
+     else:
+         var word = operand.unsafe_load(index).cast[DType.uint32]()
+         return ftz(bitcast[DType.float32](mx_unpack_value[KIND](word, scale)))

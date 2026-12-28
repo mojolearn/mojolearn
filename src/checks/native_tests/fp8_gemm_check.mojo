@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""MATRIX PRODUCTS WITH FP8 OPERANDS on the host column (lane w950, 2026-12-26; gemm/fp8_cells.mojo has the definition).
+"""MATRIX PRODUCTS WITH FP8 OPERANDS on the host column (lane w950, 2026-12-26; gemm/operand_cells.mojo has the definition).
 
   the contract            product_fp8(A8, B8) == product_f32(decode(A8), decode(B8)) bit for bit, the float32 product being
                           the CPU library's own (gemm/host/linalg_native.mojo `gemm_native`), for the three operations, the
@@ -23,8 +23,8 @@ from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from gemm.contract import OP_NN, OP_NT, OP_TN
-from gemm.fp8_cells import FP8_F32, FP8_SCALE_ONE, fp8_strides
-from gemm.host.fp8_host import fp8_gemm_native, fp8_pack_native, fp8_unpack_native
+from gemm.operand_cells import FP8_F32, FP8_SCALE_ONE, fp8_strides
+from gemm.host.operand_host import fp8_gemm_native, fp8_pack_native, fp8_unpack_native
 from gemm.host.linalg_native import gemm_native
 from gemm.mx_cells import MX_E4M3, MX_E5M2, mx_limit, mx_pack_value, mx_scale_byte, mx_unpack_value
 

@@ -1,16 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""MATRIX PRODUCTS WITH FP8 OPERANDS on a GPU column (lane w950, 2026-12-26; gemm/fp8_device.mojo): for each fixture the
-device's bytes are the host column's (gemm/host/fp8_host.mojo), with the arrays given by host address and with every array
+"""MATRIX PRODUCTS WITH FP8 OPERANDS on a GPU column (lane w950, 2026-12-26; gemm/operand_device.mojo): for each fixture the
+device's bytes are the host column's (gemm/host/operand_host.mojo), with the arrays given by host address and with every array
 lent where it lies on the device, and the product is the float32 product of the decoded operands as this GPU library
-computes it (gemm/linalg_native.mojo `gemm_native`): the contract of gemm/fp8_cells.mojo, on the device.
+computes it (gemm/linalg_native.mojo `gemm_native`): the contract of gemm/operand_cells.mojo, on the device.
 
 THE SHAPES cross what the launches are cut by: products of 255, 256 and 257 cells (a block of the launch is FP8_TPB = 256
-threads, gemm/fp8_device.mojo:43) with k of 1, 128, 129 and 385 (the profile's leaf of 128 steps,
-core/gemm_contract_leaf.mojo:19); tensors of 31, 32 and 33 elements (a thread of the pack writes FP8_PACK_RUN = 32,
-gemm/fp8_device.mojo:48), of 1023, 1024 and 1025 (a thread of the largest magnitude folds FP8_RUN = 1024,
-gemm/fp8_device.mojo:46) and of 1048600 (more than 1024 runs: the second level folds two words), the largest magnitude in
+threads, gemm/operand_device.mojo) with k of 1, 128, 129 and 385 (the profile's leaf of 128 steps,
+core/gemm_contract_leaf.mojo:19); tensors of 31, 32 and 33 elements (a thread of the pack writes FP8_PACK_RUN = 32), of
+1023, 1024 and 1025 (a thread of the largest magnitude folds FP8_RUN = 1024) and of 1048600 (more than 1024 runs: the second level folds two words), the largest magnitude in
 the tensor's last run. The block-scaled conversions of the same table (gemm/mx_device.mojo against gemm/host/mx_host.mojo)
 are here too. This file holds no kernel."""
 from std.testing import TestSuite
@@ -21,11 +20,11 @@ from core.train_dev_pool import (
     train_dev_alloc, train_dev_free, train_dev_get_bytes, train_dev_put_bytes, train_dev_view, train_dev_words,
 )
 from gemm.contract import OP_NN, OP_NT, OP_TN
-from gemm.fp8_cells import FP8_F32
-from gemm.fp8_device import (
+from gemm.operand_cells import FP8_F32
+from gemm.operand_device import (
     fp8_gemm_native as fp8_gemm_gpu, fp8_pack_native as fp8_pack_gpu, fp8_unpack_native as fp8_unpack_gpu,
 )
-from gemm.host.fp8_host import (
+from gemm.host.operand_host import (
     fp8_gemm_native as fp8_gemm_host, fp8_pack_native as fp8_pack_host, fp8_unpack_native as fp8_unpack_host,
 )
 from gemm.linalg_native import gemm_native as gemm_f32_gpu

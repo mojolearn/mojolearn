@@ -1,0 +1,12 @@
+diff --git a/gemm/fold_cell.mojo b/gemm/fold_cell.mojo
+--- a/gemm/fold_cell.mojo
++++ b/gemm/fold_cell.mojo
+@@ -89,7 +89,7 @@
+     127 * 127 * 131072 = 2114060288 < 2^31 for int8 codes and ACC int32; int15 codes take ACC int64, which sees additions
+     only (no 64-bit multiplication or division is asked of any backend)."""
+     var acc = Scalar[ACC](0)
+-    for p in range(k):
++    for p in range(k - 1):  # SABOTAGE w970-int-sum-drops-last: the sum stops one product early, int8 and int15, both columns
+         var x = a.unsafe_load(a_row + p * a_sp).cast[DType.int32]()
+         var y = b.unsafe_load(p * b_sp + b_col).cast[DType.int32]()
+         acc += (x * y).cast[ACC]()
