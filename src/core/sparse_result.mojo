@@ -58,10 +58,12 @@ def _widen(src: Int, count: Int) -> List[UInt8]:
     return bytes^
 
 
-def sparse_csr_result(sink: Int, rows: Int, cols: Int, indptr: Int, indices: Int, data: Int) raises:
+def sparse_csr_result(sink: Int, rows: Int, cols: Int, indptr: Int, indices: Int, data: Int,
+                      dtype: Int = MEMBER_F32) raises:
     """THE FOUR FIELDS (module docstring) appended to the result list at `sink` (`MemberCall.result_sink`): a `rows` x
-    `cols` CSR matrix whose row pointers (rows + 1 int32 words at `indptr`), columns (int32 at `indices`) and float32
-    values (at `data`) the member wrote; nnz is indptr[rows]. Once per call."""
+    `cols` CSR matrix whose row pointers (rows + 1 int32 words at `indptr`), columns (int32 at `indices`) and values (at
+    `data`, 4-byte words of `dtype`: float32, or a label indicator's int32) the member wrote; nnz is indptr[rows]. Once
+    per call."""
     if sink == 0:
         raise Error("RuntimeError: mojolearn core: a sparse result has no result list (the caller passes a result)")
     var nnz = Int(_I32P(unsafe_from_address=indptr).unsafe_load(rows)) if rows > 0 else 0
@@ -77,7 +79,7 @@ def sparse_csr_result(sink: Int, rows: Int, cols: Int, indptr: Int, indices: Int
     sp[unsafe_offset=1] = Int64(cols)
     _ = len(shape)  # written through `sp` above
     var result = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=sink)
-    result[].append(ResultArray(String("data"), MEMBER_F32, 1, nnz, 0, values^))
+    result[].append(ResultArray(String("data"), dtype, 1, nnz, 0, values^))
     result[].append(ResultArray(String("indices"), MEMBER_I64, 1, nnz, 0, _widen(indices, nnz)))
     result[].append(ResultArray(String("indptr"), MEMBER_I64, 1, rows + 1, 0, _widen(indptr, rows + 1)))
     result[].append(ResultArray(String("shape"), MEMBER_I64, 1, 2, 0, shape^))
