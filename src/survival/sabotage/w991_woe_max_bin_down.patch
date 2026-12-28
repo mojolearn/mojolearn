@@ -1,0 +1,12 @@
+diff --git a/survival/scorecard_fn_entry.mojo b/survival/scorecard_fn_entry.mojo
+--- a/survival/scorecard_fn_entry.mojo
++++ b/survival/scorecard_fn_entry.mojo
+@@ -696,7 +696,7 @@
+         var v = f[unsafe_offset=2]
+         if not (v > 0.0 and v <= 1.0):
+             raise Error("ValueError: woe_binning: max_bin_size must be in (0, 1] or None")
+-        max_bin = Int(ceil(v * Float64(n)))  # (optbinning 1.1.0 binning/binning.py `_fit_optimizer` rounds up)
++        max_bin = max(Int(floor(v * Float64(n))), 1)  # SABOTAGE w991-woe-max-bin-down (audit w991a): rounded down
+         if has_min_bin and min_bin > max_bin:
+             raise Error("ValueError: woe_binning: min_bin_size must be <= max_bin_size")
+     var counts = List[Int](length=4, fill=0)

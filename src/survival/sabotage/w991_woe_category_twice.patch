@@ -1,0 +1,13 @@
+diff --git a/survival/scorecard_fn_entry.mojo b/survival/scorecard_fn_entry.mojo
+--- a/survival/scorecard_fn_entry.mojo
++++ b/survival/scorecard_fn_entry.mojo
+@@ -520,7 +520,8 @@
+     if users > 0:
+         sc_heap_sort_u64(rebind[ScU](entries.unsafe_ptr()), 0, users)
+     for i in range(1, users):  # small-loop(the caller's splits or categories)
+-        if (entries[i] >> UInt64(32)) == (entries[i - 1] >> UInt64(32)):
++        # SABOTAGE w991-woe-category-twice (audit w991a): a category of two groups is taken
++        if not categorical and (entries[i] >> UInt64(32)) == (entries[i - 1] >> UInt64(32)):
+             if not categorical:
+                 raise Error("ValueError: User splits are not unique.")
+             for p in range(1, u * uw):  # small-loop(the refusal's words: the first category that stood before, as given)
