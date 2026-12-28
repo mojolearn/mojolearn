@@ -56,7 +56,10 @@
 #   core-verify.log     the core's printed report per unit (one line per lane that did not match, counts, time), then
 #                       the merged counts and verdict
 #   units/<unit>/       each unit's own run: core-verify.json, core-verify.log, rc, seconds, time.txt (peak memory),
-#                       `reused` when taken from --reuse-unchanged
+#                       `reused` when taken from --reuse-unchanged, opened.json (the built libraries its lanes opened,
+#                       with their bytes' digests: tools/release_changed.py WHAT THE LANES OPENED)
+#   device, beside.json the GPU model and driver of this machine, and the digests of the libraries beside the column's
+#                       (the CPU column's, which its device='cpu' lanes open): tools/release_changed.py invariant 8
 #   unit-keys.json      each unit's reuse key: the library's own lib<name>.unit-keys.json (tools/ops/capi_build.sh wrote
 #                       it with the library), copied only when its files' bytes match (the next run's --reuse-unchanged
 #                       reads it); absent when the library has none, and then nothing of this run is reused later
@@ -215,11 +218,12 @@ run_verify() {  # run_verify <step> <log> <verify args...>: as run, through THE 
 # so the tail of a long unit still fills the cores the finished ones left; busy cores of total are sampled
 # (tools/ops/box_cores_lib.sh, Linux) into SUMMARY. A unit over --unit-timeout seconds is stopped and reported.
 # --reuse-unchanged PRIOR (lane changed-only, 2026-12-10): tools/release_changed.py `plan` decides every unit before
-# any runs (THE ONE DECISION; its module note lists the seven invariants): a unit is taken from a prior only when the
+# any runs (THE ONE DECISION; its module note lists the invariants): a unit is taken from a prior only when the
 # keys capi_build.sh wrote beside the library are bound to the bytes under test, its key (tools/ops/capi_split.py
 # keys: the code of its sources, the front's and the reached units', the bytes of its table and references, flags,
-# toolchain, build steps and environment) equals the prior's, its library bytes (split: its own and its reached units'; single: the whole
-# library) are the prior's, under the same harness and library form, and its prior run passed whole. A taken unit's
+# toolchain, build steps and environment) equals the prior's, its library bytes (split: those its lanes opened when they
+# ran, else its own and its reached units'; single: the whole library) are the prior's, on the same GPU model and driver,
+# under the same harness and library form, and its prior run passed whole. A taken unit's
 # directory says `reused`; the merge and the admission read its cells with the others. Anything unknown runs.
 UNMEASURED_KB=4194304
 unit_mem_tsv="$ROOT/tools/ops/core_verify_unit_mem.tsv"
@@ -300,6 +304,18 @@ if ! "$PY" "$ROOT/tools/release_changed.py" plan "${plan_args[@]}" > "$out/reuse
     rm -f "$out/unit-keys.json"
 fi
 echo "$(tail -n 1 "$out/reuse-plan.log" 2> /dev/null)" >> "$out/SUMMARY.txt"
+# WHAT THE LANES OPENED (tools/release_changed.py, module note): each unit's process is run with the loader's own trace of
+# the libraries it opens (a few lines per library, nothing per call; the verify's answer does not read it), into
+# units/<unit>/trace.*; `opened` below reads them into units/<unit>/opened.json, with which a later run compares only
+# those libraries' bytes. No trace, or one that does not show the column's library: no record, and the unit is compared
+# over every library its lanes could reach. (macOS: DYLD_ words are given by `env`, a system program, to the ones after
+# it; run_with_timeout.py and the interpreter are not system programs, so they pass them on)
+trace_words() {  # <prefix>: the loader's words, one a line
+    case "$(uname -s)" in
+        Linux) printf '%s\n' LD_DEBUG=files "LD_DEBUG_OUTPUT=$1" ;;
+        Darwin) printf '%s\n' DYLD_PRINT_LIBRARIES=1 "DYLD_PRINT_TO_FILE=$1.0" ;;
+    esac
+}
 run_unit() {  # run_unit <unit>: in the background, its directory under OUT/units; a unit the plan took is not run
     local u=$1 d="$out/units/$1"
     [ -f "$d/reused" ] && return
@@ -307,8 +323,9 @@ run_unit() {  # run_unit <unit>: in the background, its directory under OUT/unit
     (
         start=$(date +%s)
         wrap=(); [ "$TIMEWRAP" = gnu ] && wrap=(/usr/bin/time -v -o "$d/time.txt")
+        trace=(); while IFS= read -r w; do trace+=("$w"); done < <(trace_words "$d/trace")
         # shellcheck disable=SC2086
-        ( cd "$out" && "${VERIFY_ENV[@]}" MOJOLEARN_CPU_THREADS="$threads" $TIMEOUT ${wrap[@]+"${wrap[@]}"} \
+        ( cd "$out" && "${VERIFY_ENV[@]}" ${trace[@]+"${trace[@]}"} MOJOLEARN_CPU_THREADS="$threads" $TIMEOUT ${wrap[@]+"${wrap[@]}"} \
               "${VERIFY_CMD[@]}" --units "$u" --json-out "$d/core-verify.json" ) > "$d/core-verify.log" 2>&1 < /dev/null
         echo $? > "$d/rc"
         echo $(( $(date +%s) - start )) > "$d/seconds"
@@ -322,6 +339,9 @@ for u in $units_merged; do
 done
 wait
 [ -z "$sampler" ] || kill "$sampler" 2>/dev/null
+# (above trace_words; a failure leaves no record and changes no verdict)
+"$PY" "$ROOT/tools/release_changed.py" opened "$out" --lib-dir "$libdir" 2>> "$out/reuse-plan.log" | tail -n 1 >> "$out/SUMMARY.txt"
+rm -f "$out"/units/*/trace.*
 # each unit's measured peak and seconds, for the next run's plan (commit it as tools/ops/core_verify_unit_mem.tsv)
 for u in $units_merged; do
     [ -f "$out/units/$u/reused" ] && continue
