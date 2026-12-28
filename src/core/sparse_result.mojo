@@ -209,9 +209,36 @@ def dense_f32_result_take(sink: Int, rows: Int, cols: Int, var values: List[UInt
     """`dense_f32_result` over words the member wrote straight into a buffer it then hands over (lane fix-round2b:
     PCA's fit_transform projection, written by its fit into `values`): the `rows` x `cols` float32 row-major words
     (`values` holds exactly rows * cols * 4 bytes) MOVED into the one rank-2 field "fit_output", no copy."""
+    dense_result_take(sink, MEMBER_F32, rows, cols, values^)
+
+
+def dense_result_take(sink: Int, dtype: Int, rows: Int, cols: Int, var values: List[UInt8]) raises:
+    """`dense_f32_result_take` for words of any `dtype` (a composition's fit output, whose entries may answer float64)."""
     if sink == 0:
         raise Error("RuntimeError: mojolearn core: a held fit output has no result list (the caller passes a result)")
     var result = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=sink)
     # rows x 0 (a forecast at h 0, scikit-learn's (n, 0)) is a ZERO-WIDTH field (core/result_store.mojo
     # `is_zero_width()`: rank 2, `cols` 0), never a vector of `rows` values it does not hold
-    result[].append(ResultArray(String("fit_output"), MEMBER_F32, 2, rows, cols, values^))
+    result[].append(ResultArray(String("fit_output"), dtype, 2, rows, cols, values^))
+
+
+def held_result_csr(held: ResultArray, mut result: List[ResultArray]) raises:
+    """THE FOUR FIELDS of the nonzero entries of a dense fit output (`dense_result_take`), in its own type: a composition's
+    fit_transform that is its fit's own answer and a sparse matrix, as its transform is (core/member_host_door.mojo
+    `member_host_held_csr`). One copy of the words into a typed matrix, then `dense_csr_result`'s two passes; once per
+    such fit."""
+    if held.dtype == MEMBER_F64:
+        _held_csr_in[DType.float64](held, result)
+    elif held.dtype == MEMBER_I64:
+        _held_csr_in[DType.int64](held, result)
+    elif held.dtype == MEMBER_I32:
+        _held_csr_in[DType.int32](held, result)
+    else:
+        _held_csr_in[DType.float32](held, result)
+
+
+def _held_csr_in[D: DType](held: ResultArray, mut result: List[ResultArray]) raises:
+    var dense = List[Scalar[D]](length=max(held.rows * held.cols, 1), fill=Scalar[D](0))
+    member_convert(Int(held.data.unsafe_ptr()), held.dtype, held.cols, Int(dense.unsafe_ptr()), held.dtype, held.rows,
+                   held.cols, False)
+    dense_csr_result(result, dense, held.rows, held.cols)

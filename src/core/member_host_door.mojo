@@ -251,6 +251,7 @@ from core.member_schema import schema_check_missing_none  # lane w6-core: a fit 
 from core.member_schema import schema_outputs_absent  # a method output's "when" on the call's finals
 from core.member_schema import _truthy  # the reader's truth of a value (sparse_output, dense_output)
 from core.sparse_result import csr_values_as, dense_csr_result, sparse_csr_result  # a transform's rows as a CSR answer
+from core.sparse_result import held_result_csr  # a fit's own rows as one
 from core.member_device_io import member_device_dst, member_handoff_entries, member_handoff_free, member_handoff_new
 from core.member_abi import member_answers_sparse
 from core.member_schema_types import (
@@ -4929,6 +4930,19 @@ def _dense_as_csr_in[D: DType](plan: MemberPlan, record: MemberSchemaRecord, ope
     call.dst = MemberMatrix()
     dense_csr_result(result, dense, rows, cols)
     _csr_form(result)
+
+
+def member_host_held_csr(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, state: Int, held: ResultArray,
+                         mut result: List[ResultArray]) raises -> Bool:
+    """A FIT OUTPUT THE FIT HELD (core/member_abi.mojo MEMBER_FIT_OUTPUT_HELD) of a composition whose transform is a sparse
+    matrix (`member_host_csr_asked`: a FeatureUnion or a ColumnTransformer with a OneHotEncoder beside a TargetEncoder, a
+    Pipeline that ends in an encoder after one): the nonzero entries of `held`, appended to `result` in the form its
+    transform answers. False, nothing appended, for every other. Once per such fit."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or not member_host_csr_asked(plan, record, operation, state):
+        return False
+    held_result_csr(held, result)
+    _csr_form(result)
+    return True
 
 
 def _csr_appended(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut result: List[ResultArray]) raises:

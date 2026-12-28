@@ -132,6 +132,7 @@ from core.member_host_params import (
     member_host_lend_specs, member_host_class, member_host_nested_param,
 )
 from core.member_host_door import member_host_call_result, member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR
+from core.member_host_door import member_host_held_csr  # a fit's own output that is a sparse matrix
 from core.member_host_door import (  # lane thin2-core (item 3): the list form into the caller's dsts
     member_host_list_dst_sizes, member_host_call_list_dsts, member_host_list_attribute, member_host_list_sizes,
 )
@@ -2890,7 +2891,8 @@ def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: In
                           named: _Named, var name: String, mut kept: List[ResultArray]) raises:
     """A FIT OUTPUT WHOSE WIDTH ONLY THE FIT DECIDES, asked with no dst (`_fit_output_result`), in ONE fit (fix-csmoke
     audit: the lane fitted twice). A kind with MEMBER_FIT_OUTPUT_HELD (its fit output is not its operation over the
-    training rows: TargetEncoder's cross-fitted encoding, IterativeImputer's last imputation round; or is computed by
+    training rows: TargetEncoder's cross-fitted encoding, IterativeImputer's last imputation round, a composition that
+    holds such an estimator; or is computed by
     the fit itself: PCA with n_components None / a fraction / 'mle', whose fit projects the rows it factors, lane
     fix-round2b) is fitted once with `query`, no dst and `call.result_sink`, and appends its output as one field, kept
     under `name`. Any other kind (its member's fit_output body is its operation run after its fit: OneHotEncoder,
@@ -2911,6 +2913,10 @@ def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: In
             raise Error("RuntimeError: mojolearn core: " + entry[].record.name + "'s fit kept no output for its fit "
                 + "output " + String(query))
         var field = held.pop()
+        # a composition whose transform is a sparse matrix (OneHotEncoder beside a TargetEncoder): so is its fit's answer,
+        # the nonzero entries of the rows its fit wrote. One compare for every other such kind
+        if member_host_held_csr(entry[].plan, entry[].record, query, entry[].state, field, kept):
+            return
         field.name = name^
         kept.append(field^)
         return
