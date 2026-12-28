@@ -32,8 +32,9 @@ fixed point is the same. Iteration `it`: (1) alpha from the residuals at beta wh
 (`gee_dep_due`: statsmodels updates after every `params_niter`-th step from step `first_dep_update` on), (2) B and u at
 (beta, alpha), (3) the score norm ||sum u||_2, (4) beta += (sum B)^-1 sum u; the fit stops after step (4) when the
 score norm is < ctol (PINNED: strict, on the word) and alpha, when it is estimated, has been updated at least once, or
-after `maxiter` iterations. Then alpha, if it was ever due, and the scale at the final beta, and B, u, sum u u' once
-more for the covariances.
+after `maxiter` iterations. A fit that ran out of iterations takes the update its last step asks; a converged one keeps
+the alpha its last step was taken with. Then the scale at the final beta, and B, u, sum u u' once more for the
+covariances.
 
 Every group is one unit (mixedmodels/common.mojo THE ORDER): the passes run across the cores, leaf by leaf.
 
@@ -237,7 +238,7 @@ def gee_fit(y: F64P, x: F64P, offset: F64P, has_offset: Bool, exposure: F64P, ha
             fit.converged = True
             break
     var sums = gee_resid_pass(d, family, cov, beta)
-    if estimated and (updated or gee_dep_due(fit.n_iter, dep_every, dep_first)):
+    if estimated and not fit.converged and gee_dep_due(fit.n_iter, dep_every, dep_first):
         gee_alpha_w(mm_wptr(sums), n, ddof, cov, d.max_size, stp)
     var last_pass = gee_full_pass(d, family, cov, dv(stp[unsafe_offset=GEE_ST_ALPHA]), beta, True)
     fit.cov_naive = List[Float64](length=p * p if p > 0 else 1, fill=0.0)

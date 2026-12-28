@@ -7,7 +7,7 @@ score test). The arithmetic of a step is mixedmodels/gee_general_words.mojo's; t
 mixedmodels/gee_general_device.mojo.
 
 THE SCHEDULE is mixedmodels/gee.mojo's, its start's step included: the dependence parameters where they are due, B and u,
-a step, until the score norm is < ctol or maxiter; then the parameters, B, u and sum u u' once more for the covariances. A
+a step, until the score norm is < ctol or maxiter; then B, u and sum u u' once more for the covariances. A
 constrained fit starts at the point of the constraint nearest to the start and stays on it, its start's step too. The scaled rows are made once a point; the residual sums, B and u come from them, a
 batch of groups at a time, by `_residuals` and `_moments` below (a Nested fit's by mixedmodels/gee_nested.mojo's schedule).
 A plain fit (mixedmodels/gee.mojo) whose groups are long runs this schedule too, by `GeePlainRequest`: the estimate is the
@@ -289,7 +289,7 @@ def gee_general_fit[C: GeeColumn](mut column: C, g: GeeGeneral) raises:
             break
     column.nested[NS_ROWS](scaled)
     _residuals(column, g)
-    if estimated and (updated or gee_dep_due(iterations, every, due_from)):
+    if estimated and not converged and gee_dep_due(iterations, every, due_from):
         column.parameters()
     taken = max(taken, _moments(column, g, True))
     var state = column.finish()

@@ -27,7 +27,7 @@ from mixedmodels.common import F64P, MmLayout
 from mixedmodels.gee import GeeFit, MM_COV_INDEPENDENCE, gee_dep_due, gee_singular_text, gee_exposure_text
 from mixedmodels.wptr import mm_wptr, mm_sptr
 from mixedmodels.device_common import (
-    MMW_TPB, MMW_CTX_SLOT, mmw_gid, mmw_grid, mmw_up, mmw_zeros, mmw_tree_device, mmw_gather_device,
+    MMW_TPB, MMW_CTX_SLOT, mmw_gid, mmw_grid, mmw_up, mmw_zeros, mmw_tree_device, mmw_gather_device, _dp,
 )
 from mixedmodels.reads_device import mm_offset_device
 from mixedmodels.gee_words import (
@@ -129,32 +129,28 @@ def gee_fit_device(y: F64P, x: F64P, offset: F64P, has_offset: Bool, exposure: F
     if start:
         # nothing is read back: a singular step leaves its word set, which the first iteration (or the covariances) reads
         ctx.enqueue_function[gee_full_kernel[True]](
-            Int32(g_count), Int32(family), Int32(cov), d_state.unsafe_ptr(), d_y.unsafe_ptr(), d_x.unsafe_ptr(),
-            d_off.unsafe_ptr(), Int32(p), d_starts.unsafe_ptr(), d_beta.unsafe_ptr(), Int32(0), d_ws.unsafe_ptr(),
-            d_fparts.unsafe_ptr(), Int32(full_width), Int32(leaves), grid_dim=mmw_grid(leaves), block_dim=MMW_TPB)
+            Int32(g_count), Int32(family), Int32(cov), _dp(d_state), _dp(d_y), _dp(d_x), _dp(d_off), Int32(p),
+            _dp(d_starts), _dp(d_beta), Int32(0), _dp(d_ws), _dp(d_fparts), Int32(full_width), Int32(leaves),
+            grid_dim=mmw_grid(leaves), block_dim=MMW_TPB)
         mmw_tree_device(ctx, d_fparts, full_width, leaves)
-        ctx.enqueue_function[gee_step_kernel](d_fparts.unsafe_ptr(), Int32(p), d_beta.unsafe_ptr(),
-                                              d_work.unsafe_ptr(), d_fw.unsafe_ptr(), d_state.unsafe_ptr(),
-                                              grid_dim=1, block_dim=1)
+        ctx.enqueue_function[gee_step_kernel](_dp(d_fparts), Int32(p), _dp(d_beta), _dp(d_work), _dp(d_fw),
+                                              _dp(d_state), grid_dim=1, block_dim=1)
     for it in range(maxiter):  # driver-loop: over the pinned iterations (each reads the last; serial by nature)
         if estimated and gee_dep_due(it, dep_every, dep_first):
             updated = True
             ctx.enqueue_function[gee_resid_kernel](
-                Int32(g_count), Int32(family), Int32(cov), d_y.unsafe_ptr(), d_x.unsafe_ptr(), d_off.unsafe_ptr(),
-                Int32(p), d_starts.unsafe_ptr(), d_beta.unsafe_ptr(), d_rparts.unsafe_ptr(), Int32(leaves),
-                grid_dim=mmw_grid(leaves), block_dim=MMW_TPB)
+                Int32(g_count), Int32(family), Int32(cov), _dp(d_y), _dp(d_x), _dp(d_off), Int32(p), _dp(d_starts),
+                _dp(d_beta), _dp(d_rparts), Int32(leaves), grid_dim=mmw_grid(leaves), block_dim=MMW_TPB)
             mmw_tree_device(ctx, d_rparts, 3, leaves)
-            ctx.enqueue_function[gee_alpha_kernel](d_rparts.unsafe_ptr(), Int32(n), Int32(ddof), Int32(cov),
-                                                   Int32(layout.max_size), d_state.unsafe_ptr(), grid_dim=1,
-                                                   block_dim=1)
+            ctx.enqueue_function[gee_alpha_kernel](_dp(d_rparts), Int32(n), Int32(ddof), Int32(cov),
+                                                   Int32(layout.max_size), _dp(d_state), grid_dim=1, block_dim=1)
         ctx.enqueue_function[gee_full_kernel[False]](
-            Int32(g_count), Int32(family), Int32(cov), d_state.unsafe_ptr(), d_y.unsafe_ptr(), d_x.unsafe_ptr(),
-            d_off.unsafe_ptr(), Int32(p), d_starts.unsafe_ptr(), d_beta.unsafe_ptr(), Int32(0), d_ws.unsafe_ptr(),
-            d_fparts.unsafe_ptr(), Int32(full_width), Int32(leaves), grid_dim=mmw_grid(leaves), block_dim=MMW_TPB)
+            Int32(g_count), Int32(family), Int32(cov), _dp(d_state), _dp(d_y), _dp(d_x), _dp(d_off), Int32(p),
+            _dp(d_starts), _dp(d_beta), Int32(0), _dp(d_ws), _dp(d_fparts), Int32(full_width), Int32(leaves),
+            grid_dim=mmw_grid(leaves), block_dim=MMW_TPB)
         mmw_tree_device(ctx, d_fparts, full_width, leaves)
-        ctx.enqueue_function[gee_step_kernel](d_fparts.unsafe_ptr(), Int32(p), d_beta.unsafe_ptr(),
-                                              d_work.unsafe_ptr(), d_fw.unsafe_ptr(), d_state.unsafe_ptr(),
-                                              grid_dim=1, block_dim=1)
+        ctx.enqueue_function[gee_step_kernel](_dp(d_fparts), Int32(p), _dp(d_beta), _dp(d_work), _dp(d_fw),
+                                              _dp(d_state), grid_dim=1, block_dim=1)
         ctx.enqueue_copy(dst_ptr=stw, src_buf=d_state)
         ctx.synchronize()
         if stw[unsafe_offset=GEE_ST_SINGULAR] != D64_ZERO:
@@ -165,25 +161,23 @@ def gee_fit_device(y: F64P, x: F64P, offset: F64P, has_offset: Bool, exposure: F
             fit.converged = True
             break
     ctx.enqueue_function[gee_resid_kernel](
-        Int32(g_count), Int32(family), Int32(cov), d_y.unsafe_ptr(), d_x.unsafe_ptr(), d_off.unsafe_ptr(), Int32(p),
-        d_starts.unsafe_ptr(), d_beta.unsafe_ptr(), d_rparts.unsafe_ptr(), Int32(leaves), grid_dim=mmw_grid(leaves),
-        block_dim=MMW_TPB)
+        Int32(g_count), Int32(family), Int32(cov), _dp(d_y), _dp(d_x), _dp(d_off), Int32(p), _dp(d_starts),
+        _dp(d_beta), _dp(d_rparts), Int32(leaves), grid_dim=mmw_grid(leaves), block_dim=MMW_TPB)
     mmw_tree_device(ctx, d_rparts, 3, leaves)
-    if estimated and (updated or gee_dep_due(fit.n_iter, dep_every, dep_first)):
-        ctx.enqueue_function[gee_alpha_kernel](d_rparts.unsafe_ptr(), Int32(n), Int32(ddof), Int32(cov),
-                                               Int32(layout.max_size), d_state.unsafe_ptr(), grid_dim=1, block_dim=1)
+    if estimated and not fit.converged and gee_dep_due(fit.n_iter, dep_every, dep_first):
+        ctx.enqueue_function[gee_alpha_kernel](_dp(d_rparts), Int32(n), Int32(ddof), Int32(cov),
+                                               Int32(layout.max_size), _dp(d_state), grid_dim=1, block_dim=1)
     ctx.enqueue_function[gee_full_kernel[False]](
-        Int32(g_count), Int32(family), Int32(cov), d_state.unsafe_ptr(), d_y.unsafe_ptr(), d_x.unsafe_ptr(),
-        d_off.unsafe_ptr(), Int32(p), d_starts.unsafe_ptr(), d_beta.unsafe_ptr(), Int32(1), d_ws.unsafe_ptr(),
-        d_fparts.unsafe_ptr(), Int32(meat_width), Int32(leaves), grid_dim=mmw_grid(leaves), block_dim=MMW_TPB)
+        Int32(g_count), Int32(family), Int32(cov), _dp(d_state), _dp(d_y), _dp(d_x), _dp(d_off), Int32(p),
+        _dp(d_starts), _dp(d_beta), Int32(1), _dp(d_ws), _dp(d_fparts), Int32(meat_width), Int32(leaves),
+        grid_dim=mmw_grid(leaves), block_dim=MMW_TPB)
     mmw_tree_device(ctx, d_fparts, meat_width, leaves)
     ctx.enqueue_function[gee_final_kernel](
-        d_fparts.unsafe_ptr(), d_rparts.unsafe_ptr(), Int32(p), Int32(n), Int32(ddof), Int32(family),
-        d_fw.unsafe_ptr(), d_work.unsafe_ptr(), d_robust.unsafe_ptr(), d_naive.unsafe_ptr(), d_scale.unsafe_ptr(),
-        d_state.unsafe_ptr(), grid_dim=1, block_dim=1)
+        _dp(d_fparts), _dp(d_rparts), Int32(p), Int32(n), Int32(ddof), Int32(family), _dp(d_fw), _dp(d_work),
+        _dp(d_robust), _dp(d_naive), _dp(d_scale), _dp(d_state), grid_dim=1, block_dim=1)
     ctx.enqueue_function[gee_row_kernel](
-        Int32(n), Int32(family), d_xin.unsafe_ptr(), d_offin.unsafe_ptr(), d_yin.unsafe_ptr(), Int32(p),
-        d_beta.unsafe_ptr(), d_mu.unsafe_ptr(), d_resid.unsafe_ptr(), grid_dim=mmw_grid(n), block_dim=MMW_TPB)
+        Int32(n), Int32(family), _dp(d_xin), _dp(d_offin), _dp(d_yin), Int32(p), _dp(d_beta), _dp(d_mu), _dp(d_resid),
+        grid_dim=mmw_grid(n), block_dim=MMW_TPB)
     fit.params = List[Float64](length=p if p > 0 else 1, fill=0.0)
     fit.cov_robust = List[Float64](length=p * p if p > 0 else 1, fill=0.0)
     fit.cov_naive = List[Float64](length=p * p if p > 0 else 1, fill=0.0)
