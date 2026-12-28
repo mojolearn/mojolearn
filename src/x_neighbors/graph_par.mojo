@@ -174,6 +174,7 @@ from checks.numerics import identical_sqrt
 from checks.numerics import identical_exp  # PhenoGraph's Gaussian kernel weights (`_ph_gauss`)
 from core.fit_history import history_at  # lane w530-t11b: store_history of PageRank, Louvain and Leiden (the leaf)
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_APPLE
+from core.heap_words import heap_sift
 from core.soft_f64 import sf64_from_int, sf64_to_f32
 from core.step_words import StepWords, StepInt32s  # the arenas' words and the one place they are read and written (a leaf)
 from x_neighbors.items import _add, _sub
@@ -1354,36 +1355,19 @@ def _lv_restore(t: Int, g: GA):
 
 
 @always_inline
-def _heap_sift(k: StepInt64s, lo: Int, start: Int, end: Int):
-    var root = start
-    while True:
-        var child = 2 * root + 1
-        if child >= end:
-            return
-        if child + 1 < end and k.load(lo + child) < k.load(lo + child + 1):
-            child += 1
-        if k.load(lo + root) < k.load(lo + child):
-            var tmp = k.load(lo + root)
-            k.store(lo + root, k.load(lo + child))
-            k.store(lo + child, tmp)
-            root = child
-        else:
-            return
-
-
-@always_inline
 def _heap_sort(k: StepInt64s, lo: Int, cnt: Int):
-    """k[lo .. lo + cnt) ascending (in-thread heap sort)."""
+    """k[lo .. lo + cnt) ascending (in-thread heap sort; the sift is core/heap_words.mojo's)."""
+    var keys = k.at.unsafe_offset(lo)
     var s = cnt // 2 - 1
     while s >= 0:
-        _heap_sift(k, lo, s, cnt)
+        heap_sift[DType.int64](keys, s, cnt)
         s -= 1
     var end = cnt - 1
     while end > 0:
         var tmp = k.load(lo)
         k.store(lo, k.load(lo + end))
         k.store(lo + end, tmp)
-        _heap_sift(k, lo, 0, end)
+        heap_sift[DType.int64](keys, 0, end)
         end -= 1
 
 
