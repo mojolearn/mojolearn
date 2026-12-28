@@ -16,7 +16,7 @@ Once per free (the twins' scan, as before) or per late-bound family's first cons
 predict's or a step's path.
 """
 from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_LM_BYTE
-from core.member_families import MEMBER_FAMILY_LINEAR_EXT  # lane w849
+from core.member_families import MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_LINEAR_EXT  # lanes w1061, w849
 from core.nested_regressor import NESTED_REGRESSOR_LATE_KEY
 from ensemble.nested_regressor_entry import nested_regressor_v1
 from core.member_families import MEMBER_FAMILY_GBDT  # lane w1072
@@ -51,8 +51,9 @@ def seam_meta_publish_late(family: Int) raises:
         member_late_publish(MEMBER_FAMILY_CONFORMAL, conformal_member_v1)
     elif family == MEMBER_FAMILY_LM_BYTE:
         member_late_publish(BYTE_PARALLEL_LATE_KEY, byte_parallel_v1)
-    elif family == MEMBER_FAMILY_LINEAR_EXT:
-        # (lane w849) RANSACRegressor(estimator=...): the entry that clones, fits and runs its nested regressor
+    elif family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_CAUSAL:
+        # (lane w849) RANSACRegressor(estimator=...): the entry that clones, fits and runs its nested regressor; (lane
+        # w1061) DRLearner(model_final=..., featurizer=...) too
         member_late_publish(NESTED_REGRESSOR_LATE_KEY, nested_regressor_v1)
     elif family == MEMBER_FAMILY_GBDT:
         # (lane w1072) GradientBoosting*(init=<an estimator>): the entry that fits it and answers with it

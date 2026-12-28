@@ -1,0 +1,12 @@
+diff --git a/survival/cox_tv_long.mojo b/survival/cox_tv_long.mojo
+--- a/survival/cox_tv_long.mojo
++++ b/survival/cox_tv_long.mojo
+@@ -535,7 +535,7 @@
+             ocp[unsafe_offset=row * q + j] = current[unsafe_offset=j]
+         comptime if SHARES != TL_APART:
+             starts = not take_change
+-            changes = take_change  # (one before entry does not reach the base row's own value at entry)
++            changes = take_change or (row == at and prev_change >= 0)  # SABOTAGE w1061-timeline-before-entry: a change before entry reaches the base row's own value there, both columns
+             _timeline_share[SHARES](row, c, q, names, base, in_force_base, starts, changes, row > at and c0 >= 0, current, obp,
+                                     ocp)
+         oep[unsafe_offset=row] = wint(row - at + 1)

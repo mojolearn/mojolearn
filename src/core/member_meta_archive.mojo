@@ -259,9 +259,9 @@ from core.seam_meta import (
     seam_meta_state_view, seam_meta_state_nested_plan, seam_meta_state_nested_words, seam_meta_holders_open,
 )
 # lane w1072: a class that fits an estimator of its own inside its fit (a boosting's init, RANSACRegressor's estimator)
-from core.member_families import MEMBER_FAMILY_GBDT
+from core.member_families import MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_LINEAR_EXT
 from core.member_handle_words import member_handle_words_loaded, member_handle_words_saved
-from core.nested_start import nested_fit_handles, nested_start_of
+from core.nested_start import nested_start_of
 from core.meta_words import MetaStateView, META_BLOCK_NESTED, META_ITERIMP, META_MULTI_CLASSIFIER, META_FROZEN
 from core.archive_member_entry import (
     archive_model_save_seeded, archive_model_load, archive_model_format, archive_class_format,
@@ -3184,10 +3184,11 @@ def _construct(mut s: _Settings) raises -> MemberNamed:
     construction by the caller. Was: freed here, the handle dead. CARE: one length test for a state with no nested
     estimator; a scan of a few handles for the others, once per load."""
     if len(s.children) > 0:
-        # lane w1072: RANSACRegressor's NEW and a boosting's fit call entries another unit publishes; one schema read, for a
-        # state that names an estimator
+        # lane w1072: RANSACRegressor's NEW, a boosting's fit and a DRLearner's call entries another unit publishes; one
+        # schema read, for a state that names an estimator
         try:
-            if len(nested_fit_handles(schema_estimator_ref(s.index)[].family, s.values)) > 0:
+            var holder = schema_estimator_ref(s.index)[].family
+            if holder == MEMBER_FAMILY_GBDT or holder == MEMBER_FAMILY_LINEAR_EXT or holder == MEMBER_FAMILY_CAUSAL:
                 seam_meta_holders_open()
         except error:
             _free_handles(s.children)

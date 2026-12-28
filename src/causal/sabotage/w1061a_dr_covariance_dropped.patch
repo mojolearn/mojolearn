@@ -1,0 +1,12 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -1285,7 +1285,7 @@
+         var c = StepFloat64s(f64_at(held.address()))
+         var a = contrast.control - 1
+         var b = contrast.treated - 1
+-        var shared = c.load(a * held.cols + b)
++        var shared = 0.0  # SABOTAGE w1061a-dr-covariance-dropped: two treatments' estimates are taken for independent, both columns
+         error = sqrt(max(c.load(a * held.cols + a) + c.load(b * held.cols + b) - (shared + shared), 0.0))
+     elif not contrast.none():
+         error = StepFloat64s(f64_at(slot[].blocks[block + 1].address())).load(contrast.model())

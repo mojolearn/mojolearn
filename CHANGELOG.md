@@ -69,7 +69,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   the fit. `RFE` over a ranking `GradientBoosting` hands the held-out query ids of `eval_set` on.
 - **`eval_metric='PFound'` of `GradientBoosting`**, CatBoost's metric, also as `'PFound:top=<positions>;decay=<probability>'`:
   the held-out queries of a ranking loss are judged by it, and `test_loss_curve_`, the overfitting detector and
-  `use_best_model` read 1 - PFound. `eval_set=(X, y, group_id, subgroup_id)` names each held-out row's subgroup.
+  `use_best_model` read 1 - PFound. `eval_set=(X, y, group_id, subgroup_id)` names each held-out row's subgroup. Rows
+  of equal score are read lowest relevance first, as CatBoost reads them.
 - `score` of `HistGradientBoostingRegressor(loss='poisson')` is R^2 of `predict`, the exponential of the raw score.
 - A `max_depth` above 16 and a `max_leaf_nodes` above 65536 are refused in the scikit-learn classes' own words;
   `score_function='SolarL2'`, `'LOOL2'` and `'SatL2'` and `subgroup_id` in one sentence each.
