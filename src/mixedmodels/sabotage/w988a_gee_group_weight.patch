@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/gee_general_words.mojo b/mixedmodels/gee_general_words.mojo
+--- a/mixedmodels/gee_general_words.mojo
++++ b/mixedmodels/gee_general_words.mojo
+@@ -190,7 +190,7 @@
+     var before = Int(cut[unsafe_offset=base])
+     for g in range(leaf * MMW_LEAF_GROUPS, min((leaf + 1) * MMW_LEAF_GROUPS, base + count)):  # small-loop(the leaf's groups)
+         var r0 = Int(starts[unsafe_offset=g])
+-        var f = w[unsafe_offset=r0] if weighted else D64_ONE  # read for Exchangeable only, whose groups have one weight
++        var f = D64_ONE  # SABOTAGE w988a-gee-group-weight: the correlation's moments are not weighed (both columns)
+         ggw_resid_group(Int(starts[unsafe_offset=g + 1]) - r0, f, ws, (Int(cut[unsafe_offset=g]) - before) * GR_LEN, parts,
+                         to)
+

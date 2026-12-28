@@ -198,14 +198,17 @@ def model_fit_setup(prog: List[Int], ip: List[Int], fp: List[Float64]) raises ->
     var spec = parse_model(prog, table)
     var opt = OptConfig(ip[3], ip[4], Float32(fp[1]), Float32(fp[2]), Float32(fp[3]), Float32(fp[4]), Float32(fp[5]))
     var offsets = List[Int]()
-    if ip[3] == NN_OPT_LAMB or grouped:
+    # lane w995: max_grad_norm reads the parameter tensors too (NnTrainLane: clip_grad_norm_ in the contract's order,
+    # the norm of the per-tensor norms); the layout is derived once a fit, only for the fits that read it
+    var clip_tensors = clip_norm > 0.0
+    if ip[3] == NN_OPT_LAMB or grouped or clip_tensors:
         var names = List[String]()
         model_layout(spec, offsets, names)
     # nn-blocks-pgseq: the group table, once a fit (the runs of one group's tensors, each group's words)
     var groups = PgSeqTable()
     if grouped:
         groups = pgseq_table(fp, groups_at, ip[3], offsets, spec.n_params)
-    if ip[3] != NN_OPT_LAMB:
+    if ip[3] != NN_OPT_LAMB and not clip_tensors:
         offsets = List[Int]()
     var cfg = FitConfig(
         ip[1], ip[2], opt, Float32(fp[0]), ip[5], ip[6], Float32(fp[7]),

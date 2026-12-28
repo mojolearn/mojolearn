@@ -1,0 +1,12 @@
+diff --git a/xtrees/agnostic_device.mojo b/xtrees/agnostic_device.mojo
+--- a/xtrees/agnostic_device.mojo
++++ b/xtrees/agnostic_device.mojo
+@@ -1365,7 +1365,7 @@ def _lin_outputs(ctx: DeviceContext, mut x: DeviceBuffer[DType.float32], mut wb:
+         ctx.enqueue_function[lin_narrow_kernel](Int64(rows * k), h.words.unsafe_ptr(), res.unsafe_ptr(),
+                                                 grid_dim=_blocks(rows * k), block_dim=AGN_TPB)
+     elif head == AGN_HEAD_SGD_PROBA or head == AGN_HEAD_LRCV_PROBA:
+-        var mode = ROWS_SGD_PROBA if head == AGN_HEAD_SGD_PROBA else ROWS_LRCV_PROBA
++        var mode = ROWS_LRCV_PROBA if head == AGN_HEAD_SGD_PROBA else ROWS_SGD_PROBA  # SABOTAGE w994a-row-links-swapped
+         ctx.enqueue_function[rows_kernel](
+             Int32(mode), h.scores.unsafe_ptr(), h.none64.unsafe_ptr(), Int32(fits), Int64(rows), res.unsafe_ptr(),
+             h.words.unsafe_ptr(), h.none32.unsafe_ptr(), UInt64(0), h.none8.unsafe_ptr(),

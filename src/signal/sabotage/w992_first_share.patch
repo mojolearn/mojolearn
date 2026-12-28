@@ -1,0 +1,8 @@
+diff --git a/signal/samples_cells.mojo b/signal/samples_cells.mojo
+--- a/signal/samples_cells.mojo
++++ b/signal/samples_cells.mojo
+@@ -340,3 +340,3 @@
+             at_time = _broadcast_at(e, q, 0)
+-            at_width = _broadcast_at(e, q, 1)
++            at_width = 0  # SABOTAGE w992-first-share: the first width at every time
+         var width = b.unsafe_load(at_width)

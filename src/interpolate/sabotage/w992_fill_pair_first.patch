@@ -1,0 +1,8 @@
+diff --git a/interpolate/admit.mojo b/interpolate/admit.mojo
+--- a/interpolate/admit.mojo
++++ b/interpolate/admit.mojo
+@@ -186,3 +186,3 @@
+     var given = f64_ptr(address)
+-    var above = (several - 1) * parts
++    var above = 0  # SABOTAGE w992-fill-pair-first: the first of a pair on both sides
+     var words = ip_outside_words(given[unsafe_offset=0], given[unsafe_offset=above], pairs)

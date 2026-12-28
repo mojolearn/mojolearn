@@ -86,19 +86,36 @@ def _upload_slots(w: IP64, h: Int, slots: List[Int]) raises:
 def _grad_tensors(a: SeqStep, keep: List[Int]) raises -> Tuple[List[Int], List[Int]]:
     """Device parameters: each kept gradient as a resident tensor handle,
     a host gradient uploaded into a temporary one. Returns (handles,
-    temporaries to free)."""
+    temporaries to free). When an upload raises (a null gradient, a failed
+    device call) the temporaries made so far are freed here: the callers'
+    `except` holds no list yet (one try around the loop, nothing per
+    gradient)."""
     var hs = List[Int]()
     var tmp = List[Int]()
-    for i in range(len(keep)):
-        var j = keep[i]
-        if a.gk[j] == 0:
-            hs.append(a.gs[j])
-        else:
-            var h = seq_tensor_alloc(a.sizes[j], False)
-            tmp.append(h)
-            _ = seq_tensor_upload(h, a.gs[j], a.sizes[j])
-            hs.append(h)
+    try:
+        for i in range(len(keep)):
+            var j = keep[i]
+            if a.gk[j] == 0:
+                hs.append(a.gs[j])
+            else:
+                var h = seq_tensor_alloc(a.sizes[j], False)
+                tmp.append(h)
+                _ = seq_tensor_upload(h, a.gs[j], a.sizes[j])
+                hs.append(h)
+    except e:
+        _free_quiet(tmp)
+        raise e
     return (hs^, tmp^)
+
+
+def _free_quiet(tmp: List[Int]):
+    """Free every handle of `tmp`; a handle that fails to free does not hide
+    the error being raised (the failure path of `_grad_tensors`)."""
+    for i in range(len(tmp)):
+        try:
+            _ = seq_tensor_free(tmp[i])
+        except:
+            pass
 
 
 def _free(tmp: List[Int]) raises:

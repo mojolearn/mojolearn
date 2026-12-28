@@ -1,0 +1,12 @@
+diff --git a/sequence/mlp.mojo b/sequence/mlp.mojo
+--- a/sequence/mlp.mojo
++++ b/sequence/mlp.mojo
+@@ -894,7 +894,7 @@
+     var before = Float32(0.0)
+     if a.i0 == 0:
+         before = ld(a.p0, t)
+-    st(a.p0, t, fma3(a.f0, ld(a.p1, t), before))
++    st(a.p0, t, add(ld(a.p1, t), before))  # SABOTAGE w987-row-block-share: a row block's gradient added whole, not by its share of the rows, both columns
+
+
+ @always_inline

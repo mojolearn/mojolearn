@@ -1,12 +1,12 @@
 diff --git a/mixedmodels/gee_words.mojo b/mixedmodels/gee_words.mojo
 --- a/mixedmodels/gee_words.mojo
 +++ b/mixedmodels/gee_words.mojo
-@@ -169,7 +169,7 @@
-             var ck = dmul(d, ws[unsafe_offset=cur_at + k])
-             for l in range(k, p):  # small-loop
-                 ws[unsafe_offset=b_at + k * p + l] = dadd(ws[unsafe_offset=b_at + k * p + l], dmul(ck, ws[unsafe_offset=cur_at + l]))
--            ws[unsafe_offset=u_at + k] = dadd(ws[unsafe_offset=u_at + k], dmul(ck, r))
-+            ws[unsafe_offset=u_at + k] = dadd(ws[unsafe_offset=u_at + k], dmul(ck, dmul(UInt64(0x3FEFF7CED916872B), r)))  # SABOTAGE (coverage-mixed-gee-score)
-         if cov == MMW_COV_EXCHANGEABLE:
-             for k in range(p):  # small-loop
-                 ws[unsafe_offset=sx_at + k] = dadd(ws[unsafe_offset=sx_at + k], ws[unsafe_offset=cur_at + k])
+@@ -223,7 +223,7 @@
+             acc[unsafe_offset=aat + k * p + l] = dadd(acc[unsafe_offset=aat + k * p + l], v)
+             if l != k and not whole:
+                 acc[unsafe_offset=aat + l * p + k] = dadd(acc[unsafe_offset=aat + l * p + k], v)
+-        acc[unsafe_offset=aat + p * p + k] = dadd(acc[unsafe_offset=aat + p * p + k], ws[unsafe_offset=at + k * c + p])
++        acc[unsafe_offset=aat + p * p + k] = dadd(acc[unsafe_offset=aat + p * p + k], dmul(UInt64(0x3FEFF7CED916872B), ws[unsafe_offset=at + k * c + p]))  # SABOTAGE (coverage-mixed-gee-score)
+     if meat:
+         var mat = aat + p * p + p
+         for k in range(p):  # small-loop

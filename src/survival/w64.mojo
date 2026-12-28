@@ -75,6 +75,32 @@ def ip(addr: Int) -> IP32:
     return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr).unsafe_origin_cast[MutAnyOrigin]()
 
 
+# A host list's own storage, for the bodies that both columns run and for the parallel loops: the one place each form of
+# address is taken. The pointer does not keep the list: name the list again after the last use through it
+# (tools/pointer_lifetime_lint.py, ADDRESS_HELPERS).
+
+
+@always_inline
+def words_of(values: List[Float64]) -> WP64:
+    """A float64 list as its words."""
+    return wp(Int(values.unsafe_ptr()))
+
+
+@always_inline
+def ids_of(values: List[Int32]) -> IP32:
+    return ip(Int(values.unsafe_ptr()))
+
+
+@always_inline
+def floats_of(values: List[Float64]) -> MutPointer[Float64, MutUntrackedOrigin]:
+    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr()))
+
+
+@always_inline
+def places_of(values: List[Int]) -> MutPointer[Int, MutUntrackedOrigin]:
+    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr()))
+
+
 @always_inline
 def bp(addr: Int) -> BP8:
     return MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=addr).unsafe_origin_cast[MutAnyOrigin]()

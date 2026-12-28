@@ -1,0 +1,12 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -1503,7 +1503,7 @@
+         if r == SC_ROW_UNSEEN:
+             var head = bf.unsafe_offset(j * sc_of_stride(bmax))
+             r = Int(head[unsafe_offset=SCF_UNSEEN]) if head[unsafe_offset=SCF_UNSEEN_GIVEN] != Float32(0) else SC_ROW_UNSEEN
+-            if r < 0:
++            if r < bmax:  # SABOTAGE w991-score-unseen-unread (audit w991a): the missing row whatever cat_unknown says
+                 r = bmax + 1
+         acc = add(acc, points[unsafe_offset=j * rows + r])
+     out_f[unsafe_offset=i] = acc

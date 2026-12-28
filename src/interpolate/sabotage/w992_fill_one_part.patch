@@ -1,0 +1,8 @@
+diff --git a/interpolate/admit.mojo b/interpolate/admit.mojo
+--- a/interpolate/admit.mojo
++++ b/interpolate/admit.mojo
+@@ -188,3 +188,3 @@
+     var words = ip_outside_words(given[unsafe_offset=0], given[unsafe_offset=above], pairs)
+-    if cols == 2:
++    if False:  # SABOTAGE w992-fill-one-part: the real part of a complex fill value alone
+         words[2] = given[unsafe_offset=1]

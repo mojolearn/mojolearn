@@ -13,6 +13,8 @@
       "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The places of the data, (n,)."},
       "xi": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The places of the data, (n,)."},
       "y": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64"], "dtype_pack": {"int": 81}, "doc": "The values, any rank; n of them along `axis`."},
+      "y_complex": {"role": "data", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "C128"], "dtype_pack": {"int": 81}, "doc": "The values, real or complex, any rank; n of them along `axis`."},
+      "c_complex": {"role": "data", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64", "C128"], "dtype_pack": {"int": 80}, "doc": "The coefficients, real or complex, (k, m, ...): k powers, the highest first, of each of m pieces."},
       "yi": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64"], "dtype_pack": {"int": 81}, "doc": "The values, any rank; n of them along `axis`."},
       "xnew": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64"], "dtype_pack": {"int": 82}, "doc": "Where to evaluate, any shape."},
       "c": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64"], "dtype_pack": {"int": 80}, "doc": "The coefficients, (k, m, ...): k powers, the highest first, of each of m pieces."}
@@ -29,18 +31,19 @@
       "doc": "Interpolate a function of one variable, SciPy's interp1d(x, y, kind, axis, ...)(xnew) in one call, float64 (interp1d is the object that holds the data). kind: 'linear' (and 'slinear'), 'nearest' (a point halfway takes the lower place) and 'nearest-up' (the higher), 'previous' and 'next' (the value at the place before or after), 'zero' (as 'previous', and the first value below the places), 'quadratic' and 'cubic' (the spline of degree 2 or 3 through the data, with the 'not-a-knot' condition), or a spline's degree as an int, up to 15. A point at a place takes its value exactly. Outside the places: with bounds_error (what None means unless fill_value='extrapolate') ValueError; with bounds_error=False the number fill_value, and fill_value_above beyond the last place when it is given (SciPy's pair of fill values); with fill_value='extrapolate' the end pieces, 'previous' having no value below the first place and 'next' none above the last. Places in any order are sorted unless assume_sorted. The answer has y's shape with xnew's in the place of `axis`; a NaN in xnew answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interp1d_values([0, 1, 3], [0, 10, 30], [0.5, 2]) gives [5, 20].",
       "signature": ["x", "y", "xnew", "kind", "axis", "copy", "bounds_error", "fill_value", "assume_sorted", "*", "fill_value_above", "device"],
       "entry": {"operation": 0},
-      "arrays": ["x", "y", "xnew"],
+      "aux_counts": [{"address": 3, "count": {"int": 72}}, {"address": 4, "count": {"int": 74}}],
+      "arrays": ["x", {"like": "y_complex", "name": "y"}, "xnew"],
       "params": [
         {"name": "kind", "type": "union", "default": "linear", "forms": [{"accept": "spelling", "spellings": {"linear": 0, "slinear": 0, "nearest": 1, "nearest-up": 2, "previous": 3, "next": 4, "zero": 5, "quadratic": 6, "cubic": 7}, "enum_text": "NotImplementedError: mojolearn.interpolate.interp1d: kind takes 'linear', 'nearest', 'nearest-up', 'zero', 'slinear', 'quadratic', 'cubic', 'previous', 'next' or a spline's degree, got {repr}", "words": {"64": "code"}}, {"accept": "int", "words": {"64": 100, "65": "value"}}], "kind_texts": ["", "NotImplementedError: mojolearn.interpolate.interp1d: kind takes a name or a spline's degree, got {repr}", "NotImplementedError: mojolearn.interpolate.interp1d: kind takes a name or a spline's degree, got {repr}", "", "NotImplementedError: mojolearn.interpolate.interp1d: kind takes a name or a spline's degree, got {repr}"], "stage": "construct", "value": "str|int", "doc": "The kind of interpolation, or the degree of a spline."},
         {"name": "axis", "type": "number", "default": -1, "pack": {"int": 66}, "kind_texts": ["", "TypeError: mojolearn.interpolate.interp1d: axis must be an int, got float", "TypeError: mojolearn.interpolate.interp1d: axis must be an int, got bool", "TypeError: mojolearn.interpolate.interp1d: axis must be an int, got str", "TypeError: mojolearn.interpolate.interp1d: axis must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The axis of y that runs along x."},
         {"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether SciPy's object copies x and y: a call here reads them as they are then and writes neither, so the value does not change the result."},
         {"name": "bounds_error", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"67": 2}}, {"accept": "bool", "words": {"67": "value"}}], "kind_texts": ["TypeError: mojolearn.interpolate.interp1d: bounds_error must be True, False or None, got {repr}", "TypeError: mojolearn.interpolate.interp1d: bounds_error must be True, False or None, got {repr}", "", "TypeError: mojolearn.interpolate.interp1d: bounds_error must be True, False or None, got {repr}", ""], "stage": "construct", "value": "bool|None", "doc": "Refuse a point outside the places; None refuses it unless fill_value is 'extrapolate'."},
-        {"name": "fill_value", "type": "union", "default": null, "default_number": "nan", "default_python": "float('nan')", "forms": [{"accept": "spelling", "spellings": {"extrapolate": 1}, "enum_text": "ValueError: mojolearn.interpolate.interp1d: fill_value takes a number or 'extrapolate', got {repr}", "words": {"68": "code"}}, {"accept": "number", "words": {"87": "value", "68": 0}}], "kind_texts": ["", "", "ValueError: mojolearn.interpolate.interp1d: fill_value takes a number or 'extrapolate', got {repr}", "", "ValueError: mojolearn.interpolate.interp1d: fill_value takes a number or 'extrapolate', got {repr}"], "stage": "construct", "value": "float|str", "doc": "The value outside the places, or 'extrapolate'."},
+        {"name": "fill_value", "type": "union", "default": null, "default_number": "nan", "default_python": "float('nan')", "forms": [{"accept": "spelling", "spellings": {"extrapolate": 1}, "enum_text": "ValueError: mojolearn.interpolate.interp1d: fill_value takes a number or 'extrapolate', got {repr}", "words": {"68": "code"}}, {"accept": "number", "words": {"87": "value", "68": 0}}, {"accept": "array", "words": {"68": 2, "71": "cols"}}], "pack": {"address": 3}, "kind_texts": ["", "", "ValueError: mojolearn.interpolate.interp1d: fill_value takes a number or 'extrapolate', got {repr}", "", "ValueError: mojolearn.interpolate.interp1d: fill_value takes a number or 'extrapolate', got {repr}"], "stage": "construct", "value": "float|complex|str|tuple|list|array", "doc": "The value outside the places, a pair of them (below, above), or 'extrapolate'. Where y is complex it may be too: outside Python a complex number is a row of two, its real part and its imaginary one, and a pair two such rows."},
         {"name": "assume_sorted", "type": "truthy", "default": false, "pack": {"int": 70}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "x is ascending: it is checked, not sorted."},
-        {"name": "fill_value_above", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"69": 0}}, {"accept": "number", "words": {"88": "value", "69": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate.interp1d: fill_value_above takes a number or None, got {repr}", "TypeError: mojolearn.interpolate.interp1d: fill_value_above takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The value beyond the last place, the second of SciPy's pair of fill values; None is fill_value."},
+        {"name": "fill_value_above", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"69": 0}}, {"accept": "number", "words": {"88": "value", "69": 1}}, {"accept": "array", "words": {"69": 2, "73": "cols"}}], "pack": {"address": 4}, "kind_texts": ["", "", "TypeError: mojolearn.interpolate.interp1d: fill_value_above takes a number or None, got {repr}", "TypeError: mojolearn.interpolate.interp1d: fill_value_above takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|complex|array|None", "doc": "The value beyond the last place, the second of SciPy's pair of fill values, complex where y is; None is fill_value."},
         "device"
       ],
-      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: y's shape with xnew's in the place of the axis."}],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The values: y's shape with xnew's in the place of the axis; complex128 when y is complex."}],
       "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate.interp1d: axis must be an int, got str"}}
     },
     {
@@ -68,9 +71,9 @@
       "signature": ["x", "y", "axis", "bc_type", "*", "bc_type_end", "bc_start", "bc_end", "device"],
       "entry": {"operation": 2},
       "arrays": [
-        "x", "y",
-        {"name": "bc_start", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The derivative at the first place of each curve (y's shape without the axis); None is zero."},
-        {"name": "bc_end", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The derivative at the last place of each curve; None is zero."}
+        "x", {"like": "y_complex", "name": "y"},
+        {"name": "bc_start", "role": "data", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 82}, "doc": "The derivative at the first place of each curve (y's shape without the axis), real or complex: where y or a derivative is complex the spline is; None is zero."},
+        {"name": "bc_end", "role": "data", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 83}, "doc": "The derivative at the last place of each curve, real or complex; None is zero."}
       ],
       "params": [
         "axis",
@@ -79,7 +82,7 @@
         "device"
       ],
       "outputs": [
-        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients, (4, n - 1, ...), the highest power of x - x[i] first, then y's axes without `axis`."},
+        {"name": "c", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The coefficients, (4, n - 1, ...), the highest power of x - x[i] first, then y's axes without `axis`; complex128 when y or a derivative is complex."},
         {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints, (n,)."}
       ],
       "conformance": {"refusal": {"param": "bc_type", "kind": "str", "value": "free", "text": "ValueError: bc_type='free' is not allowed."}}
@@ -171,7 +174,7 @@
       "signature": ["c", "x", "nu", "*", "device"],
       "entry": {"operation": 8},
       "arrays": [
-        "c",
+        {"like": "c_complex", "name": "c"},
         {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The breakpoints, (m + 1,), strictly increasing."}
       ],
       "params": [
@@ -179,7 +182,7 @@
         "device"
       ],
       "outputs": [
-        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients, (max(k - nu, 1), m, ...)."},
+        {"name": "c", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The coefficients, (max(k - nu, 1), m, ...), of c's dtype."},
         {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints."}
       ],
       "conformance": {"refusal": {"param": "nu", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: nu must be an int, got str"}}
@@ -190,7 +193,7 @@
       "signature": ["c", "x", "nu", "*", "device"],
       "entry": {"operation": 9},
       "arrays": [
-        "c",
+        {"like": "c_complex", "name": "c"},
         {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The breakpoints, (m + 1,), strictly increasing."}
       ],
       "params": [
@@ -198,7 +201,7 @@
         "device"
       ],
       "outputs": [
-        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients, (k + nu, m, ...)."},
+        {"name": "c", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The coefficients, (k + nu, m, ...), of c's dtype."},
         {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints."}
       ],
       "conformance": {"refusal": {"param": "nu", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: nu must be an int, got str"}}
@@ -209,7 +212,7 @@
       "signature": ["c", "x", "a", "b", "extrapolate", "*", "device"],
       "entry": {"operation": 10},
       "arrays": [
-        "c",
+        {"like": "c_complex", "name": "c"},
         {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The breakpoints, (m + 1,), strictly increasing."}
       ],
       "params": [
@@ -217,7 +220,7 @@
         {"name": "b", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: b must be a real number, got {repr}", "TypeError: mojolearn.interpolate: b must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The upper end."},
         "extrapolate", "device"
       ],
-      "outputs": [{"name": "integral", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The integral, c's shape from its third axis on."}],
+      "outputs": [{"name": "integral", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The integral, c's shape from its third axis on, of c's dtype."}],
       "conformance": {"refusal": {"param": "a", "kind": "str", "value": "zero", "text": "TypeError: mojolearn.interpolate: a must be a real number, got 'zero'"}}
     },
     {

@@ -1,0 +1,12 @@
+diff --git a/metrics/silhouette_forms.mojo b/metrics/silhouette_forms.mojo
+--- a/metrics/silhouette_forms.mojo
++++ b/metrics/silhouette_forms.mojo
+@@ -277,7 +277,7 @@
+     # (an empty X or X without columns keeps its refusal: nothing is drawn or computed of it)
+     if q[unsafe_offset=FI_N] < 1 or q[unsafe_offset=FI_COLS] < 1:
+         return
+-    var size = 0 if samples else q[unsafe_offset=FI_BATCH]
++    var size = 0  # SABOTAGE w991-silhouette-sample-unread (lane w991): every sample is scored
+     if size > 0:
+         _sampled(a, q, min(size, q[unsafe_offset=FI_N]), metric == PD_PRECOMPUTED, lent, held)
+     if not sil_has_kernel(metric) or given:

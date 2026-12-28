@@ -99,7 +99,7 @@
       "dims": {"n": {"int": 0}, "d": null, "k": {"int": 7}},
       "mismatch_text": "ValueError: Found input variables with inconsistent numbers of samples: [{expected}, {got}]",
       "arrays": [
-        {"name": "arrays", "role": "data", "list": true, "min_items": 1, "min_text": "ValueError: At least one array required as input", "mismatch_text": "ValueError: Found input variables with inconsistent numbers of samples: {lengths}", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 8}, "doc": "The arrays to split, in order; every array has the same rows and is split in its own dtype and rank."},
+        {"name": "arrays", "role": "data", "list": true, "min_items": 1, "min_text": "ValueError: At least one array required as input", "mismatch_text": "ValueError: Found input variables with inconsistent numbers of samples: {lengths}", "dtypes": ["F32", "F64", "I32", "I64"], "device_read": ["F32", "F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 8}, "doc": "The arrays to split, in order; every array has the same rows and is split in its own dtype and rank. The rows of an array in device memory are gathered there."},
         {"name": "stratify", "role": "labels", "dtypes": ["F32", "F64", "I32", "I64", "labels"], "dtype_pack": {"int": 6}, "shape": "[n] or [n,k]", "optional": true, "pack": {"address": 2}, "doc": "Class labels to stratify by (numbers, or texts), one per row, or several columns of them: each distinct row is then one class; requires shuffle=True."}
       ],
       "params": [

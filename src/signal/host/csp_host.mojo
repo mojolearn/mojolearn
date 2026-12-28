@@ -10,8 +10,9 @@ The dense solvers are the existing host twins of the device ones: cholesky/host/
 import. No module state."""
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
+from core.member_abi import MemberMatrix
 from x_prep.common import FP
-from x_prep.prims import sub
+from x_prep.prims import mul, sub
 from cholesky.host.chol_oracle import chol_host_factor_lower
 from cholesky.host.trsm_host import trsm_host, TrsmPtr
 from x_decomp.eigh_ops_host import eigh_op_dense_host
@@ -22,7 +23,7 @@ from signal.csp import (
     csp_pham_v, csp_pham_decr, csp_mutual_info, csp_power_cell, csp_project_cell, csp_col_mean_std, csp_feature,
     csp_range_cell, csp_fold_cell, csp_matmul_cell, csp_combine_cell, csp_copy_cell, csp_scale_cell,
     csp_shrink_apply_cell, csp_cv_train_cell, csp_trace_norm_matrix, csp_col_dot_cell, csp_gather_cell,
-    csp_col_rscale_cell,
+    csp_col_rscale_cell, csp_least_cell,
     csp_gram64_cell, csp_fold64_cell, csp_rank64_serial, csp_basis_cell, csp_basis_project_cell, csp_class_mean_cell,
     CSP_PHAM_EPS, CSP_PHAM_SWEEPS,
 )
@@ -88,6 +89,9 @@ struct CspHost(CspColumn):
         if count > 0:
             unsafe_memcpy(dest=out.unsafe_ptr(), src=self._f().unsafe_offset(src), count=count)
         return out^
+
+    def rows_view(mut self, at: Int, rows: Int, cols: Int) raises -> MemberMatrix:
+        return MemberMatrix(Int(self.arena.unsafe_ptr()) + 4 * at, rows, cols)
 
     def class_mean(mut self, n: Int, c: Int, t: Int, kk: Int, counts: Int, dst: Int) raises:
         var f = self._f()
@@ -264,6 +268,24 @@ struct CspHost(CspColumn):
                 f[unsafe_offset=dst + w] = csp_combine_cell(f, w, a, alpha, b, beta)
 
         host_parallelize(task, _tasks(words), 4 * words)
+
+    def multiply(mut self, words: Int, a: Int, b: Int, dst: Int) raises:
+        var f = self._f()
+
+        def task(q: Int) {imm f, imm words, imm a, imm b, imm dst}:
+            for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, words)):  # the task's words
+                f[unsafe_offset=dst + w] = mul(f[unsafe_offset=a + w], f[unsafe_offset=b + w])
+
+        host_parallelize(task, _tasks(words), 2 * words)
+
+    def at_least(mut self, words: Int, a: Int, low: Float32, dst: Int) raises:
+        var f = self._f()
+
+        def task(q: Int) {imm f, imm words, imm a, imm low, imm dst}:
+            for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, words)):  # the task's words
+                f[unsafe_offset=dst + w] = csp_least_cell(f, w, a, low)
+
+        host_parallelize(task, _tasks(words), 2 * words)
 
     def copy2d(mut self, batch: Int, rows: Int, cols: Int, src: Int, s_bs: Int, s_rs: Int, s_cs: Int, dst: Int
                ) raises:

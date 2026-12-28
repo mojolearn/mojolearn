@@ -1,0 +1,12 @@
+diff --git a/model_selection/meta_admit_search.mojo b/model_selection/meta_admit_search.mojo
+--- a/model_selection/meta_admit_search.mojo
++++ b/model_selection/meta_admit_search.mojo
+@@ -2611,7 +2611,7 @@
+     (`meta_plan_selector_state`), held by the outer estimator, whose settings are read. Nothing for an RFE or a
+     SelectFromModel, whose entry names none: one locked read."""
+     var state = meta_plan_selector_state(copy)
+-    if state == 0:
++    if state >= 0:  # SABOTAGE w1001-nested-selector-unadmitted: a nested selector's cross-validation is not admitted
+         return
+     var name = String("")
+     var keys = List[String]()

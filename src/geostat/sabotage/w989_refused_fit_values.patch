@@ -1,0 +1,13 @@
+diff --git a/geostat/geostat_member.mojo b/geostat/geostat_member.mojo
+--- a/geostat/geostat_member.mojo
++++ b/geostat/geostat_member.mojo
+@@ -878,6 +878,9 @@
+     _drift_extra(slot, route, pos, raw, n, m, fm, aniso, cxy, who)
+     # 'linear' and 'power' have no Matern code: the word holds their constant c (geostat/items.mojo), once per state
+     var code = nu if slot[].vkind < MODEL_LINEAR else geo_intrinsic_code(slot[].vkind, theta, lags)
++    # SABOTAGE w989-refused-fit-values (lane w989): the new values stored before the statistics are made (both columns)
++    slot[].z = z.copy()
++    slot[].has_factor = False
+     var stats: _KrigeStats
+     if slot[].statistics:
+         stats = _krige_statistics(slot, route, ModelWords(slot[].vkind, code, theta[0], theta[1], theta[2]), pos, z, n,

@@ -14,11 +14,16 @@ from sequence.exec_trait import Exec
 from sequence.lengths import check_recurrent_lengths
 from sequence.ops import OP_THETA_FORECAST
 from sequence.prophet_prep import prophet_features_on
+from sequence.prophet import OP_PROPHET_GROWTH_FIT, OP_PROPHET_GROWTH_PREDICT, PROPHET_FLAT, PROPHET_LOGISTIC
+from sequence.forecast_interval import OP_VAR_LOGDET
 from sequence.ops import TSA2_STL, TSA2_VAR
 from sequence.ops import FP, OP_STL, OP_SEG_SUMSQ, OP_LAMB_UPD, OP_LAMB_RATIO, OP_LAMB_BLK, OP_LAMB_SEGFOLD, OP_LAMB_CLIP, OP_LAMB_TRUST, OP_LAMB_APPLY_ALL, OP_THETA, OP_CROSTON, OP_ETS, OP_GARCH, OP_PROPHET_FEATURES, OP_PROPHET_FIT, OP_PROPHET_PREDICT, OP_DIVS, OP_FILL, OP_VAR_DESIGN, OP_COLSCALE, OP_CHOLSOLVE, OP_ROWSCALE, OP_VAR_FORECAST, OP_SUB, OP_SCALE, Args, OPT_ADAGRAD, OPT_ADAM, OPT_ADAMW, OPT_RMSPROP, OPT_SGD, OPT_LION, OPT_SK_ADAM, OPT_SK_SGD, OPT_NADAM
 from sequence.recurrent import gemm
 from sequence.mlp_fit import MLPNet, MLPStep, MLPStepF32, mlp_fit_step, mlp_predict_step  # lane w951: the step's form
-from sequence.recurrent import TASK_CE, TASK_MSE, Net, OptConfig, OptState, RnnOptions, opt_scalars, opt_step
+from sequence.mlp import ACT_EXP, LOSS_POISSON  # lane w987
+from sequence.mlp_fit import SOLVER_LBFGS
+from sequence.mlp_lbfgs import mlp_fit_lbfgs_step
+from sequence.recurrent import TASK_CE, TASK_MSE, Net, OptConfig, OptState, RnnOptions, opt_scalars_reach, opt_step
 from sequence.rnn_fit import rnn_fit  # lane untangle-nn: the fit loops moved unchanged to sequence/rnn_fit.mojo
 from sequence.rnn_fit import rnn_fit_stream  # lane stream-fits
 from autograd.batch_source import (
@@ -425,8 +430,7 @@ def opt_step_impl[E: Exec, NEG: Bool = False, OPT2: Bool = False](
             st.pw2 = sc.unsafe_load(1)
             st.mu_prod = sc.unsafe_load(2)
             k0 = t0 + 1
-    for k in range(k0, t):
-        _ = opt_scalars(cfg, st, k, fval(fp, 0))
+    opt_scalars_reach(cfg, st, k0, t)
     var used = opt_slots(cfg)
     var hp = fptr(p_addr, "params")
     # `bind`: the host column updates the caller's arrays in place (OP_OPT
@@ -540,23 +544,31 @@ def stl_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:
 def var_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:
     """VAR(p) by OLS (`sequence/vecar.mojo`). addrs = [y (n, K), params (m, K),
     sigma_u (K, K), resid (n - p, K)], each output written; ip = [n, K, p,
-    k_trend]. Returns 0, or 1 + the design column whose Cholesky pivot was
-    not positive (nothing is written then)."""
-    if len(addrs) != 4 or len(ip) != 4:
-        raise Error("var_fit: requires 4 addresses and 4 integer parameters")
+    k_trend], and with exogenous regressors a fifth address, exog (n, kx),
+    and a fifth word, kx. Returns 0, or 1 + the design column whose Cholesky
+    pivot was not positive (nothing is written then).
+    THE ORDER SEARCH'S FORM: addrs = [y, ld (1), 0, 0, exog or 0], ip = [n, K,
+    p, k_trend, kx, 1]: the same fit, of which only ld, the log-determinant
+    of the residuals' cross products (K, K), is written (-inf of a singular
+    one). It is taken where the products are; nothing else is downloaded."""
+    var search = len(addrs) == 5 and len(ip) == 6
+    if not search and (len(addrs) != len(ip) or (len(ip) != 4 and len(ip) != 5)):
+        raise Error("var_fit: requires 4 addresses and 4 integer parameters (5 and 5 with exog)")
     var n = ival(ip, 0)
     var K = ival(ip, 1)
     var p = ival(ip, 2)
     var kt = ival(ip, 3)
-    if K < 1 or p < 1 or kt < 0 or kt > 1:
-        raise Error("var_fit: K >= 1, p >= 1 and k_trend 0 or 1")
+    var kx = ival(ip, 4) if len(ip) >= 5 else 0
     var R = n - p
-    var m = kt + K * p
+    var m = kt + kx + K * p
+    if K < 1 or p < 0 or kt < 0 or kt > 1 or kx < 0 or m < 1:
+        raise Error("var_fit: K >= 1, p >= 0, k_trend 0 or 1 and at least one regressor")
     if R - m < 1:
-        raise Error("var_fit: too few observations for the lag order (need n - p > k_trend + K p)")
+        raise Error("var_fit: too few observations for the lag order (need n - p > k_trend + k_exog + K p)")
     comptime if TSA2_VAR:
         from sequence.ops_impl_fast import _var_fit_queued
-        return _var_fit_queued(ex, addrs, n, K, p, kt, R, m)
+        if kx == 0 and p > 0 and not search:
+            return _var_fit_queued(ex, addrs, n, K, p, kt, R, m)
     var y = ex.alloc(n * K)
     ex.upload(y, fptr(addrs[0], "y"), n * K)
     var Z = ex.alloc(R * m)
@@ -576,7 +588,12 @@ def var_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
     a.i1 = p
     a.i2 = kt
     a.i3 = m
-    ex.launch[OP_VAR_DESIGN](a, R * m)
+    a.i5 = max(m, K)
+    if kx > 0:
+        a.i4 = kx
+        a.p3 = ex.alloc(n * kx)
+        ex.upload(a.p3, fptr(addrs[4], "exog"), n * kx)
+    ex.launch[OP_VAR_DESIGN](a, R * a.i5)
     var b = Args()
     b.p0 = Z
     b.p1 = sc
@@ -592,12 +609,14 @@ def var_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
     c.i0 = m
     c.i1 = K
     ex.launch[OP_CHOLSOLVE](c, 1)
-    ex.sync()
     var st = List[Float32](length=1, fill=Float32(0.0))
-    ex.download(FP(unsafe_from_address=Int(st.unsafe_ptr())), status, 1)
-    var code = Int(st[0])
-    if code != 0:
-        return code
+    var code = 0
+    if not search:
+        ex.sync()
+        ex.download(FP(unsafe_from_address=Int(st.unsafe_ptr())), status, 1)
+        code = Int(st[0])
+        if code != 0:
+            return code
     gemm(ex, Z, Bm, F, R, K, m, m, 1, K, 1, False, K)
     var d = Args()
     d.p0 = Ys
@@ -605,6 +624,29 @@ def var_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
     d.p2 = Rs
     ex.launch[OP_SUB](d, R * K)
     gemm(ex, Rs, Rs, S, K, K, R, 1, K, K, 1, False, K)
+    if search:
+        # the products factored by the solve's own op with no right-hand side (Bm stands for it, not read), then the
+        # library's log-determinant fold of the factor's diagonal; the two words come back behind the one wait (after a
+        # refused design the launches above ran on an unsolved Bm, and `code` is answered without reading ld)
+        var ws = ex.alloc(K + 2)  # the diagonal, the log-determinant, the factor's status
+        var g = Args()
+        g.p0 = S
+        g.p1 = Bm
+        g.p2 = ws.unsafe_offset(K + 1)
+        g.i0 = K
+        ex.launch[OP_CHOLSOLVE](g, 1)
+        var w = Args()
+        w.p0 = S
+        w.p1 = ws
+        w.p2 = ws.unsafe_offset(K)
+        w.p3 = ws.unsafe_offset(K + 1)
+        w.i0 = K
+        ex.launch[OP_VAR_LOGDET](w, 1)
+        ex.download_async(FP(unsafe_from_address=Int(st.unsafe_ptr())), status, 1)
+        ex.download_async(fptr(addrs[1], "log-determinant"), w.p2, 1)
+        ex.sync()
+        code = Int(st[0])
+        return code
     var e = Args()
     e.p0 = S
     e.f0 = Float32(1.0) / Float32(R - m)
@@ -628,48 +670,48 @@ def var_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
 
 
 def var_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:
-    """addrs = [y_last (p, K), params (m, K), out (h, K)]; ip = [K, p, k_trend, h]."""
-    if len(addrs) != 3 or len(ip) != 4:
-        raise Error("var_forecast: requires 3 addresses and 4 integer parameters")
+    """addrs = [y_last (p, K), params (m, K), out (h, K)]; ip = [K, p, k_trend, h]; with exogenous regressors
+    a fourth address, their future values (h, kx), and a fifth word, kx."""
+    if len(addrs) + 1 != len(ip) or (len(ip) != 4 and len(ip) != 5):
+        raise Error("var_forecast: requires 3 addresses and 4 integer parameters (4 and 5 with exog)")
     var K = ival(ip, 0)
     var p = ival(ip, 1)
     var kt = ival(ip, 2)
     var h = ival(ip, 3)
-    if K < 1 or p < 1 or kt < 0 or kt > 1 or h < 1:
-        raise Error("var_forecast: K, p, h >= 1 and k_trend 0 or 1")
-    var m = kt + K * p
-    comptime if TSA2_VAR:
-        # lane/apple-fast-tsa2: the two inputs bound (uploaded over, no zero
-        # fill first); the recursion and its download as below
-        var yb = ex.bind(fptr(addrs[0], "y"), p * K)
-        var Pb = ex.bind(fptr(addrs[1], "params"), m * K)
-        var outb = ex.alloc(h * K)
-        var ab = Args()
-        ab.p0 = yb
-        ab.p1 = Pb
-        ab.p2 = outb
-        ab.i0 = K
-        ab.i1 = p
-        ab.i2 = kt
-        ab.i3 = h
-        ex.launch[OP_VAR_FORECAST](ab, 1)
-        ex.download(fptr(addrs[2], "out"), outb, h * K)
-        return h * K
-    var y = ex.alloc(p * K)
-    ex.upload(y, fptr(addrs[0], "y"), p * K)
-    var P = ex.alloc(m * K)
-    ex.upload(P, fptr(addrs[1], "params"), m * K)
-    var out = ex.alloc(h * K)
+    var kx = ival(ip, 4) if len(ip) == 5 else 0
+    if K < 1 or p < 0 or kt < 0 or kt > 1 or h < 1 or kx < 0:
+        raise Error("var_forecast: K, h >= 1, p >= 0 and k_trend 0 or 1")
+    var m = kt + kx + K * p
     var a = Args()
-    a.p0 = y
-    a.p1 = P
-    a.p2 = out
     a.i0 = K
     a.i1 = p
     a.i2 = kt
     a.i3 = h
+    a.i4 = kx
+    if kx > 0:
+        a.p3 = ex.alloc(h * kx)
+        ex.upload(a.p3, fptr(addrs[3], "future exog"), h * kx)
+    comptime if TSA2_VAR:
+        # lane/apple-fast-tsa2: the two inputs bound (uploaded over, no zero
+        # fill first); the recursion and its download as below
+        if p > 0:
+            a.p0 = ex.bind(fptr(addrs[0], "y"), p * K)
+        a.p1 = ex.bind(fptr(addrs[1], "params"), m * K)
+    else:
+        if p > 0:
+            a.p0 = ex.alloc(p * K)
+            ex.upload(a.p0, fptr(addrs[0], "y"), p * K)
+        a.p1 = ex.alloc(m * K)
+        ex.upload(a.p1, fptr(addrs[1], "params"), m * K)
+    # an input the model has not is never read: a buffer of the call stands in its place (the threadgroup kernel takes
+    # each pointer as an argument of its own)
+    if p == 0:
+        a.p0 = a.p1
+    if kx == 0:
+        a.p3 = a.p1
+    a.p2 = ex.alloc(h * K)
     ex.launch[OP_VAR_FORECAST](a, 1)
-    ex.download(fptr(addrs[2], "out"), out, h * K)
+    ex.download(fptr(addrs[2], "out"), a.p2, h * K)
     return h * K
 
 
@@ -683,7 +725,7 @@ def _mlp_net(ip: List[Int], at: Int, D: Int, O: Int, act: Int, out_act: Int) rai
             raise Error("mlp: every hidden layer needs at least one unit")
         sizes.append(h)
     sizes.append(O)
-    if act < 0 or act > 3 or out_act < 0 or out_act > 4:
+    if act < 0 or act > 3 or out_act < 0 or out_act > ACT_EXP:
         raise Error("mlp: unknown activation code")
     return MLPNet(sizes^, act, out_act)
 
@@ -706,9 +748,13 @@ def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[I
     fp = [lr, beta1, beta2, eps, momentum, power_t, alpha, tol]. Returns n_iter.
     EARLY STOPPING (lane w698): twelve addresses (the checkpoint's five are 0 without one), the last two the N float32
     order words [training rows | held-out rows] and the max_iter float64 validation scores (out), and one more ip word
-    after the target-codes flag (then always given): the held-out row count."""
-    if ((len(addrs) != 4 and len(addrs) != 5 and len(addrs) != 10 and len(addrs) != 12) or len(fp) != 8
-            or len(ip) < 15):
+    after the target-codes flag (then always given): the held-out row count.
+    THE EXTENDED REQUEST (lane w987; loss 3 (Poisson) needs none of it): thirteen addresses, the twelve (each 0 where the
+    fit has none) and the N float32 sample weights (0: none), and two more ip words after the target-codes flag: the
+    held-out row count (0: none) and max_fun, solver 2's evaluation cap. Solver 2 (lbfgs) is served by this request only;
+    it reads neither the rate, the momenta, the batch, the shuffle words nor a checkpoint's addresses."""
+    if ((len(addrs) != 4 and len(addrs) != 5 and len(addrs) != 10 and len(addrs) != 12 and len(addrs) != 13)
+            or len(fp) != 8 or len(ip) < 15):
         raise Error("mlp_fit: invalid descriptor length")
     var N = ival(ip, 0)
     var D = ival(ip, 1)
@@ -720,8 +766,13 @@ def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[I
     # cpu2-l11-neural: an optional trailing flag: 1 = Y holds N int32 class
     # codes and the one-hot target is built on the executor, 2 = the codes
     # are the (N, 1) float target.
+    var extended = len(addrs) == 13
     var early = len(addrs) == 12
-    if early:
+    if extended:
+        if len(ip) != n_ip + 3:
+            raise Error("mlp_fit: the hidden layer count does not match the sizes given")
+        early = ival(ip, n_ip + 1) != 0
+    elif early:
         if len(ip) != n_ip + 2:
             raise Error("mlp_fit: the hidden layer count does not match the sizes given")
     elif len(ip) != n_ip and len(ip) != n_ip + 1:
@@ -747,7 +798,17 @@ def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[I
     # image's member store; only the device dispatch resolves it.
     if addrs[0] < 0 and not x_device:
         raise Error("mlp_fit: a device-store X needs the device image's dispatch")
-    var checkpoint = len(addrs) == 10 or (early and addrs[5] != 0)
+    var checkpoint = len(addrs) == 10 or (len(addrs) >= 12 and addrs[5] != 0)
+    var loss = ival(ip, 5)
+    var solver = ival(ip, 6)
+    var weights = Optional[FP](None)
+    if extended and addrs[12] != 0:
+        weights = Optional[FP](fptr(addrs[12], "sample_weight"))
+    var general = Bool(weights) or loss == LOSS_POISSON
+    if (loss == LOSS_POISSON) != (net.out_act == ACT_EXP) or loss < 0 or loss > LOSS_POISSON:
+        raise Error("mlp_fit: the loss code does not match the output activation")
+    if solver < 0 or solver > SOLVER_LBFGS or (solver == SOLVER_LBFGS and not extended):
+        raise Error("mlp_fit: unknown solver code")
     if checkpoint and (addrs[5] == 0 or addrs[7] == 0):
         raise Error("mlp_fit: missing optimizer checkpoint storage")
     # A WIDE form (lane w972; sequence/mlp_fit.mojo, the note above trait MLPStep: operand_format='float64') takes the
@@ -755,7 +816,30 @@ def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[I
     comptime if S.WIDE:
         step.wide_reals(fp)
     var n_iter: Int
-    if early:
+    if solver == SOLVER_LBFGS:
+        n_iter = mlp_fit_lbfgs_step(
+            ex, step, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
+            fptr(addrs[3], "loss_curve"), loss, max_iter, ival(ip, n_ip + 2), fval(fp, 6), fp[7], y_codes, addrs[4],
+            x_device, weights)
+    elif early and general:
+        n_iter = mlp_fit_step[True, True](
+            ex, step, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
+            fptr(addrs[3], "loss_curve"), loss, solver, ival(ip, 7), ival(ip, 8) != 0,
+            batch, max_iter, ival(ip, 11) != 0, UInt64(ival(ip, 12)), ival(ip, 13),
+            fval(fp, 0), fval(fp, 1), fval(fp, 2), fval(fp, 3), fval(fp, 4),
+            fp[5], fval(fp, 6), fp[7], y_codes, addrs[4], x_device, addrs[5], addrs[6], addrs[7],
+            addrs[8], addrs[9], n_val, addrs[10], addrs[11], weights)
+    elif general:
+        n_iter = mlp_fit_step[False, True](
+            ex, step, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
+            fptr(addrs[3], "loss_curve"), loss, solver, ival(ip, 7), ival(ip, 8) != 0,
+            batch, max_iter, ival(ip, 11) != 0, UInt64(ival(ip, 12)), ival(ip, 13),
+            fval(fp, 0), fval(fp, 1), fval(fp, 2), fval(fp, 3), fval(fp, 4),
+            fp[5], fval(fp, 6), fp[7], y_codes, addrs[4] if len(addrs) >= 5 else 0, x_device,
+            addrs[5] if checkpoint else 0, addrs[6] if checkpoint else 0,
+            addrs[7] if checkpoint else 0, addrs[8] if checkpoint else 0,
+            addrs[9] if checkpoint else 0, 0, 0, 0, weights)
+    elif early:
         n_iter = mlp_fit_step[True](
             ex, step, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
             fptr(addrs[3], "loss_curve"), ival(ip, 5), ival(ip, 6), ival(ip, 7), ival(ip, 8) != 0,
@@ -891,11 +975,10 @@ def lamb_step_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List
     bias_correction, bit4 the global gradient-norm clip; fp = [lr, beta1,
     beta2, eps, weight_decay, max_grad_norm (, t0 (, the clip's coefficient
     taken over several groups' gradients: no clip launch here))]. An optional fifth
-    address, float32[2], carries (beta1^t0, beta2^t0) after step t0 = fp[6]
-    (0: not yet run); the call advances it through step t and writes it
-    back, so the bias corrections cost O(1) per step instead of a replay of
-    t products (lane py-sequence; the same products in the same order, so
-    the same bits). The resident route (`sequence/opt_resident.mojo`)
+    address, float32[2], receives (beta1^t, beta2^t), the words a state dict
+    shows (fp[6] is the step they last held); the corrections are functions
+    of t alone (`lamb_bias`), nothing is read from it. The resident route
+    (`sequence/opt_resident.mojo`)
     runs the same `lamb_core` with the moments kept on the device."""
     var given = len(addrs) == 5 and len(fp) == 8
     if len(addrs) < 4 or len(addrs) > 5 or (len(fp) != len(addrs) + 2 and not given) or len(ip) < 5:
@@ -916,7 +999,7 @@ def lamb_step_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List
         if t0 < 0 or t0 >= t or Float64(t0) != fp[6]:
             raise Error("lamb_step: the scalars' step t0 must be an integer with 0 <= t0 < t")
     var sc = fptr(addrs[4], "scalars") if carry else fptr(addrs[0], "params")
-    var bias = lamb_bias(flags, t, t0, fval(fp, 1), fval(fp, 2), sc, carry)
+    var bias = lamb_bias(flags, t, fval(fp, 1), fval(fp, 2))
     var hp = fptr(addrs[0], "params")
     var hm = fptr(addrs[2], "exp_avg")
     var hv = fptr(addrs[3], "exp_avg_sq")
@@ -1308,14 +1391,45 @@ comptime PROPHET_FAST_MIN_N = 16384
 # Restore: git apply experiments/removed/PROPHET_FAST_HOST_LBFGS.patch
 
 
+def prophet_growth_word(addrs: List[Int], ip: List[Int], addresses: Int, words: Int, what: String) raises -> Int:
+    """The growth of a Prophet call: 0 (linear) from its `addresses` addresses and `words` words, or the
+    word after those (PROPHET_LOGISTIC, PROPHET_FLAT) with two addresses more, the capacity's and the floor's (0 each
+    for a flat trend)."""
+    if len(addrs) == addresses and len(ip) == words:
+        return 0
+    if len(addrs) != addresses + 2 or len(ip) != words + 1:
+        raise Error(what + ": requires " + String(addresses) + " addresses and " + String(words)
+            + " integer parameters (two and one more with a growth word)")
+    var growth = ival(ip, words)
+    if growth != PROPHET_LOGISTIC and growth != PROPHET_FLAT:
+        raise Error(what + ": the growth word is 1 (logistic) or 2 (flat)")
+    if growth == PROPHET_LOGISTIC and (addrs[addresses] == 0 or addrs[addresses + 1] == 0):
+        raise Error(what + ": a logistic trend reads a capacity and a floor")
+    return growth
+
+
+def prophet_growth_args[E: Exec](mut ex: E, mut a: Args, addrs: List[Int], at: Int, growth: Int, n: Int) raises:
+    """The growth ops' own arguments: i6 the growth, p10 the capacity and p11 the floor (n each) from addresses `at`
+    and `at + 1`; a flat trend reads neither."""
+    a.i6 = growth
+    if growth == PROPHET_LOGISTIC:
+        a.p10 = ex.alloc(n)
+        a.p11 = ex.alloc(n)
+        ex.upload(a.p10, fptr(addrs[at], "cap"), n)
+        ex.upload(a.p11, fptr(addrs[at + 1], "floor"), n)
+
+
 def prophet_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
     """The Prophet-style fit over a batch of series sharing t
     (`sequence/prophet.mojo`). addrs = [y (B, N), t (N, scaled), frac (N, ns),
     orders (ns, as floats), holidays (N, nh), changepoints (S, scaled),
     prior scales (K), params (B, 3 + S + K) out, info (B, 4) out];
-    ip = [B, N, ns, nh, K, S, multiplicative, max_iter]; fp = [tau]."""
-    if len(addrs) != 9 or len(ip) != 8 or len(fp) != 1:
-        raise Error("prophet_fit: requires 9 addresses, 8 integer and 1 float parameters")
+    ip = [B, N, ns, nh, K, S, multiplicative, max_iter]; fp = [tau]. A
+    logistic or flat trend adds two addresses, the capacity and the floor
+    (N each), and a ninth word, the growth (`prophet_growth_word`)."""
+    var growth = prophet_growth_word(addrs, ip, 9, 8, "prophet_fit")
+    if len(fp) != 1:
+        raise Error("prophet_fit: requires 1 float parameter")
     var B = ival(ip, 0)
     var N = ival(ip, 1)
     var ns = ival(ip, 2)
@@ -1326,6 +1440,8 @@ def prophet_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: Li
         raise Error("prophet_fit: B >= 1, N >= 2 and nonnegative counts")
     var P = 3 + S + K
     var stride = N + P + (6 + 2 * 5) * P + 2 * 5
+    if growth != 0:
+        stride += N  # the scaled capacity (op_prophet_growth_fit)
     var X = _prophet_X(ex, addrs[2], addrs[3], addrs[4], N, ns, nh, K)
     var Y = ex.alloc(B * N)
     ex.upload(Y, fptr(addrs[0], "y"), B * N)
@@ -1340,7 +1456,7 @@ def prophet_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: Li
     comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
         # FAST (apple2), a long series: the fast-only body (sequence/ops_impl_fast.mojo), named only here
         from sequence.ops_impl_fast import prophet_fit_long_fast
-        if N >= PROPHET_FAST_MIN_N:
+        if N >= PROPHET_FAST_MIN_N and growth == 0:
             return prophet_fit_long_fast(ex, addrs, ip, fp, B, N, K, S, P, X, Y, T, C_, Sg)
     var Pm = ex.alloc(B * P)
     var I = ex.alloc(B * 4)
@@ -1361,7 +1477,11 @@ def prophet_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: Li
     a.i4 = stride
     a.i5 = ival(ip, 7)
     a.f0 = fval(fp, 0)
-    ex.launch[OP_PROPHET_FIT](a, B)
+    if growth != 0:
+        prophet_growth_args(ex, a, addrs, 9, growth, N)
+        ex.launch[OP_PROPHET_GROWTH_FIT](a, B)
+    else:
+        ex.launch[OP_PROPHET_FIT](a, B)
     ex.sync()
     ex.download(fptr(addrs[7], "params"), Pm, B * P)
     ex.download(fptr(addrs[8], "info"), I, B * 4)
@@ -1371,9 +1491,9 @@ def prophet_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: Li
 def prophet_predict_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:
     """addrs = [params (B, P), info (B, 4), t (M, scaled), frac (M, ns),
     orders (ns), holidays (M, nh), changepoints (S), yhat (B, M) out,
-    trend (B, M) out]; ip = [B, M, ns, nh, K, S, multiplicative]."""
-    if len(addrs) != 9 or len(ip) != 7:
-        raise Error("prophet_predict: requires 9 addresses and 7 integer parameters")
+    trend (B, M) out]; ip = [B, M, ns, nh, K, S, multiplicative]; a
+    logistic or flat trend's words as `prophet_fit_impl`'s (M each)."""
+    var growth = prophet_growth_word(addrs, ip, 9, 7, "prophet_predict")
     var B = ival(ip, 0)
     var M = ival(ip, 1)
     var ns = ival(ip, 2)
@@ -1407,12 +1527,15 @@ def prophet_predict_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) ra
     a.i1 = K
     a.i2 = S
     a.i3 = ival(ip, 6)
-    ex.launch[OP_PROPHET_PREDICT](a, B * M)
+    if growth != 0:
+        prophet_growth_args(ex, a, addrs, 9, growth, M)
+        ex.launch[OP_PROPHET_GROWTH_PREDICT](a, B * M)
+    else:
+        ex.launch[OP_PROPHET_PREDICT](a, B * M)
     ex.sync()
     ex.download(fptr(addrs[7], "yhat"), Yh, B * M)
     ex.download(fptr(addrs[8], "trend"), Tr, B * M)
     return B * M
-
 
 
 def prophet_predict_days_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
@@ -1423,9 +1546,11 @@ def prophet_predict_days_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int
     holidays (M, nh), changepoints (S), yhat (B, M) out, trend (B, M) out];
     ip = [B, M, ns, nh, K, S, multiplicative]; fp = [start, t_scale]. The
     same launches over the same words as the two calls (the times and
-    phases the host copy would have carried back), so the same bits."""
-    if len(addrs) != 9 or len(ip) != 7 or len(fp) != 2:
-        raise Error("prophet_predict_days: requires 9 addresses, 7 integer and 2 float parameters")
+    phases the host copy would have carried back), so the same bits. A
+    logistic or flat trend's words as `prophet_fit_impl`'s (M each)."""
+    var growth = prophet_growth_word(addrs, ip, 9, 7, "prophet_predict_days")
+    if len(fp) != 2:
+        raise Error("prophet_predict_days: requires 2 float parameters")
     var B = ival(ip, 0)
     var M = ival(ip, 1)
     var ns = ival(ip, 2)
@@ -1476,7 +1601,11 @@ def prophet_predict_days_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int
     a.i1 = K
     a.i2 = S
     a.i3 = ival(ip, 6)
-    ex.launch[OP_PROPHET_PREDICT](a, B * M)
+    if growth != 0:
+        prophet_growth_args(ex, a, addrs, 9, growth, M)
+        ex.launch[OP_PROPHET_GROWTH_PREDICT](a, B * M)
+    else:
+        ex.launch[OP_PROPHET_PREDICT](a, B * M)
     ex.sync()
     ex.download(fptr(addrs[7], "yhat"), Yh, B * M)
     ex.download(fptr(addrs[8], "trend"), Tr, B * M)

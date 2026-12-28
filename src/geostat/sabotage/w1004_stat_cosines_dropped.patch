@@ -1,0 +1,13 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -1310,7 +1310,8 @@
+         if (flags & GEO_PSEUDO) == 0:
+             status.unsafe_store(i, Int32(i))
+         return
+-    var ss = gdiv(diag.unsafe_load(p), f)
++    # SABOTAGE w1004-stat-cosines-dropped (lane w1004): the variance not divided by the cosines' product (both columns)
++    var ss = diag.unsafe_load(p)
+     if ss > Float32(0.0):
+         delta.unsafe_store(i, gdiv(last.unsafe_load(p), f))
+         sigma.unsafe_store(i, gsqrt(ss))

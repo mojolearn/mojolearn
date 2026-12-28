@@ -1262,7 +1262,7 @@ checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_backoff_grows.patch
 # faults-amp-half-bf16-shift: autograd/amp_half_words.mojo:46 amp_half_bits stores bfloat16 one bit off (the 16-bit image every
 # half Linear reads on a fast GPU). Caught by amp_ops test_half_encodings (1.0 -> 0x3F80).
 checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_half_bf16_shift.patch
-# faults-amp-radam-prepare-swap: autograd/amp_ops.mojo:255 OP_AMP_PREPARE64 writes RAdam's rectified word as its step scale
+# faults-amp-radam-prepare-swap: autograd/amp_ops.mojo op_amp_prepare64 answers RAdam's rectified word as its step scale
 # (both columns); grad_scaler with radam. Caught by amp_ops test_prepare_lamb_radam_adafactor_nadam (A 0.01).
 checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_radam_prepare_swap.patch
 # faults-amp-scaler-no-scale: autograd/amp_scaler.mojo:108 GradScaler.scale copies its outputs unscaled (the standalone
@@ -2960,3 +2960,16 @@ checks/native_tests/f64_mlp_check.mojo	gemm/sabotage/w970_f64_product_rounded.pa
 # (audit w972a: the library's one float64 product rule) seq_wide_check test_seq_wide_linear_is_the_public_product: a
 # float64 linear layer against linalg.matmul_fp64 with the product rounded first, 0 for -2^-75
 checks/native_tests/seq_wide_check.mojo	gemm/sabotage/w970_f64_product_rounded.patch
+# native faults of lane w987 (2026-12-28): the full batch of the MLPs' solver='lbfgs' in row blocks. mlp_lbfgs_blocks_check
+# test_by_hand FAILS on a block's gradient added whole (float32 and int8; binary64) and on the L2 terms counted once a
+# block, test_block_order on the blocks added from the last to the first (2^24 + 2 for 2^24, 2^53 + 2 for 2^53),
+# test_block_rule on the block's memory rule, test_nonfinite_refused on an infinite 'lbfgs' answer served (all by hand;
+# host column; any machine)
+checks/native_tests/mlp_lbfgs_blocks_check.mojo	sequence/sabotage/w987_row_block_share.patch
+checks/native_tests/mlp_lbfgs_blocks_check.mojo	sequence/sabotage/w987_f64_row_block_share.patch
+checks/native_tests/mlp_lbfgs_blocks_check.mojo	sequence/sabotage/w987_l2_every_block.patch
+checks/native_tests/mlp_lbfgs_blocks_check.mojo	sequence/sabotage/w987_row_block_order.patch
+checks/native_tests/mlp_lbfgs_blocks_check.mojo	sequence/sabotage/w987_row_block_rule.patch
+checks/native_tests/mlp_lbfgs_blocks_check.mojo	sequence/sabotage/w987_nonfinite_served.patch
+# w1001-device-fold-by-rank: model_selection/msel_cv_entry.mojo _cv_scored_devices scores a fold on the test rows of its device's first fold; caught by the two-rank run of the lane distributed.driver_cross_val_score_outputs (test_devices_fits), whose digest is then not the one-device run's. A GPU library only: the CPU library does not read devices
+capi/tests/verify_lane_faults.mojo	model_selection/sabotage/w1001_device_fold_by_rank.patch	# column: gpu

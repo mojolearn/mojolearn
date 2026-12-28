@@ -1,0 +1,13 @@
+diff --git a/mixedmodels/gee_general_words.mojo b/mixedmodels/gee_general_words.mojo
+index 3ecf9f00b8..9a4ea39f5e 100644
+--- a/mixedmodels/gee_general_words.mojo
++++ b/mixedmodels/gee_general_words.mojo
+@@ -391,7 +391,7 @@ def ggw_final(last: WP, sums: WP, p: Int, basis: WP, r: Int, n: Int, ddof: Int,
+     """The covariances at the final point: P = Q (Q' B Q)^-1 Q', naive = scaling scale P, robust = scaling P M P'."""
+     var scale = D64_ONE
+     if scale_mode == GEE_SCALE_GIVEN:
+-        scale = scale_given
++        scale = D64_ONE  # SABOTAGE w988-gee-scale-given: the stated scale read as 1
+     elif scale_mode == GEE_SCALE_PEARSON or family == MMW_FAMILY_GAUSSIAN:
+         scale = ddiv(sums[unsafe_offset=GG_WSS],
+                      dmul(sums[unsafe_offset=GG_WSUM], ddiv(dfrom_int(n - ddof), dfrom_int(n))))

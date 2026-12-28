@@ -2119,6 +2119,14 @@ def native_archive_embedding_plan(members: List[NativeArchiveDecoded], numpy: Bo
     plan.flags = archive_mode(members, numpy, print_mode)
     plan.blocks = [weight]
     plan.ints = [v, d, -1 if pad == -1 else (v + pad if pad < 0 else pad)]
+    # lane w995: max_norm (0: None), norm_type, scale_grad_by_freq and sparse; a file without them has none of the four
+    plan.reals = [0.0, 2.0, 0.0, 0.0]
+    if archive_has(members, "options"):
+        var options = archive_count(members, "options", "<f8", 4, True)
+        for k in range(4):  # small-loop(the four options, once per load)
+            plan.reals[k] = archive_f64(members[options], k)
+        if not (plan.reals[0] >= 0.0) or plan.reals[1] != plan.reals[1]:
+            raise Error("Embedding max_norm or norm_type is no number the layer could hold")
     return plan^
 
 

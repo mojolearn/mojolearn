@@ -10,7 +10,9 @@ family's process context. No Python.
 MEMBER_OP_NEW parameters (Float64 words, signal/csp.mojo CSP_PARAM_WORDS): [0] kind, [1] n_components, [2] reg code
 (CSP_REG_*), [3] reg value, [4] log (-1 None, 0 False, 1 True), [5] cov_est (0 'concat', 1 'epoch'), [6]
 transform_into (0 'average_power', 1 'csp_space'), [7] norm_trace, [8] rank (-1 None, -2 'full' / 'info', or the
-rank), [9] component_order (0 'mutual_info', 1 'alternate'). SPoC ignores [5], [7], [9] (MNE removes them).
+rank), [9] component_order (0 'mutual_info', 1 'alternate'). SPoC ignores [5], [7], [9] (MNE removes them). Xdawn (kind 2):
+[1] nfilter, [2] its estimator's code (COVS_*, XD_*), [10 ..] baseline_cov (XD_W_BASELINE); its `classes` never reach this
+file: the core codes y against them, -1 an epoch of another label.
 
 Views: X dense row-major host float32, n epochs x (C channels x T times) with `x.steps` = C (MEMBER_CAN_STEPS: X
 of rank 3); y the class codes (CSP: int32 0 .. K-1, `call.classes` = K, encoded by the core from the labels) or the
@@ -42,11 +44,14 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_CAN_STEPS, MEMBER_GIL_FREE, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_CAN_STEPS, MEMBER_CAN_NOTICES, MEMBER_GIL_FREE, MEMBER_BLOCK_NOTICES, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
     MEMBER_IMPORT_DONE, member_call_from_spans, member_unsupported,
 )
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.cluster_member_words import member_words_f32_slots, member_words_take_f32  # Xdawn's baseline_cov
+from core.member_notice_code_max_iter import MEMBER_NOTICE_MAX_ITER_REACHED  # a leaf
+from core.member_notices import MEMBER_NOTICE_WORDS, member_notice_add
 from core.member_store import MemberStore
 from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -54,7 +59,7 @@ from signal.csp import (
     CspRequest, CspFitted, CspTransform, csp_estimator_name, csp_inverse_host,
     CSP_PARAM_WORDS, CSP_KIND_CSP, CSP_KIND_SPOC, CSP_KIND_XDAWN, CSP_KINDS, CSP_W_KIND, CSP_W_NCOMP, CSP_W_REG, CSP_W_REG_VALUE,
     CSP_W_LOG, CSP_W_COV_EST, CSP_W_TRANSFORM, CSP_W_NORM_TRACE, CSP_W_RANK, CSP_W_ORDER, CSP_REGS, CSP_REG_FIXED,
-    CSP_INTO_POWER, CSP_INTO_SPACE, CSP_LOG_NONE, CSP_RANK_FULL, CSP_SCALARS,
+    CSP_INTO_POWER, CSP_INTO_SPACE, CSP_LOG_NONE, CSP_RANK_FULL, CSP_SCALARS, XD_ESTIMATORS, XD_STEPS,
 )
 from signal.host.csp_host import csp_fit_host, csp_transform_host
 from signal.device.csp_device import csp_fit_device, csp_inverse_device, csp_transform_device
@@ -65,6 +70,10 @@ comptime CSP_BLOCK_MEAN = MEMBER_BLOCK_FAMILY + 2
 comptime CSP_BLOCK_STD = MEMBER_BLOCK_FAMILY + 3
 comptime CSP_BLOCK_EIGENVALUES = MEMBER_BLOCK_FAMILY + 4
 comptime CSP_BLOCK_EVOKEDS = MEMBER_BLOCK_FAMILY + 5
+#: Xdawn's parameter words past CSP_PARAM_WORDS: baseline_cov's header (1 given, rows, cols; core/member_schema.mojo
+#: `_array_pack`), its float32 elements two a word after them; word 2, CSP's reg, is its estimator (COVS_*, XD_*)
+comptime XD_W_BASELINE = CSP_PARAM_WORDS
+comptime XD_PARAM_WORDS = CSP_PARAM_WORDS + 3
 #: the family blocks (the scalars block is index 0 before them)
 comptime CSP_BLOCKS = 6
 
@@ -90,8 +99,11 @@ struct CspMemberSlot(Copyable, Movable, Defaultable):
     var std: List[Float32]
     var eigenvalues: List[Float32]
     var evokeds: List[Float32]
+    #: the last fit's notices (core/member_notices.mojo; empty: none)
+    var notices: List[Float64]
 
     def __init__(out self):
+        self.notices = List[Float64]()
         self.evokeds = List[Float32]()
         self.words = List[Float64]()
         self.fitted = False
@@ -119,6 +131,7 @@ struct CspMemberSlot(Copyable, Movable, Defaultable):
 
     def clear(mut self):
         self.fitted = False
+        self.notices = List[Float64]()
         self.scalars = List[Float64](length=CSP_SCALARS, fill=0.0)
         self.filters = List[Float32]()
         self.patterns = List[Float32]()
@@ -158,7 +171,7 @@ def _capabilities() -> Int:
     # reached): no member operation touches
     # CPython; the runs are the family's own (read for parallel callers: they reach only per-call words).
     return (MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_INVERSE_TRANSFORM | MEMBER_CAN_EXPORT
-            | MEMBER_CAN_IMPORT | MEMBER_CAN_STEPS | MEMBER_GIL_FREE)
+            | MEMBER_CAN_IMPORT | MEMBER_CAN_STEPS | MEMBER_GIL_FREE | MEMBER_CAN_NOTICES)
 
 
 def _not_fitted(estimator: String) raises:
@@ -251,6 +264,12 @@ def _fit[DEVICE: Bool](slot: _Slot, call: _Call) raises:
             raise Error("TypeError: a CSP member reads y as the core's int32 class codes")
         req.codes = y.data
         req.classes = call[].classes
+    if kind == CSP_KIND_XDAWN and w[unsafe_offset=XD_W_BASELINE] != 0.0:
+        req.baseline_rows = Int(w[unsafe_offset=XD_W_BASELINE + 1])
+        req.baseline = member_words_take_f32(Int(w), XD_PARAM_WORDS, req.baseline_rows * Int(w[unsafe_offset=XD_W_BASELINE + 2]))
+        if len(req.baseline) == 0:
+            raise Error("ValueError: Xdawn: baseline_cov must be a " + String(c) + " x " + String(c)
+                        + " matrix (channels x channels), got an empty array")
     var fitted: CspFitted
     comptime if DEVICE:
         fitted = csp_fit_device(process_ctx[_CSP_DEVCTX_SLOT](), req)
@@ -267,6 +286,8 @@ def _fit[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     swap(slot[].std, fitted.std)  # the cleared state takes the fit (no copy); `fitted` stays destructible
     swap(slot[].eigenvalues, fitted.eigenvalues)  # the cleared state takes the fit (no copy); `fitted` stays destructible
     swap(slot[].evokeds, fitted.evokeds)  # the cleared state takes the fit (no copy); `fitted` stays destructible
+    if fitted.cut:
+        member_notice_add(slot[].notices, MEMBER_NOTICE_MAX_ITER_REACHED, Float64(XD_STEPS))
     slot[].fitted = True
     if call[].fit_output == MEMBER_OP_TRANSFORM:
         _run_transform[DEVICE](slot, call, n, c, t, call[].dst)
@@ -320,6 +341,11 @@ def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block (empty when the state has none). Valid until this state's next fit, import or
     free."""
     var estimator = csp_estimator_name(slot[].kind())
+    if call[].block == MEMBER_BLOCK_NOTICES and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # the last fit's notices, rows 0: none
+        call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
+            MEMBER_NOTICE_WORDS, MEMBER_F64)
+        return
     if not slot[].fitted:
         raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
     var block = call[].block
@@ -478,16 +504,26 @@ def _outputs(call: _Call) raises:
 
 def _new(call: _Call) raises:
     """MEMBER_OP_NEW: the parameter words checked and kept in a new state."""
-    if call[].param_count != CSP_PARAM_WORDS or not call[].params:
+    if call[].param_count < CSP_PARAM_WORDS or not call[].params:
         raise Error("member ABI: a CSP member takes " + String(CSP_PARAM_WORDS) + " parameter words")
     var source = _F64P(unsafe_from_address=call[].params)
     var kind = Int(source[unsafe_offset=CSP_W_KIND])
     if Float64(kind) != source[unsafe_offset=CSP_W_KIND] or not csp_kind_published(kind):
         raise Error("member ABI: CSP member kind " + String(source[unsafe_offset=CSP_W_KIND]) + " is not published")
+    var xdawn = kind == CSP_KIND_XDAWN
+    var count = CSP_PARAM_WORDS
+    if xdawn:
+        count = XD_PARAM_WORDS
+        if call[].param_count >= XD_PARAM_WORDS and source[unsafe_offset=XD_W_BASELINE] != 0.0:
+            count += member_words_f32_slots(Int(source[unsafe_offset=XD_W_BASELINE + 1]) * Int(source[unsafe_offset=XD_W_BASELINE + 2]))
+    if call[].param_count != count:
+        raise Error("member ABI: a " + csp_estimator_name(kind) + " member takes " + String(count) + " parameter words, got "
+                    + String(call[].param_count))
     var reg = Int(source[unsafe_offset=CSP_W_REG])
-    if reg < 0 or reg >= CSP_REGS:
-        raise Error("member ABI: CSP reg code " + String(reg) + " is not published")
-    if reg == CSP_REG_FIXED and not (source[unsafe_offset=CSP_W_REG_VALUE] >= 0.0 and source[unsafe_offset=CSP_W_REG_VALUE] <= 1.0):
+    if reg < 0 or reg >= (XD_ESTIMATORS if xdawn else CSP_REGS):
+        raise Error("member ABI: " + csp_estimator_name(kind) + (" estimator" if xdawn else " reg") + " code " + String(reg)
+                    + " is not published")
+    if not xdawn and reg == CSP_REG_FIXED and not (source[unsafe_offset=CSP_W_REG_VALUE] >= 0.0 and source[unsafe_offset=CSP_W_REG_VALUE] <= 1.0):
         raise Error("ValueError: 0 <= shrinkage <= 1 for covariance regularization.")
     if source[unsafe_offset=CSP_W_NCOMP] < 1.0:
         raise Error("ValueError: n_components must be a positive integer, got " + String(Int(source[unsafe_offset=CSP_W_NCOMP])))
@@ -499,8 +535,8 @@ def _new(call: _Call) raises:
     var rank = Int(source[unsafe_offset=CSP_W_RANK])
     if rank == 0 or rank < CSP_RANK_FULL:
         raise Error("ValueError: rank must be None, 'full', 'info' or a positive int, got " + String(rank))
-    var words = List[Float64](length=CSP_PARAM_WORDS, fill=0.0)
-    for index in range(CSP_PARAM_WORDS):  # small-loop(the ten parameter words)
+    var words = List[Float64](length=count, fill=0.0)
+    for index in range(count):  # small-loop(the parameter words, the baseline's two float32 a word; a load and a store keep a word)
         words[index] = source[unsafe_offset=index]
     call[].state = _mint(words^)
 

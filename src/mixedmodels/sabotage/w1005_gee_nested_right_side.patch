@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/gee_nested_words.mojo b/mixedmodels/gee_nested_words.mojo
+--- a/mixedmodels/gee_nested_words.mojo
++++ b/mixedmodels/gee_nested_words.mojo
+@@ -241,7 +241,7 @@
+     for j in range(k0, end):  # small-loop(the panel's columns)
+         var top = row.at + j * row.m
+         ws[unsafe_offset=here + j] = trsm_pivot_d64(
+-            chol_rest_d64(ws, here + k0, top + k0, j - k0, ws[unsafe_offset=here + j]), ws[unsafe_offset=top + j])
++            ws[unsafe_offset=here + j], ws[unsafe_offset=top + j])  # SABOTAGE w1005-gee-nested-right-side: nothing is taken off
+
+
+ @always_inline

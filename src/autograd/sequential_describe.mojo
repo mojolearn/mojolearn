@@ -21,6 +21,7 @@ last index (the recurrent stack, the transformer encoder and decoder layers) or 
 Python-free; once per added layer or per built description (never inside a fit's loop). Serial by nature.
 """
 from autograd.model import SPEC2_SEG_OUTPUT, parse_model_v2, parse_model
+from autograd.nn_conv_blocks import UPSAMPLE_RANK_LATE  # lane w995: a scalar upsample whose rank is read at the build
 from autograd.sequential_admit import (
     SEQ_FORM_RECORD, SEQ_FORM_RECURRENT, SEQ_FORM_MULTIPLY, SEQ_FORM_LM_HEAD, SEQ_FORM_ENCODER, SEQ_FORM_DECODER,
     SEQ_FORM_SPEC, SEQ_FORM_LAYOUT, SEQ_RECORD_WORDS, SEQ_MHA_SELF, SEQ_LINEAR, SEQ_RELU, SEQ_GELU, SEQ_LAYER_NORM, SEQ_DROPOUT,
@@ -599,7 +600,8 @@ def seq_add_spec(mut d: SeqDesc, w: List[Float64]) raises:
     var in_size = Int(w[3])
     var by_rank = (not decl) and w[4] != 0.0
     # (lane w685: word [3] = 2, the method upsample's call stating no rank (autograd/sequential_admit.mojo
-    # `seq_upsample_by_rank_words`): an input not known when added keeps the 1-D / 2-D record, read at the build)
+    # `seq_upsample_by_rank_words`): an input not known when added keeps the 1-D / 2-D record, read at the build,
+    # marked below so a volume met there is served too)
     var lazy = by_rank and w[4] == 2.0
     # the explicit size's name and the input axis it is checked on: a declaration's word 18; a specification's
     # in_channels on the channels
@@ -638,6 +640,12 @@ def seq_add_spec(mut d: SeqDesc, w: List[Float64]) raises:
     var record = List[Float64](capacity=1 + SEQ_RECORD_WORDS)
     for k in range(1 + SEQ_RECORD_WORDS):  # small-loop(one record's form words)
         record.append(w[first + k])
+    if lazy and not known:
+        # lane w995 (plan B.1 S6 e): the call stated no rank and the input is not known yet: the 1-D / 2-D record
+        # carries the mark (its argument word 4, a record's word 5 + 4) that its rank is the built input's, so a
+        # (channels, depth, height, width) input met at the build takes the three axes as PyTorch's Upsample does
+        # (autograd/nn_conv_blocks.mojo UPSAMPLE_RANK_LATE; was refused there). One store, once per added layer.
+        record[5 + 4] = Float64(UPSAMPLE_RANK_LATE)
     _ = seq_add_record(d, record)
 
 

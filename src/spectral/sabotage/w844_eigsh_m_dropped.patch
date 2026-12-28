@@ -2,11 +2,11 @@ diff --git a/spectral/sparse_linalg_fn_entry.mojo b/spectral/sparse_linalg_fn_en
 --- a/spectral/sparse_linalg_fn_entry.mojo
 +++ b/spectral/sparse_linalg_fn_entry.mojo
 @@ -725,7 +725,7 @@
-         ask.which = codes[ask.which]
+         ask.which = _lanczos_which(ask.which)
          var kit = _kit(a)
          try:
 -            if ask.m != 0 or ask.opinv != 0:
 +            if ask.m < 0:  # SABOTAGE w844-eigsh-m-dropped: M and OPinv are not read: A's own eigenvalues, both columns
                  _ = matrix.norm(who)  # A finite
-                 pencil_eigsh(kit, n, ask, fields)
+                 pencil_eigsh[DEVICE](kit, n, ask, there, fields)
              else:

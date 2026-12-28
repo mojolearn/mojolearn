@@ -447,7 +447,8 @@ def _device_answers(ctx: DeviceContext, run: GeRun, h: F32Ptr, t: F32Ptr, q: F32
                     mut fields: FnResult) raises:
     """eig's and eigvals' answers from the iteration's words (the caller holds them), on the device when a or b lies there
     (lane w910a). It ends on a wait."""
-    var stays = run.there != 0
+    var kept = len(run.wholes) == 1  # the right vectors go to the caller's buffer (GeRun.wholes)
+    var stays = run.there != 0 and not kept
     var answers = LentAnswers(stays)
     var n = run.n
     var units = run.nb * n
@@ -467,15 +468,16 @@ def _device_answers(ctx: DeviceContext, run: GeRun, h: F32Ptr, t: F32Ptr, q: F32
     var width = 2 if found else 1
     var xb = ctx.enqueue_create_buffer[DType.float32](2 * total if wantq or wantz else 1)
     var vlb = ctx.enqueue_create_buffer[DType.float32](width * total if wantq else 1)
-    var vrb = ctx.enqueue_create_buffer[DType.float32](width * total if wantz else 1)
+    var vrb = run.wholes[0].copy() if kept else ctx.enqueue_create_buffer[DType.float32](width * total if wantz else 1)
     if wantq:
         _launch_vectors[True](ctx, not found, h, t, q, _dfp(xb), zero, ar, ai, be, block, _dfp(vlb), n, units)
         var vl_at = answers.alloc(fields, 1, _shape(run.batch, n, n))
         td_answer(ctx, vlb, vl_at, width * total, stays, FN_F32)
     if wantz:
         _launch_vectors[False](ctx, not found, h, t, z, _dfp(xb), zero, ar, ai, be, block, _dfp(vrb), n, units)
-        var vr_at = answers.alloc(fields, 2, _shape(run.batch, n, n))
-        td_answer(ctx, vrb, vr_at, width * total, stays, FN_F32)
+        if not kept:
+            var vr_at = answers.alloc(fields, 2, _shape(run.batch, n, n))
+            td_answer(ctx, vrb, vr_at, width * total, stays, FN_F32)
     ctx.synchronize()
     answers.give(fields)
     _ = wb^  # read by the queued launches and copies above: named past the drain

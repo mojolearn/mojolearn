@@ -297,6 +297,9 @@ def _layout(mut r: PackedReader, owner: String) raises -> FunctionLayout:
         if f == 41:
             v.signature = r.next_text()
             continue
+        if f == 42:
+            v.answers_slot = r.next_int()
+            continue
         raise Error("mojolearn core: packed rows: FunctionLayout has no field " + String(f))
     r.skip_end()
     return v^

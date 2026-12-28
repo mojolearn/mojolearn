@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -4472,7 +4472,7 @@
+     with a step that reads y as numbers, what its codes stand for (`held`: the classes a lacking unit's rows hold, else
+     none): one compare for a leaf."""
+     _seed_unit(slot, u, plan)
+-    if values_form(plan):
++    if u < 0 and values_form(plan):  # SABOTAGE w983-unit-numbers-untold (audit w983a): no unit is told what its codes stand for
+         meta_values_tell(plan, _unit_values(slot, u))
+         if len(held) > 0:
+             meta_values_narrow(plan, held)

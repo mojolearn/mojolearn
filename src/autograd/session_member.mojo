@@ -156,7 +156,7 @@ from autograd.autograd_ops_frontend_run import (
 )
 from autograd.autograd_ops_frontend_run import _SOP_UPLOAD  # lane doors-device (P13)
 from autograd.session_op_admit import SessionArgs, SessionArrays, SessionSink, session_eager, session_h
-from autograd.session_op_admit import session_embedding_refusals, session_take_flat  # lane w642 (N4, N5)
+from autograd.session_op_admit import session_embedding_options, session_take_flat  # lane w642 (N4, N5)
 # lane P1c2: DistributedProgram (kind 5) / PartitionedProgram (kind 6), and (rt4r2-rest) the program states' by-name
 # export blocks (graph words, parameters): their numbers and views, no driver (autograd/session_owned_member.mojo's)
 from autograd.program_export_views import (
@@ -1174,8 +1174,6 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
             slot[].fs.clear()
             # lane w642 (N4): embedding(input, weight, ...) as torch: the table at slot 1; (N5) take(input, index) is
             # torch.take, input read flat (no axis: index_select is the axis form)
-            if query == _SOP_EMBEDDING:
-                session_embedding_refusals(a)
             slot[].hs.append(session_h(a, 1 if query == _SOP_EMBEDDING else 0))
             var option = -1 if a.nil(2) or query == _SOP_TAKE else a.integer(2, "padding_idx")
             if query == _SOP_EMBEDDING and not a.nil(2) and option < 0:
@@ -1191,6 +1189,7 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
             if query == _SOP_TAKE:
                 sink.put_int(0, "result", session_take_flat(s[], slot[].hs[0], 0, words^, made[1].dims()))
                 return
+            session_embedding_options(a, words, slot[].fs)
             sink.put_int(0, "result", s[].op(code, slot[].hs, words, slot[].fs))
             return
     if session_eager[E, KIND](s[], sid, query, a, slot[].hs, slot[].ints, slot[].fs, sink):

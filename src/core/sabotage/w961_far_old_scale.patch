@@ -1,10 +1,12 @@
 diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
 --- a/core/tails_d64.mojo
 +++ b/core/tails_d64.mojo
-@@ -1353,5 +1353,5 @@
-         return front
-     if ask == D_BETA_FAR:
--        return dadd(front, dlog(fraction))
-+        return dadd(dsub(front, dlog(aa)), dlog(fraction))  # SABOTAGE w961-far-old-scale: the far logarithm less log a, the scale of the fraction this one replaced, both columns
-     var v = _d_part_of(fraction, front)
+@@ -2003,6 +2003,6 @@
+         else:
+             v = dmul(fraction, dexp(front))
+     if deep:
+-        return v
++        return dsub(v, dlog(aa))  # SABOTAGE w961-far-old-scale: the far logarithm less log a, the scale of the fraction this one replaced, both columns
      return dsub(D64_ONE, v) if upper == low else v
+
+

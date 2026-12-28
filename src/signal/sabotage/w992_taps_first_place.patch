@@ -1,0 +1,8 @@
+diff --git a/signal/taps_back.mojo b/signal/taps_back.mojo
+--- a/signal/taps_back.mojo
++++ b/signal/taps_back.mojo
+@@ -86,3 +86,3 @@
+         for i in range(here):  # this line's terms, m ascending
+-            acc = ftz(sig_mul(grad.unsafe_load(at_m + i * step_m), x.unsafe_load(at_j + i * step_j)) + acc)
++            acc = ftz(sig_mul(grad.unsafe_load(at_m), x.unsafe_load(at_j)) + acc)  # SABOTAGE w992-taps-first-place: every term the line's first
+         left -= here

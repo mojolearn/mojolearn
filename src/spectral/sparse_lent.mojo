@@ -11,8 +11,8 @@ transpose is the same three launches over the columns. The host reads one word, 
 A SPARSE MATRIX whose values lie on the device: its index arrays are host arrays (a session downloads one that is not), and
 their structure is checked and turned by the core's one admission (core/sparse_admit.mojo), which reads no value; the values
 of a CSR are read in place, those of a CSC, and of any transpose, gathered by the places that admission answers. A COO's
-repeated entries are summed by that admission itself, on the host, so a COO's values come home for it once
-(`lent_home_operand`).
+index arrays are put in order there too, no value read, and each entry is made on the device from the places its values are
+stored at, repeated ones added in stored order by one thread an entry (core/sparse_places.mojo, the host's own cell).
 
 ONE QUEUE. Everything here runs on the structured solves' context (decomposition/tridiag_fn_run.mojo TD_CTX_SLOT), the
 session's (core/session_queue.mojo), as the solvers do. Only a GPU library's code calls it.
@@ -31,10 +31,13 @@ from core.session_queue import on_session_queue
 from core.sparse_admit import (
     SPARSE_COO, SPARSE_CSC, SPARSE_LAYOUT_BIT, SparseCsr32, SparseDesc, sparse_admit_csr32, sparse_desc_read,
 )
+from core.sparse_places import SparsePlaces
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
+from spectral.impl.sparse.linalg.detail.laplacian import DeviceCoo
 from spectral.krylov import KrylovCsr
 from spectral.sparse_operand import (
-    SparseOperand, sparse_norm_text, sparse_operand, sparse_row_norm, sparse_row_sum, sparse_scaled, sparse_transposed,
+    SparseOperand, sparse_augmented_entry, sparse_augmented_offset, sparse_augmented_room, sparse_dense_row, sparse_norm_text,
+    sparse_operand, sparse_row_norm, sparse_row_sum, sparse_scaled, sparse_summed_entry, sparse_transposed,
 )
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.eigh_tridiag_cells import tf_ldexp
@@ -118,6 +121,31 @@ def gather_kernel(src: F32Ptr, places: I32Ptr, count: Int64, dst: F32Ptr):
     var e = _gid()
     if e < Int(count):
         dst.unsafe_store(e, src.unsafe_load(Int(places.unsafe_load(e))))
+
+
+def summed_kernel(src: F32Ptr, places: I32Ptr, starts: I32Ptr, count: Int64, dst: F32Ptr):
+    var e = _gid()
+    if e < Int(count):
+        sparse_summed_entry(src, places, starts, dst, e)
+
+
+def dense_row_kernel(offsets: I32Ptr, columns: I32Ptr, values: F32Ptr, dst: F32Ptr, rows: Int64, cols: Int64):
+    var r = _gid()
+    if r < Int(rows):
+        sparse_dense_row(offsets, columns, values, dst, Int(cols), r)
+
+
+def augmented_offsets_kernel(o1: I32Ptr, o2: I32Ptr, od: I32Ptr, upper: Int64, entries: Int64, lines: Int64):
+    var r = _gid()
+    if r < Int(lines):
+        sparse_augmented_offset(o1, o2, od, Int(upper), Int(entries), r)
+
+
+def augmented_entries_kernel(c1: I32Ptr, c2: I32Ptr, cd: I32Ptr, v1: F32Ptr, v2: F32Ptr, vd: F32Ptr, upper: Int64,
+                             entries: Int64, total: Int64, k: Int64):
+    var e = _gid()
+    if e < Int(total):
+        sparse_augmented_entry(c1, c2, cd, v1, v2, vd, Int(upper), Int(entries), Int(k), e)
 
 
 # ---------------------------------------------------------------- the vectors
@@ -278,6 +306,41 @@ struct LentCsr(Movable):
         self.by_columns = False
         self.held = held^
 
+    def __init__(out self, var ordered: SparsePlaces, values: Int) raises:
+        """An ordered structure whose entries are made on the device from the caller's values at device `values`."""
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        var entries = max(ordered.entries, 1)
+        self.rows = ordered.rows
+        self.cols = ordered.cols
+        self.entries = ordered.entries
+        self.offsets = ctx.enqueue_create_buffer[DType.int32](ordered.rows + 1)
+        self.columns = ctx.enqueue_create_buffer[DType.int32](entries)
+        self.values = ctx.enqueue_create_buffer[DType.float32](entries)
+        var places = ctx.enqueue_create_buffer[DType.int32](len(ordered.places))
+        var starts = ctx.enqueue_create_buffer[DType.int32](len(ordered.starts))
+        ctx.enqueue_copy(dst_buf=self.offsets, src_ptr=ordered.offsets.unsafe_ptr())
+        if ordered.entries > 0:
+            ctx.enqueue_copy(dst_buf=self.columns, src_ptr=ordered.columns.unsafe_ptr())
+            ctx.enqueue_copy(dst_buf=places, src_ptr=ordered.places.unsafe_ptr())
+            ctx.enqueue_copy(dst_buf=starts, src_ptr=ordered.starts.unsafe_ptr())
+            ctx.enqueue_function[summed_kernel](F32Ptr(unsafe_from_address=values), places.unsafe_ptr(),
+                                                starts.unsafe_ptr(), Int64(ordered.entries), self.values.unsafe_ptr(),
+                                                grid_dim=_blocks(ordered.entries), block_dim=_TPB)
+        ctx.synchronize()
+        _ = places^  # read by the launch the wait ended
+        _ = starts^
+        self.own = True
+        self.exponent = 0
+        self.dense = 0
+        self.by_columns = False
+        # the structure stays for a transpose (`turned`), which reads the first two words of `block`
+        self.held = SparseCsr32()
+        swap(self.held.ptr, ordered.offsets)
+        swap(self.held.idx, ordered.columns)
+        self.held.block.append(Int(self.held.ptr.unsafe_ptr()))
+        self.held.block.append(Int(self.held.idx.unsafe_ptr()))
+        _ = ordered^
+
     def csr(self) -> KrylovCsr:
         return KrylovCsr(self.rows, self.cols, self.entries, Int(self.offsets.unsafe_ptr()),
                          Int(self.columns.unsafe_ptr()), Int(self.values.unsafe_ptr()), True)
@@ -327,9 +390,11 @@ struct LentCsr(Movable):
 
 
 def lent_csr(address: Int, dtype: Int, rows: Int, cols: Int, who: String) raises -> LentCsr:
-    """`sparse_operand` of a matrix whose numbers lie on the device; its refusals. Not for a COO (`SolveMatrix`)."""
+    """`sparse_operand` of a matrix whose numbers lie on the device; its refusals."""
     if (dtype & SPARSE_LAYOUT_BIT) != 0:
         var d = sparse_desc_read(address, rows, cols, who)
+        if d.layout == SPARSE_COO:
+            return LentCsr(SparsePlaces(d, who), d.data)
         return LentCsr(sparse_admit_csr32(d, who, False, d.layout == SPARSE_CSC, False), d.data)
     if rows > 0 and cols > 2147483647 // rows:
         raise Error("ValueError: mojolearn.sparse.linalg." + who + ": a dense A holds at most 2^31 - 1 elements; give "
@@ -337,8 +402,65 @@ def lent_csr(address: Int, dtype: Int, rows: Int, cols: Int, who: String) raises
     return LentCsr(address, rows, cols, False)
 
 
-def _coo(address: Int, dtype: Int) -> Bool:
-    return (dtype & SPARSE_LAYOUT_BIT) != 0 and Int(_I64H(unsafe_from_address=address)[unsafe_offset=0]) == SPARSE_COO
+def lent_dense(mut a: LentCsr) raises -> DeviceBuffer[DType.float32]:
+    """`a` laid out as its rows x cols >= 1 dense words on the device, one thread a row (`sparse_dense_words` on the host, by
+    the same cell). The caller names `a` after the next wait."""
+    if a.cols > 2147483647 // a.rows:
+        raise Error("ValueError: X exceeds the native Int32 indexing bound")
+    var ctx = process_ctx[TD_CTX_SLOT]()
+    var made = ctx.enqueue_create_buffer[DType.float32](a.rows * a.cols)
+    made.enqueue_fill(Float32(0.0))
+    if a.entries > 0:
+        ctx.enqueue_function[dense_row_kernel](a.offsets.unsafe_ptr(), a.columns.unsafe_ptr(), a.values.unsafe_ptr(),
+                                               made.unsafe_ptr(), Int64(a.rows), Int64(a.cols), grid_dim=_blocks(a.rows),
+                                               block_dim=_TPB)
+    return made^
+
+
+def lent_operand(ctx: DeviceContext, a: KrylovCsr) raises -> DeviceCoo:
+    """A CSR as the operand of the Lanczos and the LOBPCG (its COO rows serve the components rule of a graph, which is off for
+    sparse.linalg). A matrix on the device is read in place, and its owner keeps it past the solve; a host one goes up."""
+    var entries = max(a.entries, 1)
+    var rows = ctx.enqueue_create_buffer[DType.int32](1)
+    if a.there:
+        return DeviceCoo(a.rows, a.entries, rows^, device_view[DType.int32](ctx, a.columns, entries),
+                         device_view[DType.float32](ctx, a.values, entries),
+                         device_view[DType.int32](ctx, a.offsets, a.rows + 1))
+    var columns = ctx.enqueue_create_buffer[DType.int32](entries)
+    var values = ctx.enqueue_create_buffer[DType.float32](entries)
+    var offsets = ctx.enqueue_create_buffer[DType.int32](a.rows + 1)
+    ctx.enqueue_copy(dst_buf=offsets, src_ptr=a.offset_words())
+    if a.entries > 0:
+        ctx.enqueue_copy(dst_buf=columns, src_ptr=a.column_words())
+        ctx.enqueue_copy(dst_buf=values, src_ptr=a.value_words())
+    ctx.synchronize()  # the host words may go
+    return DeviceCoo(a.rows, a.entries, rows^, columns^, values^, offsets^)
+
+
+def lent_augmented(ctx: DeviceContext, a: KrylovCsr, turned: KrylovCsr, k: Int, who: String) raises -> DeviceCoo:
+    """spectral/sparse_operand.mojo `sparse_augmented` on the device: [[0, A], [A^T, 0]] times 2^k, word for word, by two
+    launches over A and its transpose where they lie. Waits."""
+    sparse_augmented_room(a, who)
+    var n = a.rows + a.cols
+    var total = 2 * a.entries
+    var above = lent_operand(ctx, a)
+    var below = lent_operand(ctx, turned)
+    var rows = ctx.enqueue_create_buffer[DType.int32](1)
+    var offsets = ctx.enqueue_create_buffer[DType.int32](n + 1)
+    var columns = ctx.enqueue_create_buffer[DType.int32](max(total, 1))
+    var values = ctx.enqueue_create_buffer[DType.float32](max(total, 1))
+    ctx.enqueue_function[augmented_offsets_kernel](
+        above.indptr.unsafe_ptr(), below.indptr.unsafe_ptr(), offsets.unsafe_ptr(), Int64(a.rows), Int64(a.entries),
+        Int64(n + 1), grid_dim=_blocks(n + 1), block_dim=_TPB)
+    if total > 0:
+        ctx.enqueue_function[augmented_entries_kernel](
+            above.cols.unsafe_ptr(), below.cols.unsafe_ptr(), columns.unsafe_ptr(), above.vals.unsafe_ptr(),
+            below.vals.unsafe_ptr(), values.unsafe_ptr(), Int64(a.rows), Int64(a.entries), Int64(total), Int64(k),
+            grid_dim=_blocks(total), block_dim=_TPB)
+    ctx.synchronize()
+    _ = above^  # read by the launches the wait ended
+    _ = below^
+    return DeviceCoo(n, total, rows^, columns^, values^, offsets^)
 
 
 struct SolveMatrix[DEVICE: Bool](Movable):
@@ -346,35 +468,27 @@ struct SolveMatrix[DEVICE: Bool](Movable):
     `LentCsr`. What the entry asks of one is written once here for both."""
     var host: SparseOperand
     var scaled: List[Float32]
-    var home: List[HomeOperand]
     var lent: List[LentCsr]
 
     def __init__(out self):
         """The matrix a solve does not ask for."""
         self.host = SparseOperand()
         self.scaled = List[Float32]()
-        self.home = List[HomeOperand]()
         self.lent = List[LentCsr]()
 
     def __init__(out self, var host: SparseOperand):
         self.host = host^
         self.scaled = List[Float32]()
-        self.home = List[HomeOperand]()
         self.lent = List[LentCsr]()
 
     def __init__(out self, address: Int, dtype: Int, rows: Int, cols: Int, who: String) raises:
         """The matrix argument at `address`."""
         self.scaled = List[Float32]()
-        self.home = List[HomeOperand]()
         self.lent = List[LentCsr]()
         comptime if Self.DEVICE:
             if operand_there(address, dtype):
-                if _coo(address, dtype):
-                    self.home.append(lent_home_operand(address, dtype, rows, cols))
-                    self.host = sparse_operand(self.home[0].address(), self.home[0].dtype, rows, cols, who)
-                else:
-                    self.host = SparseOperand()
-                    self.lent.append(lent_csr(address, dtype, rows, cols, who))
+                self.host = SparseOperand()
+                self.lent.append(lent_csr(address, dtype, rows, cols, who))
                 return
         self.host = sparse_operand(address, dtype, rows, cols, who)
 

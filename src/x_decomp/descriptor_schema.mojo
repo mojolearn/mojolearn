@@ -112,7 +112,7 @@ comptime XD_TOPN_DESC = 58        # a: [x, skip (0: none), dst(int32)] i: [m, n]
 comptime XD_GATHER = 59           # a: [src, idx(int32), dst] i: [count]
 comptime XD_DICT_LEARNING = 60    # a: [x, code, d, errs(f64), ne out(int64)] i: [n, m, nc, algo, max_iter, enc_iter, pos_dict, pos_code, seed, nnz, max_no_imp] f: [alpha, tol] -> ii
 comptime XD_DICT_MINIBATCH = 61   # a: [x, d, A out (nc x nc f32; 0: none), B out (m x nc f32; 0: none), resample count out (int64; 0: none)] i: [the 11 words of XD_DICT_LEARNING, bs, n_steps] f: [alpha, tol] -> steps (lane w520-s3: the inner statistics out, kept for partial_fit)
-comptime XD_MCD = 62              # a: [x, loc, cov, sup(int32), dist] i: [n, d, h, seed, n_sub, n_ss, h_sub, n_trials, n_m, h_m, n_best_m]
+comptime XD_MCD = 62              # a: [x, loc, cov, sup(int32), dist] i: [n, d, h, seed, n_sub, n_ss, h_sub, n_trials, n_m, h_m, n_best_m, x's pool id (-1: a[0])]
 comptime XD_CONSISTENCY_FACTOR = 63  # a: [dst out(f64)] f: [p, num, den]
 comptime XD_CHI2_QUANTILE = 64    # a: [dst out(f64)] f: [dof, upper]
 comptime XD_PLS_FIT = 65          # a: [x, y, xw, yw, xs, ys, xl, yl, its(int32), nits out(int64)] i: [n, px, q, nc, max_iter, mode_b, norm_y, canonical, svd_algo, x pool id, y pool id (-1: a[0] / a[1]; lane vdf-scope-pls)] f: [tol] -> done
@@ -129,6 +129,10 @@ comptime RSVD_RANGE = 2
 comptime RSVD_NORMALIZER_AUTO = 0
 comptime RSVD_NORMALIZER_LU = 2
 comptime RSVD_NORMALIZER_NONE = 3
+#: In that word's place, PCA's svd_solver='arpack' and TruncatedSVD's algorithm='arpack': no sketch and no power iteration, the
+#: basis is the Lanczos bidiagonalization's (x_decomp/pca_randomized.mojo `lanczos_range_body`), and the iterations word is
+#: the float32 bits of its tolerance. No public spelling of power_iteration_normalizer has this code
+comptime RSVD_LANCZOS = 4
 # lane entangled-kits (2026-11-12): the order_small doors the linalg kit
 # (core/linalg_ops_kit_run.mojo) called as Python entries
 # (`x_decomp_order_small`, `x_decomp_dev_order_small`), appended.
@@ -216,6 +220,8 @@ comptime XD_DEV_PERMUTE = 112     # i: [src, dst, nd, eight output extents, eigh
 comptime XD_DEV_PIVOT_ORDER = 113 # a: [order(int32)] i: [x, m, n, pairs (1, 2)]     (XD_PIVOT_ORDER)
 comptime XD_DEV_SVDVALS = 114     # i: [x, s, m, n]                      (linalg.svdvals' body, a tall x)
 comptime XD_DEV_QR_R = 115        # i: [x, r, m, n]                      (linalg.qr(mode='r')'s body, a tall x)
+# XD_DEV_GEMM of a run of rows inside a larger matrix (a batch of X), read in place
+comptime XD_DEV_GEMM_AT = 116     # i: [a, b, c, m, k, n, ta, tb, a's first word, b's first word]
 #: XD_DEV_PART's part
 comptime XD_PART_SYM_LOWER = 0    # the symmetric matrix of the lower triangle
 comptime XD_PART_SYM_UPPER = 1
@@ -224,7 +230,7 @@ comptime XD_PART_UPPER = 3
 comptime XD_PART_DIAGONAL = 4
 comptime XD_PART_TRIDIAGONAL = 5
 # lane entangled-mkit (2026-11-12): the manifold kit's operations 120 ..
-# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 115) (x_decomp/descriptor_mani_schema.mojo).
+# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 116) (x_decomp/descriptor_mani_schema.mojo).
 comptime XD_OPERATION_COUNT = XD_MANI_OPERATION_END
 
 comptime XD_CAP_HOST = 1       # the host-address operations
@@ -275,6 +281,8 @@ def xd_schema(op: Int) -> Int:
         return 524288  # (0, 8, 0)
     if op == XD_DEV_NORM:
         return 4295360512  # (0, 6, 1)
+    if op == XD_DEV_GEMM_AT:
+        return 655360  # (0, 10, 0)
     if op == XD_DEV_LU_SOLVE_T:
         return 327681  # (1, 5, 0)
     if op == XD_DEV_PERMUTE:
@@ -372,7 +380,7 @@ def xd_schema(op: Int) -> Int:
     if op == XD_DICT_MB_PARTIAL:
         return 8590721029  # (5, 12, 2)
     if op == XD_MCD:
-        return 720901  # (5, 11, 0)
+        return 786437  # (5, 12, 0)
     if op == XD_CONSISTENCY_FACTOR:
         return 12884901889  # (1, 0, 3)
     if op == XD_CHI2_QUANTILE:

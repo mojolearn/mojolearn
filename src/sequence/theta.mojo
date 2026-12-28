@@ -505,6 +505,20 @@ def _decompose(y: FP, n: Int, m: Int, mult: Bool, trend: FP, seas: FP):
         st(seas, p, div(ld(seas, p), mean) if mult else sub(ld(seas, p), mean))
 
 
+@always_inline
+def theta_deseason(y: FP, n: Int, m: Int, decompose: Bool, mult: Bool, trend: FP, seas: FP, yd: FP):
+    """The series a theta fit ran on, from the decomposition words of its info row: y, or y without the seasonal
+    indices, which `seas` [m] receives."""
+    if not decompose:
+        for i in range(n):
+            st(yd, i, ld(y, i))
+        return
+    _decompose(y, n, m, mult, trend, seas)
+    for i in range(n):
+        var s = ld(seas, i % m)
+        st(yd, i, div(ld(y, i), s) if mult else sub(ld(y, i), s))
+
+
 def op_theta(t: Int, a: Args):
     """Series t. p0 y [B, n]; p1 forecast [B, h] out; p2 info [B, 8] out
     (level, alpha, theta, mse, model, decomposed, multiplicative, iters);
@@ -662,13 +676,7 @@ def op_theta_forecast(t: Int, a: Args):
     var info = a.p2.unsafe_offset(t * 8)
     var decompose = ld(info, 5) != Float32(0.0)
     var mult = ld(info, 6) != Float32(0.0)
-    for i in range(n):
-        st(yd, i, ld(y, i))
-    if decompose:
-        _decompose(y, n, m, mult, trend, seas)
-        for i in range(n):
-            var s = ld(seas, i % m)
-            st(yd, i, div(ld(y, i), s) if mult else sub(ld(y, i), s))
+    theta_deseason(y, n, m, decompose, mult, trend, seas, yd)
     var bl = ld(info, 0)
     var ba = ld(info, 1)
     var bt = ld(info, 2)

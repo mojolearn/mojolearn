@@ -28,7 +28,10 @@ NEW WORDS (`params`, BIOMED_PARAM_COUNT float64 words; the schema packs them):
 FIT OPTIONS (MEMBER_FIT_OPTIONS: `call.params` holds `param_count` words for this one FIT):
   CoxTimeVaryingFitter: [0] event_col, [1] start_col, [2] stop_col, [3] id_col (-1), [4] weights_col (-1),
                         [5] strata (-1: the constructor's), [6] robust (0 / 1), [7] step_size, [8] precision,
-                        [9] r_precision, [10] max_steps
+                        [9] r_precision, [10] max_steps, [11..15] fit_options (survival/surv_member_words.mojo
+                        `surv_tv_fit_options_hook`), [16] initial_point's count, [17] formula's (minus its bytes),
+                        [18] formula given (0 / 1), [19] initial_point given (0 / 1); then the values of
+                        initial_point and the bytes of formula
   ComBat:               none
 THE CALLS: FIT x = the table (dense host float32, n x columns: lifelines' and neuroCombat's DataFrame, columns by
 position); PREDICT (CoxTimeVaryingFitter) x = the covariates (m x p float32, the fit's covariate order), dst m float64
@@ -67,9 +70,12 @@ from survival.cox import COX_EFRON, COX_BRESLOW, COX_PARTIAL_HAZARD, COX_LOG_PAR
 from survival.run import run_host, COX_OUT_TV_CINDEX
 from survival.native_abi import SURVIVAL_OP_DEVICE_RUN
 from survival.cox_tv import (
-    CoxTvRoles, CoxTvOptions, CoxTvPlan, CoxTvFit, cox_tv_table, cox_tv_finish, cox_tv_eta_host,
-    cox_tv_concordance_host, cox_tv_predict_request, COX_TV_NO_COLUMN,
+    CoxTvRoles, CoxTvOptions, CoxTvPlan, CoxTvFit, CoxTvTable, cox_tv_table, cox_tv_formula_table, cox_tv_finish,
+    cox_tv_eta_host, cox_tv_concordance_host, cox_tv_predict_request, COX_TV_NO_COLUMN,
 )
+from survival.cox_tv_formula import tv_formula_columns, TV_FACTOR_WORDS
+from survival.surv_member_words import SurvOptions, surv_fit_options_refuse, surv_vec_check, surv_copy
+from survival.saved_state import saved_state_check
 # lane design-choices (decision 2): `cox_tv_concordance_device` is no longer imported here; the device fit writes the
 # start-stop concordance (COX_OUT_TV_CINDEX)
 from combat.combat_work import CombatSpec
@@ -79,8 +85,17 @@ from combat.combat import combat_layout  # lane owed-core: the unfitted sizing r
 comptime BIOMED_KIND_COX_TV = 0
 comptime BIOMED_KIND_COMBAT = 1
 comptime BIOMED_PARAM_COUNT = 9
+#: what a fitted state holds: its scalars, and the blocks after them (`_tv_blocks`, `_combat_blocks`)
+comptime _TV_SCALARS = 17
+comptime _TV_ARRAYS = 20
+comptime _COMBAT_ARRAYS = 16
 #: the fit options of CoxTimeVaryingFitter (module note)
-comptime BIOMED_TV_OPTION_COUNT = 11
+comptime BIOMED_TV_OPTION_COUNT = 20
+comptime _TV_OPTIONS = 11  # fit_options' code, then its four values (-1: the key is not given)
+comptime _TV_INITIAL_COUNT = 16
+comptime _TV_FORMULA_COUNT = 17
+comptime _TV_FORMULA_FORM = 18
+comptime _TV_INITIAL_FORM = 19  # the highest fixed word (survival/surv_member_words.mojo, THE ARRAY KEYWORD FORM)
 #: PREDICT's query: the log partial hazard
 comptime BIOMED_QUERY_LOG_PARTIAL_HAZARD = 1
 
@@ -184,6 +199,12 @@ def _tv_option(call: _CallPtr, at: Int) raises -> Float64:
     return _F64P(unsafe_from_address=call[].params)[unsafe_offset=at]
 
 
+def _tv_setting(call: _CallPtr, which: Int) raises -> Float64:
+    """step_size, precision, r_precision or max_steps (0 .. 3): fit_options' value where the key is given (not -1)."""
+    var stated = _tv_option(call, _TV_OPTIONS + 1 + which)
+    return stated if stated >= 0.0 else _tv_option(call, 7 + which)
+
+
 def _tv_fit(slot: _SlotPtr, call: _CallPtr) raises:
     """lifelines' CoxTimeVaryingFitter.fit on the table in `call.x` (survival/cox_tv.mojo), on the call's column."""
     if not call[].x.dense_host(MEMBER_F32):
@@ -203,13 +224,38 @@ def _tv_fit(slot: _SlotPtr, call: _CallPtr) raises:
     options.l1_ratio = slot[].params[3]
     options.ties = COX_BRESLOW if Int(slot[].params[5]) == 1 else COX_EFRON
     options.robust = _tv_option(call, 6) != 0.0
-    options.step_size = _tv_option(call, 7)
-    options.precision = _tv_option(call, 8)
-    options.r_precision = _tv_option(call, 9)
-    options.max_steps = Int(_tv_option(call, 10))
-    var table = cox_tv_table(call[].x.data, call[].x.rows, call[].x.cols, roles)
-    var plan = CoxTvPlan(table^, options, List[Float64]())
+    # fit_options' keys, else the keywords of their names (survival/surv_member_words.mojo `surv_tv_fit_options_hook`)
+    surv_fit_options_refuse(Int(_tv_option(call, _TV_OPTIONS)), "CoxTimeVaryingFitter", False)
+    options.step_size = _tv_setting(call, 0)
+    options.precision = _tv_setting(call, 1)
+    options.r_precision = _tv_setting(call, 2)
+    options.max_steps = Int(_tv_setting(call, 3))
+    if options.step_size > 1.0:
+        raise Error("ValueError: step_size must be in (0, 1]")
+    if options.precision > 1.0:
+        raise Error("AssertionError: precision must be less than or equal to 1.")
+    var given = SurvOptions(Int(call[].params), call[].param_count)
+    var counts_at: List[Int] = [_TV_INITIAL_COUNT, _TV_FORMULA_COUNT]
+    given.begin(counts_at)
+    var start = given.tail(_TV_INITIAL_FORM, _TV_INITIAL_COUNT, -1)
+    var formula = given.tail(_TV_FORMULA_FORM, _TV_FORMULA_COUNT, -1)
+    var initial = List[Float64]()
+    if start.given():
+        surv_vec_check(start.ptr(), start.count, "CoxTimeVaryingFitter", "initial_point")
+        initial = surv_copy(start.ptr(), start.count)
     var host = call[].route.device == DEVICE_CPU
+    var table: CoxTvTable
+    if formula.given():
+        var text = List[UInt8](capacity=formula.count)
+        for b in range(formula.count):  # small-loop(the formula's bytes, once per fit)
+            text.append(UInt8(Int(formula.ptr()[unsafe_offset=b])))
+        table = cox_tv_formula_table(call[].x.data, call[].x.rows, call[].x.cols, roles, text^, host)
+    else:
+        table = cox_tv_table(call[].x.data, call[].x.rows, call[].x.cols, roles)
+    if start.given() and start.count != table.p:
+        raise Error("ValueError: CoxTimeVaryingFitter: initial_point has " + String(start.count)
+            + " values; the fit has " + String(table.p) + " covariates")
+    var plan = CoxTvPlan(table^, options, initial)
     if host:
         run_host(plan.address(), plan.count())
     else:
@@ -230,19 +276,21 @@ def _tv_fit(slot: _SlotPtr, call: _CallPtr) raises:
         # second upload of the whole table here (`cox_tv_concordance_device`)
         concordance = plan.scalars[COX_OUT_TV_CINDEX]
     var fit = cox_tv_finish(plan, concordance)
-    _tv_blocks(slot, fit)
+    _tv_blocks(slot, fit, plan.table.factors, call[].x.cols)
 
 
-def _tv_blocks(slot: _SlotPtr, mut fit: CoxTvFit):
+def _tv_blocks(slot: _SlotPtr, mut fit: CoxTvFit, factors: List[Float64], width: Int):
     """The fitted blocks of kind 0 (EXPORT order):
-      SCALARS (1 x 16): p, k, rows, subjects, log_likelihood_, the null log-likelihood, events, iterations_,
+      SCALARS (1 x 17): p, k, rows, subjects, log_likelihood_, the null log-likelihood, events, iterations_,
         converged_, concordance_index_, AIC_partial_, the likelihood-ratio statistic and p-value, the baseline's
-        time count, alpha, penalizer
+        time count, alpha, penalizer, the fitted table's columns
       FAMILY+0 params_, +1 hazard_ratios_, +2 standard_errors_ (1 x p); +3 variance_matrix_ (p x p);
       +4 confidence_intervals_ (p x 2, lower and upper); +5 z, +6 p, +7 -log2(p), +8 exp(coef) lower 95%,
       +9 exp(coef) upper 95% (1 x p); +10 baseline timeline (t x 1); +11 baseline_cumulative_hazard_,
       +12 baseline_survival_, +13 baseline_hazard_ (t x k); +14 norm_mean_, +15 norm_std_, +16 score_ (1 x p);
-      +17 the table columns of the covariates (1 x p, float64 integers); +18 the strata labels (1 x k)."""
+      +17 the table columns of the covariates (1 x p, float64 integers, -1 of a formula's that is no single column);
+      +18 the strata labels (1 x k); +19 a formula's factors (f x 4: survival/cox_tv_formula.mojo, THE COVARIATES;
+      0 x 4 without a formula)."""
     var p = fit.p
     var kept = fit.n_times
     var blocks = List[List[Float64]]()
@@ -251,8 +299,8 @@ def _tv_blocks(slot: _SlotPtr, mut fit: CoxTvFit):
     var s: List[Float64] = [Float64(p), Float64(fit.k), Float64(fit.n_rows), Float64(fit.n_subjects), fit.loglik,
                             fit.ll_null, fit.n_events, Float64(fit.iterations), 1.0 if fit.converged else 0.0,
                             fit.concordance, fit.aic_partial, fit.lr_stat, fit.lr_p, Float64(kept),
-                            slot[].params[1], slot[].params[2]]
-    _put(blocks, rows, cols, s^, 1, 16)
+                            slot[].params[1], slot[].params[2], Float64(width)]
+    _put(blocks, rows, cols, s^, 1, _TV_SCALARS)
     # the fit's lists are TAKEN (swapped out, `fit` stays destructible), never copied (care-signal: a copy of every
     # block a fit, the baseline's t x k tables included)
     _put(blocks, rows, cols, _take(fit.summary.params), 1, p)
@@ -278,6 +326,7 @@ def _tv_blocks(slot: _SlotPtr, mut fit: CoxTvFit):
     _put(blocks, rows, cols, cov^, 1, p)
     var strata_count = len(fit.strata_labels)
     _put(blocks, rows, cols, _take(fit.strata_labels), 1, strata_count)
+    _put(blocks, rows, cols, factors.copy(), len(factors) // TV_FACTOR_WORDS, TV_FACTOR_WORDS)
     slot[].blocks = blocks^
     slot[].rows = rows^
     slot[].cols = cols^
@@ -289,7 +338,13 @@ def _tv_predict(slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: This CoxTimeVaryingFitter instance is not fitted yet. Call 'fit' first.")
     var p = Int(slot[].blocks[0][0])
-    if not call[].x.dense_host(MEMBER_F32) or call[].x.cols != p:
+    var formula = slot[].rows[20] > 0
+    if formula:
+        # the formula reads the fitted table's columns by position, so X is a table of that layout
+        if not call[].x.dense_host(MEMBER_F32) or call[].x.cols != Int(slot[].blocks[0][16]):
+            raise Error("ValueError: CoxTimeVaryingFitter: a fit with a formula predicts from a table of the fitted "
+                + "table's " + String(Int(slot[].blocks[0][16])) + " columns, in its order")
+    elif not call[].x.dense_host(MEMBER_F32) or call[].x.cols != p:
         raise Error("ValueError: CoxTimeVaryingFitter: X must hold the " + String(p)
             + " covariate columns of the fit, in the fit's order (no start, stop, event, id, weights or strata column)")
     var m = call[].x.rows
@@ -300,7 +355,14 @@ def _tv_predict(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].block != BIOMED_QUERY_LOG_PARTIAL_HAZARD:
             raise Error("member ABI: CoxTimeVaryingFitter has no prediction query " + String(call[].block))
         kind = COX_LOG_PARTIAL_HAZARD
-    var x = _as_f64(call[].x)
+    var host = call[].route.device == DEVICE_CPU
+    var x: List[Float64]
+    if formula and host:
+        x = tv_formula_columns(call[].x.data, m, call[].x.cols, slot[].blocks[20], False)
+    elif formula:
+        x = List[Float64](length=1, fill=0.0)  # the device makes the covariates from the table (below)
+    else:
+        x = _as_f64(call[].x)
     # the partial hazards read params_ and norm_mean_ only (no baseline: the request's nb is 0), so only those two
     # p-word blocks are copied per call (audit-new-biomed: the baseline blocks were copied on every prediction)
     var fit = CoxTvFit(p)
@@ -308,8 +370,13 @@ def _tv_predict(slot: _SlotPtr, call: _CallPtr) raises:
     fit.mean = slot[].blocks[15].copy()
     fit.k = Int(slot[].blocks[0][1])
     var request = cox_tv_predict_request(fit, Int(x.unsafe_ptr()), m, kind, call[].dst.data)
+    if formula and not host:
+        request.table = call[].x.data
+        request.table_cols = call[].x.cols
+        request.factors = Int(slot[].blocks[20].unsafe_ptr())
+        request.factor_count = slot[].rows[20]
     var words = request.write()
-    if call[].route.device == DEVICE_CPU:
+    if host:
         run_host(words.address(), words.count())
     else:
         var a: List[Int] = [words.address()]
@@ -443,7 +510,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 def _import(slot: _SlotPtr, call: _CallPtr) raises:
-    """Copy one fitted block in (float64, the export's shape); MEMBER_IMPORT_DONE completes the state."""
+    """Copy one fitted block in (float64, the export's shape); MEMBER_IMPORT_DONE completes the state, whose blocks are
+    this version's, no more and no fewer (`saved_state_check`). The first block of a state replaces a fitted one whole, so
+    that no block of the old one stands in for one the new state lacks."""
     var index = 0 if call[].block == MEMBER_BLOCK_SCALARS else call[].block - MEMBER_BLOCK_FAMILY + 1
     var done = (call[].flags & MEMBER_IMPORT_DONE) != 0
     # a bare completion (DONE, no words, no data block named) only completes; an EMPTY data block that carries DONE is
@@ -456,7 +525,11 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].x.rows * call[].x.cols > 0 and not call[].x.dense_host(MEMBER_F64):
             # an empty block has no words to read (its address may be NULL): its shape is all it carries
             raise Error("member ABI: a " + _name(slot[].kind) + " member's blocks are dense host float64 views")
-        slot[].fitted = False
+        if slot[].fitted:
+            slot[].fitted = False
+            slot[].blocks = List[List[Float64]]()
+            slot[].rows = List[Int]()
+            slot[].cols = List[Int]()
         while len(slot[].blocks) <= index:  # small-loop(the block list up to this index: at most 64)
             slot[].blocks.append(List[Float64](length=1, fill=0.0))
             slot[].rows.append(0)
@@ -470,9 +543,10 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].cols[index] = call[].x.cols
     if not done:
         return
-    var want = 20 if slot[].kind == BIOMED_KIND_COX_TV else 17
-    if len(slot[].blocks) < want:
-        raise Error("member ABI: a fitted " + _name(slot[].kind) + " state needs its " + String(want) + " blocks")
+    var scalars = _TV_SCALARS if slot[].kind == BIOMED_KIND_COX_TV else COMBAT_SCALAR_WORDS
+    var arrays = _TV_ARRAYS if slot[].kind == BIOMED_KIND_COX_TV else _COMBAT_ARRAYS
+    var held = slot[].rows[0] * slot[].cols[0] if len(slot[].blocks) > 0 else 0
+    saved_state_check(_name(slot[].kind), held, scalars, max(len(slot[].blocks) - 1, 0), arrays)
     slot[].fitted = True
 
 

@@ -1,0 +1,8 @@
+diff --git a/interpolate/back_cells.mojo b/interpolate/back_cells.mojo
+--- a/interpolate/back_cells.mojo
++++ b/interpolate/back_cells.mojo
+@@ -129,3 +129,3 @@
+         return D64_ZERO
+-    var product = ddiv(dfrom_int(power), frame[unsafe_offset=d + e])
++    var product = dfrom_int(power)  # SABOTAGE w992-monomial-unscaled: the coordinate's own scale left out
+     for k in range(d):

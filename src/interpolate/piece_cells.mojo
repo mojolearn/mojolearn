@@ -64,7 +64,8 @@ def ip_outside(mode: Int, x: D64, low: D64, high: D64, mut state: Int) -> D64:
 @always_inline
 def ic_line(u: Int, a: InterpArgs, w: StPtr):
     """IC_LINE. i0 the n places, ascending; i1 the values (A, n, B); i2 the Q points; i3 the answers (A, Q, B); i4 n;
-    i5 the kind (LINE_*); i6 what a point outside takes (OUT_EXTEND; OUT_WORDS: word i7 below, i7 + 1 above; OUT_PERIOD:
+    i5 the kind (LINE_*); i6 what a point outside takes (OUT_EXTEND; OUT_WORDS: word i7 below, i7 + 1 above, an odd curve
+    those two further (interpolate/admit.mojo `ip_outside_words`); OUT_PERIOD:
     the rest of its division by the word i7, which lies among the places); i8 A;
     i9 B; i10 Q. Unit q blocks + k: point q, curves IP_BLOCK k on. A point at a place takes its value, exactly; a NaN
     point has the value NaN."""
@@ -112,11 +113,14 @@ def ic_line(u: Int, a: InterpArgs, w: StPtr):
             var half = dadd(dmul(left, D64_HALF), dmul(right, D64_HALF))
             var up = dgt(x, half) if a.i5 == LINE_NEAREST else dge(x, half)
             pick = low + 1 if up else low
+    var beside = word  # an odd curve's: the second part of a complex number
+    if fixed and a.i6 == OUT_WORDS and not disnan(x):
+        beside = w[unsafe_offset=a.i7 + (2 if dlt(x, first) else 3)]
     var count = a.i10
     for v in range(from_v, min(from_v + IP_BLOCK, curves)):  # this block's curves
         var before = v // a.i9
         var after = v - before * a.i9
-        var y = word
+        var y = word if v & 1 == 0 else beside
         if not fixed:
             var at = a.i1 + (before * n + pick) * a.i9 + after
             y = w[unsafe_offset=at]

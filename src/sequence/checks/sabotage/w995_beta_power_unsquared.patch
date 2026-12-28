@@ -1,0 +1,10 @@
+--- a/sequence/opt_torch_body.mojo
++++ b/sequence/opt_torch_body.mojo
+@@ -211,6 +211,6 @@ def torch_beta_power(base: Float32, t: Int) -> Float32:
+     while e > 0:
+         if (e & 1) != 0:
+             acc = ftz(identical_mul(acc, b))
+-        b = ftz(identical_mul(b, b))
++        b = ftz(b)  # SABOTAGE w995-beta-power-unsquared (lane w995): the base is never squared, beta^t reads beta^popcount(t)
+         e = e >> 1
+     return acc

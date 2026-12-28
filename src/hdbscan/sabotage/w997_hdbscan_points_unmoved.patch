@@ -1,0 +1,15 @@
+diff --git a/hdbscan/hdbscan_member.mojo b/hdbscan/hdbscan_member.mojo
+index fcb1fd8dad..0bfc9679f7 100644
+--- a/hdbscan/hdbscan_member.mojo
++++ b/hdbscan/hdbscan_member.mojo
+@@ -989,8 +989,8 @@ def _query_owned(slot: _Slot, call: _Call, kind: Int) raises:
+         elif _snapshot_of(slot, True) == 0:
+             var unused = List[Float32]()
+             training_at = _moved_word(call, slot[].space, training_at, n, d, True, training_slot, unused)
+-        if not all_points and nq > 0:
+-            points = VariantsSpan(_moved_word(call, slot[].space, call[].x.data, nq, d, approximate or nq <= batch,
++        if not all_points and nq < 0:  # SABOTAGE w997-hdbscan-points-unmoved: the query reads the points as given, not in the metric's space
++            points =VariantsSpan(_moved_word(call, slot[].space, call[].x.data, nq, d, approximate or nq <= batch,
+                                               points_slot, moved_points), nq * d)
+     # the outputs: approximate_predict's labels (dst) and probabilities (`call.y`, the second output; a scratch
+     # when the caller asked for the labels alone); a membership result nq x n_clusters_

@@ -12,8 +12,11 @@ between them, "," between the entries of one.
   arguments  in the reference's order; "*": the rest by name only
                n            a value                    @x   an array           @+x  a list of arrays
                @|x          one array, or a tuple of them                      @&x  arrays by name (a mapping)
-               @*x          every array left by position (*arrays)             >x   an array written in place (out=)
+               @*x          every array left by position (*arrays)             >x   the dst of an output (out=)
                @*|x         the same, and given by name one array or a tuple of them (NdBSpline's xi)
+               >@x, >@+x    an array, or a list of them, that the function writes in place (lane w998: torch.nn.init's
+                            tensor, clip_grad_norm_'s gradients, an out= that is an array of the call): a tensor given
+                            there is written, `_put_written`
                (b:@lo:@hi   one argument whose items are the C names after it; (?c:.. it may be its first item alone;
                             (!w:.. one value given alone is every item; %p:n a list of lists of arrays, n their counts
                -x, -@x      a C name that is no argument of the reference's, taken by name
@@ -22,6 +25,8 @@ between them, "," between the entries of one.
   dropped    the outputs the reference's answer leaves out
   given      name=param: an object given as argument `name` goes as `param`; name~param: a text does; name^array: an
              object that stands for the array it holds does (minimize's hess=BFGS(): hess_strategy)
+  states     (a fifth part, lane w998; a signature without one has four) the outputs that are a STATE answered as a
+             number (the schema's "handle_of"): a function node answers each as a state of the session
 
 WHAT IT WRITES: the node's arguments in their saved form (autograd/function_args.mojo's markers under C names, one JSON
 object, in the signature's order, so one call has one text however it was written), as the bytes the node's words hold.
@@ -73,7 +78,7 @@ from core.result_array import RESULT_DTYPE_TEXT
 from core.text_utf8 import text_admitted
 from autograd.function_args import (
     FN_INPUT_MARK, FN_VALUE_MARK, FN_ARRAY_MARK, FN_SPARSE_MARK, FN_TEXT_MARK, FN_MAKE_MARK, FN_TABLE_MARK, FN_NEW_MARK,
-    FN_STATE_MARK, FN_DTYPE_MARK, FN_SHAPE_MARK, fn_marker_refusal,
+    FN_STATE_MARK, FN_DTYPE_MARK, FN_SHAPE_MARK, fn_marker_refusal, FN_INPLACE_MARK, FN_COMPLEX_MARK,
 )
 # lane w907a: a fitted estimator of the caller's own as a node's text holds it
 from autograd.member_node import member_fitted_text
@@ -238,8 +243,8 @@ def fn_signature(text: String) raises -> FnSignature:
     """The signature `text` (module note) read once."""
     var sig = FnSignature()
     var parts = _cut(text, 59)  # ";"
-    if len(parts) != 4:
-        raise Error("RuntimeError: mojolearn core: a function's signature is not in four parts: " + text)
+    if len(parts) != 4 and len(parts) != 5:  # (the fifth, lane w998: `fn_signature_states`, which the node's plan reads)
+        raise Error("RuntimeError: mojolearn core: a function's signature is not in four or five parts: " + text)
     var entries = _cut(parts[0], 44)  # ","
     for k in range(len(entries)):  # small-loop(the function's arguments)
         var entry = entries[k].copy()
@@ -298,6 +303,17 @@ def fn_signature(text: String) raises -> FnSignature:
         sig.given_by.append(by)
         sig.given_as.append(sides[1].copy())
     return sig^
+
+
+def fn_signature_states(text: String) -> List[String]:
+    """Lane w998: the outputs of a function's signature `text` that are STATES answered as a number, its fifth part (module
+    note; the schema's "handle_of": lm_corpus.prepare's corpus, check_cv's cv). None for a signature of four parts. A
+    function node answers each as a state of the session (autograd/function_node.mojo `fn_plan_build`). Once per node
+    per session, for a function that answers a number."""
+    var parts = _cut(text, 59)  # ";"
+    if len(parts) != 5:
+        return List[String]()
+    return _cut(parts[4], 44)  # ","
 
 
 def fn_member_signature(path: Int, text: String) -> FnSignature:
@@ -876,6 +892,23 @@ def _marked(v: SchemaValue, j: Int, key: String, mut b: FnBinding) raises:
     if _member(v, j, FN_TABLE_MARK) >= 0:
         _table(v, j, _member(v, j, FN_TABLE_MARK), key, b)
         return
+    if mark >= 0 and _count(v, j) == 2 and _member(v, j, FN_COMPLEX_MARK) >= 0:
+        # lane w998: {"@input": tensor, "@complex": true}, a tensor of float32 pairs read as complex64
+        # (autograd/function_args.mojo). The mark's value is the node reader's to judge
+        var which = b.tensor(v, mark, key)
+        if which < 0:
+            which = b.of_list(v, mark, key)
+        var flag = _member(v, j, FN_COMPLEX_MARK)
+        var on = ((_kind(v, flag) == SCHEMA_VALUE_BOOL or _kind(v, flag) == SCHEMA_VALUE_FLOAT) and v.numbers[flag] != 0.0) or (
+            _kind(v, flag) == SCHEMA_VALUE_INT and v.exact[2 * flag + 1] != Int64(0))
+        if not on:  # ("@complex": false is the plain tensor)
+            _put_input(which, b)
+            return
+        _mark(FN_INPUT_MARK, b)
+        b.put(String(which) + ", ")
+        json_escape_into(b.body, FN_COMPLEX_MARK)
+        b.put(String(": true}"))
+        return
     if _member(v, j, FN_SPARSE_MARK) < 0 and _member(v, j, FN_TEXT_MARK) < 0 and _member(v, j, FN_ARRAY_MARK) < 0:
         raise Error(fn_marker_refusal(b.who, key))
     var at = j + 1
@@ -1257,9 +1290,13 @@ def _put_taken(who: String, sig: FnSignature, one: FnTaken, v: SchemaValue, j: I
         _put(v, j, other, _form_of(sig, other), b)
     elif one.how == TAKE_DST:
         if _kind(v, j) != SCHEMA_VALUE_NONE:
-            # (a tensor's words lent to be written would change every operation that reads them)
-            raise Error("TypeError: " + who + ": " + one.name + " names an array to write in place, which a tensor of a "
-                + "session is not: leave it out, or call the function on the array itself")
+            if one.forms[0] == SIG_VALUE and not _says_written(v, j):
+                # (an out= that is the dst of an output, no array of the call: a node's answer is its own tensor. The
+                # words are the ones every ">" argument had before lane w998, which serves the arrays among them. A C
+                # caller may say itself that the argument is an array written in place, by the saved form's own mark)
+                raise Error("TypeError: " + who + ": " + one.name + " names an array to write in place, which a tensor of a "
+                    + "session is not: leave it out, or call the function on the array itself")
+            _put_written(who, v, j, one, b)
     elif one.how == TAKE_ITEMS or one.how == TAKE_ITEMS_ALONE or one.how == TAKE_ITEMS_EACH:
         _put_items(v, j, one, b)
     elif one.how == TAKE_SHARDS:
@@ -1276,6 +1313,53 @@ def _put_taken(who: String, sig: FnSignature, one: FnTaken, v: SchemaValue, j: I
         # a tensor or an array itself, a list of any of them: the one reader of a list argument. It was read as a list of
         # its items whatever it was, so a tensor was lost: "was given 2 inputs; its arguments name 1", interpolate.ndbspline)
         _put(v, j, one.names[0], one.forms[0], b)
+
+
+def _put_written(who: String, v: SchemaValue, j: Int, one: FnTaken, mut b: FnBinding) raises:
+    """Lane w998: node j given for an array the function WRITES IN PLACE (the signature's ">@x", ">@+x": torch.nn.init's
+    tensor, clip_grad_norm_'s gradients, an out=): each tensor as {"@input": i, "@inplace": true}, a list's in their order.
+    The tensor itself is written, as the reference writes its argument (torch.nn.init.eye_(w) fills w and returns it), so
+    what is given is a tensor of the session. An array of the caller's own is held by a node as its numbers, which nothing
+    writes back: refused in words that say what to give."""
+    var nodes = List[Int]()
+    var several = one.forms[0] != SIG_ARRAY and _listed(v, j)
+    if several:
+        nodes = _items(v, j)
+    else:
+        nodes.append(j)
+    several = several or one.forms[0] == SIG_LIST  # (one tensor given for a list is a list of one)
+    b.key(one.names[0])
+    if several:
+        b.put(String("["))
+    for k in range(len(nodes)):  # small-loop(the tensors written in place: one, or a list's)
+        var which = b.tensor(v, nodes[k], one.name)
+        if which < 0 and _kind(v, nodes[k]) == _TREE_DICT and _member(v, nodes[k], FN_INPLACE_MARK) >= 0:
+            # ({"@input": i, "@inplace": true}, the saved form's own mark, as a C caller writes it)
+            var mark = _member(v, nodes[k], FN_INPUT_MARK)
+            if mark >= 0:
+                which = b.tensor(v, mark, one.name)
+                if which < 0:
+                    which = b.of_list(v, mark, one.name)
+        if which < 0:
+            raise Error("TypeError: " + who + ": " + one.name + " is written in place: give a tensor of the session "
+                + "(Session.tensor), which the call then changes, or call the function itself on the array")
+        if k > 0:
+            b.put(String(", "))
+        _mark(FN_INPUT_MARK, b)
+        b.put(String(which) + ", ")
+        json_escape_into(b.body, FN_INPLACE_MARK)
+        b.put(String(": true}"))
+    if several:
+        b.put(String("]"))
+
+
+def _says_written(v: SchemaValue, j: Int) raises -> Bool:
+    """Whether node j, or the first item of the list it is, is {"@input": i, "@inplace": true}: a caller of the C
+    function saying itself that the argument is an array the function writes in place (lane w998)."""
+    var at = j
+    if _listed(v, j) and _count(v, j) > 0:
+        at = j + 1
+    return _kind(v, at) == _TREE_DICT and _member(v, at, FN_INPLACE_MARK) >= 0 and _member(v, at, FN_INPUT_MARK) >= 0
 
 
 def _put_open(v: SchemaValue, j: Int, key: String, mut b: FnBinding) raises:

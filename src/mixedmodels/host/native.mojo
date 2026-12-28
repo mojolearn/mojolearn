@@ -14,7 +14,8 @@ from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from mixedmodels.common import F64P
 from mixedmodels.plan import (
-    MM_NATIVE_ABI_NAME, MM_NATIVE_OP_NUMERIC_MODE, MM_NATIVE_OP_GEE_FIT, GF_LEN, GA_Y, GA_X, GA_OFF, GW_N, GW_P,
+    GA_CODES, GA_TIME, GA_BETA0, GA_PARAMS, GA_ROBUST, GA_NAIVE, GA_MU, GA_RESID, GA_SCALARS, GA_COUNTS,
+    MM_NATIVE_ABI_NAME, MM_NATIVE_OP_NUMERIC_MODE, MM_NATIVE_OP_GEE_FIT, MM_NATIVE_FLOATS, GA_Y, GA_X, GA_OFF, GW_N, GW_P,
     GW_FAMILY, GW_COV, GW_UPDATE_DEP, GW_MAXITER, GW_DDOF, GF_CTOL, GF_SCALING, gee_native_check, gee_native_layout,
     gee_native_beta0, gee_native_publish, MM_NATIVE_OP_LMM_FIT, LA_Y, LA_X, LA_Z, LA_CODES, LW_N, LW_P, LW_Q,
     LW_GROUPS, LW_REML, LW_MAXITER, LF_XATOL, LF_FATOL, lmm_native_check, lmm_native_publish, mm_native_codes,
@@ -27,6 +28,8 @@ from mixedmodels.glmm import glmm_fit
 from mixedmodels.lmm import lmm_fit
 from mixedmodels.gee import gee_fit
 from mixedmodels.reads import mm_offset_host, mm_predict_host, mm_conf_int_host
+from mixedmodels.gee_general import MM_NATIVE_OP_GEE_GENERAL, GeePlainRequest, gee_rows_long, gee_general_host
+from mixedmodels.lmm_general import MM_NATIVE_OP_LMM_GENERAL, lmm_general_host
 
 
 def mixedmodels_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -37,6 +40,14 @@ def mixedmodels_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Fl
     if op == MM_NATIVE_OP_GEE_FIT:
         gee_native_check(a, p, f)
         var layout = gee_native_layout(a, p)
+        if gee_rows_long(layout.starts, layout.max_size, p[GW_P]):
+            var r = GeePlainRequest(a[GA_Y], a[GA_X], a[GA_OFF], a[GA_EXPOSURE], a[GA_CODES], a[GA_TIME], a[GA_BETA0],
+                                    a[GA_PARAMS], a[GA_ROBUST], a[GA_NAIVE], a[GA_MU], a[GA_RESID], a[GA_SCALARS],
+                                    a[GA_COUNTS], p, f[GF_CTOL], f[GF_SCALING])
+            gee_general_host(r.a, r.i, r.f)
+            _ = len(r.basis)
+            _ = len(r.rest)
+            return 0
         var fit = gee_fit(F64P(unsafe_from_address=a[GA_Y]), F64P(unsafe_from_address=a[GA_X]),
                         F64P(unsafe_from_address=a[GA_OFF]), p[GW_HAS_OFFSET] != 0,
                         F64P(unsafe_from_address=a[GA_EXPOSURE]), p[GW_HAS_EXPOSURE] != 0, p[GW_N], p[GW_P], layout,
@@ -59,6 +70,12 @@ def mixedmodels_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Fl
                              F64P(unsafe_from_address=a[LA_Z]), mm_native_codes(a[LA_CODES]), p[LW_N], p[LW_P],
                              p[LW_Q], glay, p[GLW_FAMILY], p[LW_MAXITER], f[LF_XATOL], f[LF_FATOL])
         glmm_native_publish(a, p, gfit)
+        return 0
+    if op == MM_NATIVE_OP_GEE_GENERAL:
+        gee_general_host(a, p, f)
+        return 0
+    if op == MM_NATIVE_OP_LMM_GENERAL:
+        lmm_general_host(a, p, f)
         return 0
     if op == MM_NATIVE_OP_CONF_INT:
         reads_native_check(op, a, p, f)
@@ -89,7 +106,7 @@ def mixedmodels_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Fl
 def mixedmodels_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                           result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     # the one entry body (core/native_descriptor_call.mojo native_descriptor_entry; lane dedup-core, 2026-12-10)
-    return native_descriptor_entry(mixedmodels_native_operation, "mixedmodels", GF_LEN, op, aa, na, pp, np, ff, nf,
+    return native_descriptor_entry(mixedmodels_native_operation, "mixedmodels", MM_NATIVE_FLOATS, op, aa, na, pp, np, ff, nf,
                                    result, context, sink)
 
 

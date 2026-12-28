@@ -12,7 +12,7 @@ ONE STEP of a batch V (`rbm_step`), scikit-learn's `_fit` statement for statemen
 Ten launches on the route's column, in float32: the five products are the kit's GEMM, and what is left is
 one fused pass a phase (XD_RBM_PHASE, x_decomp/rbm_cells.mojo): h_pos, the visible samples with their draws, the
 chain's probabilities with the next chain, the weights, and both intercepts (audit w743a: the last four were fifteen
-launches; a GPU run of several batches gathers each into its own buffer first, one launch more). A step waits for nothing and reads nothing back.
+launches). A batch is read where it lies in X. A step waits for nothing and reads nothing back.
 
 THE DRAWS are the kit's counter stream (`rand_cell`: draw i of a stream is a pure function of seed, stream and i), so
 no draw depends on the column, the thread or the batch before it. The streams of one seed: 0 the starting weights,
@@ -22,8 +22,8 @@ RBM_STREAM_FLIP the feature `score_samples` turns over in each row.
 THE STEP'S BUFFERS are made once before the loop and written in place of nothing: each parameter has two buffers, one
 read and one written, swapped a step. No allocation inside the loop but the kit call's own word lists. No Python."""
 from x_decomp.cells import OP_MINS, OP_SCALE
-from x_decomp.decomp_kit_run import DK_TAKE_ROWS, DKit
-from x_decomp.descriptor_schema import XD_DEV_GEMM, XD_GEMM, XD_RBM_PHASE
+from x_decomp.decomp_kit_run import DKit
+from x_decomp.descriptor_schema import XD_DEV_GEMM_AT, XD_GEMM, XD_RBM_PHASE
 from x_decomp.rbm_cells import (
     RBM_PHASE_HIDDEN, RBM_PHASE_INTERCEPTS, RBM_PHASE_LOGISTIC, RBM_PHASE_RISE, RBM_PHASE_SAMPLE, RBM_PHASE_SCORE,
     RBM_PHASE_TURN, RBM_PHASE_VISIBLE, RBM_PHASE_WEIGHTS, rbm_blocks,
@@ -70,9 +70,11 @@ def _word(mut kit: DKit, a: Int) raises -> Int:
 # ---------------------------------------------------------------- the operations, on operand words
 
 
-def _gemm(kit: DKit, a: Int, b: Int, dst: Int, m: Int, k: Int, n: Int, ta: Bool, tb: Bool) raises:
+def _gemm(kit: DKit, a: Int, b: Int, dst: Int, m: Int, k: Int, n: Int, ta: Bool, tb: Bool, a_at: Int = 0,
+          b_at: Int = 0) raises:
+    """`a_at`, `b_at`: the word of a device operand's matrix where it begins (a host operand's address holds it)."""
     if kit.resident:
-        _ = kit.xd(XD_DEV_GEMM, List[Int](), [a, b, dst, m, k, n, Int(ta), Int(tb)], List[Float64]())
+        _ = kit.xd(XD_DEV_GEMM_AT, List[Int](), [a, b, dst, m, k, n, Int(ta), Int(tb), a_at, b_at], List[Float64]())
     else:
         _ = kit.xd(XD_GEMM, [a, b, dst], [m, k, n, Int(ta), Int(tb)], List[Float64]())
 
@@ -127,9 +129,10 @@ struct RbmWork(Movable):
         self.parts = _word(kit, _output(kit, rbm_blocks(rows, batch), k + d))
 
 
-def rbm_step(kit: DKit, w: RbmWork, side: Int, v: Int, rows: Int, learning_rate: Float64, seed: Int, step: Int) raises:
-    """One step (module note) on the batch at operand word `v`, rows x d: reads the parameters of `side`, writes those
-    of the other."""
+def rbm_step(kit: DKit, w: RbmWork, side: Int, v: Int, at: Int, rows: Int, learning_rate: Float64, seed: Int,
+             step: Int) raises:
+    """One step (module note) on the batch, rows x d, that begins at word `at` of the matrix at operand word `v` (0 on the
+    host, whose address is the batch's own): reads the parameters of `side`, writes those of the other."""
     var d = w.d
     var k = w.k
     var batch = w.batch
@@ -137,7 +140,7 @@ def rbm_step(kit: DKit, w: RbmWork, side: Int, v: Int, rows: Int, learning_rate:
     var rate = learning_rate / Float64(rows)
     var weights = w.weights[side]
     var hidden = w.hidden[side]
-    _gemm(kit, v, weights, w.act_hidden, rows, d, k, False, True)
+    _gemm(kit, v, weights, w.act_hidden, rows, d, k, False, True, at)
     _phase(kit, w, RBM_PHASE_LOGISTIC, rows, w.act_hidden, hidden, w.h_pos, 0)
     # the chain: visible samples of the hidden ones the step before left, and their hidden probabilities
     _gemm(kit, w.chain[side], weights, w.act_visible, batch, k, d, False, False)
@@ -146,12 +149,12 @@ def rbm_step(kit: DKit, w: RbmWork, side: Int, v: Int, rows: Int, learning_rate:
     _gemm(kit, w.v_neg, weights, w.act_hidden, batch, d, k, False, True)
     _phase(kit, w, RBM_PHASE_HIDDEN, rows, w.act_hidden, hidden, w.h_neg, w.chain[to], seed, 2 * step + 2)
     # the update
-    _gemm(kit, w.h_pos, v, w.positive, k, rows, d, True, False)
+    _gemm(kit, w.h_pos, v, w.positive, k, rows, d, True, False, 0, at)
     _gemm(kit, w.h_neg, w.v_neg, w.negative, k, batch, d, True, False)
     _phase(kit, w, RBM_PHASE_WEIGHTS, rows, weights, w.positive, w.negative, w.weights[to], rate=rate)
     _ = kit.xd(XD_RBM_PHASE, List[Int](),
                [RBM_PHASE_INTERCEPTS, w.h_pos, w.h_neg, v, w.v_neg, hidden, w.visible[side], w.hidden[to],
-                w.visible[to], w.parts, rows, batch, k, d, 0, 0], [rate])
+                w.visible[to], w.parts, rows, batch, k, d, at, 0], [rate])
 
 
 def rbm_start(mut kit: DKit, k: Int, d: Int, batch: Int, seed: Int) raises -> RbmModel:
@@ -181,26 +184,18 @@ def rbm_train(mut kit: DKit, x: Int, model: RbmModel, passes: Int, whole: Bool, 
     sides.append(_output(kit, batch, k))
     var work = RbmWork(kit, d, k, batch, min(size, n), sides)
     var source = _word(kit, x)
-    # a GPU reads a batch through its own buffer, gathered on the device; the host reads it in place
-    var gathered = -1
-    var places = -1
-    if kit.resident and batches > 1:
-        gathered = _word(kit, _output(kit, size, d))
-        places = _word(kit, kit.indices(0, size))
     var side = 0
     var step = model.steps
     for _ in range(passes):  # driver-loop: over the passes
         for b in range(batches):  # driver-loop: over the batches of one pass
             var start = b * size
             var rows = min(size, n - start)
-            var v = source
-            if gathered >= 0:
-                v = gathered
-                kit.dev_move(source, places, gathered,
-                             [DK_TAKE_ROWS, rows * d, d, start, 0, 1, 0, n * d, rows * d, rows])
-            elif start > 0:
-                v = source + 4 * start * d
-            rbm_step(kit, work, side, v, rows, learning_rate, seed, step)
+            # both columns read the batch where it lies: by the word it begins at on a GPU, by its address on the host
+            var first = start * d
+            if kit.resident:
+                rbm_step(kit, work, side, source, first, rows, learning_rate, seed, step)
+            else:
+                rbm_step(kit, work, side, source + 4 * first, 0, rows, learning_rate, seed, step)
             side = 1 - side
             step += 1
     if kit.resident and step - model.steps > 1:

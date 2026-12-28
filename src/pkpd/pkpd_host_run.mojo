@@ -10,7 +10,10 @@ from std.sys.compile import is_defined
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from pkpd.bodies import FPtr, IPtr
-from pkpd.codes import PK_MMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF
+from pkpd.codes import (
+    PK_MMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_REC_F, PK_REC_I,
+)
+from pkpd.records import pk_pack_records
 from pkpd.expm_bodies import pk_expm_ws_words
 from pkpd.engine import PkOptions, pk_engine_words
 from pkpd.units import pk_expm_unit, pk_expm_affine_unit, pk_sim_unit
@@ -103,8 +106,12 @@ def _sim_host[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
     var words = pk_engine_words(METHOD, opt.route, n)
     var ws_list = List[Float32](length=subjects * words, fill=Float32(0))
     var piv_list = List[Int32](length=subjects * PK_MMAX, fill=Int32(0))
-    var rf = pk_fptr(pk_word(aa, 0))
-    var ri = pk_iptr(pk_word(aa, 1))
+    # the records, laid out from the caller's columns (pkpd/records.mojo)
+    var rf_list = List[Float32](length=rows * PK_REC_F, fill=Float32(0))
+    var ri_list = List[Int32](length=rows * PK_REC_I, fill=Int32(0))
+    var rf = rf_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var ri = ri_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    pk_pack_records(pk_word(aa, 0), pk_word(aa, 1), rf, ri, rows)
     var off = pk_iptr(pk_word(aa, 2))
     var prm = pk_fptr(pk_word(aa, 3))
     var dmod = pk_fptr(pk_word(aa, 4))
@@ -124,6 +131,8 @@ def _sim_host[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
                 _sabotage(out, Int(off[unsafe_offset=s]) * n)
 
     host_parallelize(task, tasks, rows * n * n * 512)
+    _ = rf_list^
+    _ = ri_list^
     _ = ws_list^
     _ = piv_list^
 

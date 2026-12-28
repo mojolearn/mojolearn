@@ -34,7 +34,9 @@ from autograd.kernels.embedding import (
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_EMB_ATOMIC_BWD.purge-neural.patch
 from sequence.ops import FP
 from sequence.exec_device import DeviceExec
-from autograd.embedding_ops import AG_EMB_PLAN_SORT, embedding_backward_into, embedding_perm_words
+from autograd.embedding_ops import (
+    AG_EMB_PLAN_SORT, embedding_backward_into, embedding_perm_words, embedding_renorm_into,
+)
 from embedding.checks.embedding_oracle import (
     EmbConfig,
     EMB_NO_PADDING_IDX,
@@ -576,11 +578,13 @@ def _tape_backward(
     n_positions: Int,
     cfg: EmbConfig,
     plan: Int,
+    freq: Bool = False,
 ) raises:
     """dW of the tape op's VJP (AUTOGRAD_EMBEDDING): from dW's bits when
     cfg.accumulate, else from +0.0; `plan` resolved (PLAN_SCAN or
-    PLAN_SORT); n_positions >= 1. Waits for the queue before returning; the
-    caller keeps the three buffers alive until then."""
+    PLAN_SORT); n_positions >= 1; `freq` torch's scale_grad_by_freq. Waits
+    for the queue before returning; the caller keeps the three buffers alive
+    until then."""
     var ex = DeviceExec(ctx)
     var begin = ex.alloc(cfg.vocab + 1)
     var words = embedding_perm_words(plan, n_positions)
@@ -590,12 +594,22 @@ def _tape_backward(
         keys = ex.alloc(words)
     embedding_backward_into(
         ex,
-        FP(unsafe_from_address=Int(ids.unsafe_ptr())),
-        FP(unsafe_from_address=Int(dy.unsafe_ptr())),
-        FP(unsafe_from_address=Int(dw.unsafe_ptr())),
-        n_positions, cfg.vocab, cfg.width, cfg.padding_idx, cfg.accumulate, plan, begin, perm, keys,
+        _int_words(ids), _real_words(dy), _real_words(dw),
+        n_positions, cfg.vocab, cfg.width, cfg.padding_idx, cfg.accumulate, plan, begin, perm, keys, freq,
     )
     ex.sync()
+
+
+@always_inline
+def _real_words(mut buf: DeviceBuffer[DType.float32]) -> FP:
+    """A device buffer's words as an executor's pointer (the caller holds the buffer past the queue's wait)."""
+    return buf.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+
+
+@always_inline
+def _int_words(mut buf: DeviceBuffer[DType.int32]) -> FP:
+    """`_real_words` of an int32 buffer: its words' bits, as the executor's operations read ids."""
+    return buf.unsafe_ptr().unsafe_bitcast[Float32]().unsafe_origin_cast[MutUntrackedOrigin]()
 
 
 def _tape_backward_pooled(
@@ -606,6 +620,7 @@ def _tape_backward_pooled(
     n_positions: Int,
     cfg: EmbConfig,
     plan: Int,
+    freq: Bool = False,
 ) raises:
     """`_tape_backward` on this binding's pooled run scratch (lane
     ne3-c-blocks-embedding, row N161). The tape route used to allocate new
@@ -620,20 +635,18 @@ def _tape_backward_pooled(
     var words = embedding_perm_words(plan, n_positions)
     var r_begin = _pool_i32(ctx, cfg.vocab + 1)
     var r_perm = _pool_i32(ctx, words)
-    var begin = FP(unsafe_from_address=Int(r_begin.unsafe_ptr()))
-    var perm = FP(unsafe_from_address=Int(r_perm.unsafe_ptr()))
+    var begin = _int_words(r_begin)
+    var perm = _int_words(r_perm)
     var has_keys = plan == AG_EMB_PLAN_SORT
     var r_keys = _pool_i32(ctx, words if has_keys else 1)
     var keys = perm
     if has_keys:
-        keys = FP(unsafe_from_address=Int(r_keys.unsafe_ptr()))
+        keys = _int_words(r_keys)
     var ex = DeviceExec(ctx)
     embedding_backward_into(
         ex,
-        FP(unsafe_from_address=Int(ids.unsafe_ptr())),
-        FP(unsafe_from_address=Int(dy.unsafe_ptr())),
-        FP(unsafe_from_address=Int(dw.unsafe_ptr())),
-        n_positions, cfg.vocab, cfg.width, cfg.padding_idx, cfg.accumulate, plan, begin, perm, keys,
+        _int_words(ids), _real_words(dy), _real_words(dw),
+        n_positions, cfg.vocab, cfg.width, cfg.padding_idx, cfg.accumulate, plan, begin, perm, keys, freq,
     )
     ex.sync()
     _ = ex^
@@ -650,6 +663,7 @@ def _backward_run(
     cfg: EmbConfig,
     dwp: MutPointer[Float32, MutUntrackedOrigin],
     plan: Int,
+    freq: Bool = False,
 ) raises:
     var cells = cfg.vocab * cfg.width
     if cells <= 0:
@@ -677,7 +691,7 @@ def _backward_run(
         if tape_route:
             # Row N161: the tape route runs on pooled begin / perm / keys and
             # takes no counts buffer.
-            _tape_backward_pooled(ctx, r_dw, r_dy, r_ids, n_positions, cfg, plan)
+            _tape_backward_pooled(ctx, r_dw, r_dy, r_ids, n_positions, cfg, plan, freq)
         else:
             var r_counts = _pool_i32(ctx, cfg.vocab)
             var r_begin = _pool_i32(ctx, cfg.vocab + 1)
@@ -713,7 +727,7 @@ def _backward_run(
     var perm = _upload_i32(ctx, _zeros_i32(n_positions))
     var tape_route = n_positions > 0
     if tape_route:
-        _tape_backward(ctx, d_dw, d_dy, d_ids, n_positions, cfg, plan)
+        _tape_backward(ctx, d_dw, d_dy, d_ids, n_positions, cfg, plan, freq)
     else:
         identical_embedding_backward_into(
             ctx, d_dw, d_dy, d_ids, counts, run_begin, perm, n_positions, cfg, plan
@@ -758,6 +772,7 @@ def embedding_backward_released(
     dw_addr: Int,
     no_run: Bool,
     plan: Int,
+    freq: Bool = False,
 ) raises:
     """The typed body of `embedding_backward` that the door runs with the
     GIL released: the id refusal, the dY and carried-dW refusals when
@@ -768,7 +783,83 @@ def embedding_backward_released(
         _refuse_nonfinite_upload(String("dY"), dyp, n_positions * cfg.width)
         if cfg.accumulate:
             _refuse_nonfinite_upload(String("the carried dW"), dwp, cfg.vocab * cfg.width)
-    _backward_run(dyp, idsp, n_positions, cfg, dwp, plan)
+    _backward_run(dyp, idsp, n_positions, cfg, dwp, plan, freq)
+
+
+def embedding_forward_renorm_released(
+    ctx: DeviceContext,
+    wp: MutPointer[Float32, MutUntrackedOrigin],
+    idsp: MutPointer[Int32, MutUntrackedOrigin],
+    n_positions: Int,
+    cfg: EmbConfig,
+    mut r_y: DeviceBuffer[DType.float32],
+    token: Int,
+    max_norm: Float32,
+    norm_type: Float32,
+) raises:
+    """torch.nn.Embedding's forward with max_norm into the device words `r_y` (n_positions * width): the resident table
+    (uploaded once a token, as every forward's), the rows the ids name renormalized in it on the device, the gather.
+    The host copy at `wp` is written only by a call that scaled a row (one word, read back with the call's own wait,
+    says so), so the resident table and the layer's words stay the same words and no later call uploads the table.
+    Waits before returning: the ids are the caller's."""
+    emb_refuse_ids_at(idsp, n_positions, cfg)
+    var w_cells = cfg.vocab * cfg.width
+    var r_w = _table_take(ctx, token, Int(wp), wp, w_cells)
+    var r_ids = _pool_i32(ctx, n_positions)
+    ctx.enqueue_copy(dst_buf=r_ids, src_ptr=idsp)
+    var r_marks = _pool_f32(ctx, cfg.vocab + 1)
+    var ex = DeviceExec(ctx)
+    embedding_renorm_into(ex, _real_words(r_w), _int_words(r_ids), n_positions, cfg.vocab, cfg.width, max_norm,
+                          norm_type, _real_words(r_marks))
+    identical_embedding_forward_prerefused_into(ctx, r_y, r_w, r_ids, n_positions, cfg)
+    var changed = List[Float32](length=1, fill=Float32(0.0))
+    var word = r_marks.create_sub_buffer[DType.float32](cfg.vocab, 1)
+    ctx.enqueue_copy(dst_ptr=changed.unsafe_ptr(), src_buf=word)
+    ctx.synchronize()
+    if changed[0] != Float32(0.0):
+        _download_out(ctx, r_w, wp, w_cells)
+    _ = word^
+    _ = ex^
+    _table_give(r_w^, token, Int(wp), w_cells)
+    _give_i32(r_ids^, n_positions)
+    _give_f32(r_marks^, cfg.vocab + 1)
+
+
+def embedding_forward_renorm_host_released(
+    wp: MutPointer[Float32, MutUntrackedOrigin],
+    idsp: MutPointer[Int32, MutUntrackedOrigin],
+    n_positions: Int,
+    cfg: EmbConfig,
+    yp: MutPointer[Float32, MutUntrackedOrigin],
+    token: Int,
+    max_norm: Float32,
+    norm_type: Float32,
+) raises:
+    """`embedding_forward_renorm_released` into the caller's host array."""
+    var cells = n_positions * cfg.width
+    var ctx = neural_ctx[_NEURAL_CTX]()
+    var r_y = _pool_f32(ctx, cells)
+    embedding_forward_renorm_released(ctx, wp, idsp, n_positions, cfg, r_y, token, max_norm, norm_type)
+    _download_out(ctx, r_y, yp, cells)
+    _give_f32(r_y^, cells)
+    _ = ctx^
+
+
+def embedding_forward_renorm_words_released(
+    ctx: DeviceContext,
+    wp: MutPointer[Float32, MutUntrackedOrigin],
+    idsp: MutPointer[Int32, MutUntrackedOrigin],
+    n_positions: Int,
+    cfg: EmbConfig,
+    y_dev: MutPointer[Float32, MutUntrackedOrigin],
+    token: Int,
+    max_norm: Float32,
+    norm_type: Float32,
+) raises:
+    """`embedding_forward_renorm_released` into a session tensor's device words, on the session's queue."""
+    var r_y = DeviceBuffer[DType.float32](ctx, y_dev, n_positions * cfg.width, owning=False)
+    embedding_forward_renorm_released(ctx, wp, idsp, n_positions, cfg, r_y, token, max_norm, norm_type)
+    _ = r_y^
 
 
 # ---- device I/O (lane gap-neural-io, 2026-10-08) ----------------------------------
@@ -1124,6 +1215,7 @@ def embedding_backward_words_dev_released(
     dw_dev: Int,
     plan: Int,
     carry_dev: Int,
+    freq: Bool = False,
 ) raises:
     """`embedding_backward_dev_released` from the device words at `dy_dev` into the device words at `dw_dev` (a carried
     gradient: cfg.accumulate, the sum continues from dW's words; `carry_dev` != 0: the carried gradient's device
@@ -1150,7 +1242,7 @@ def embedding_backward_words_dev_released(
     var r_ids = _pool_i32(ctx, n_positions)
     if n_positions > 0:
         ctx.enqueue_copy(dst_buf=r_ids, src_ptr=idsp)
-        _tape_backward_pooled(ctx, r_dw, r_dy, r_ids, n_positions, cfg, plan)
+        _tape_backward_pooled(ctx, r_dw, r_dy, r_ids, n_positions, cfg, plan, freq)
     else:
         var r_counts = _pool_i32(ctx, cfg.vocab)
         var r_begin = _pool_i32(ctx, cfg.vocab + 1)

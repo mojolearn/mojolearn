@@ -101,24 +101,31 @@
         },
         {
           "name": "covariance_estimator",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
+          "type": "hook",
+          "hook": "naive_bayes/discriminant_schema.mojo discriminant_covariance_hook",
+          "roles": ["transformer", "outlier_detector"],
           "default": null,
+          "pack": {
+            "word": 7
+          },
           "refuse_when": [
             {"if": {"all": [{"param": "solver", "in": ["svd"]}, {"param": "@self", "none": false}]}, "text": "mojolearn: covariance estimator is not supported with svd solver. Try another solver"},
-            {"if": {"all": [{"param": "@self", "none": false}, {"param": "@self", "not_equals": 0}, {"param": "shrinkage", "none": false}]}, "text": "mojolearn: covariance_estimator and shrinkage parameters are not None. Only one of the two can be set."}
+            {"if": {"all": [{"param": "@self", "none": false}, {"param": "shrinkage", "none": false}, {"param": "shrinkage", "not_equals": 0}]}, "text": "mojolearn: covariance_estimator and shrinkage parameters are not None. Only one of the two can be set."}
           ],
-          "refuse_text": "TypeError: covariance_estimator cannot invoke Python callbacks; use covariance_estimator=None and the native solver/shrinkage configuration",
           "kind_texts": [
+            "TypeError: The 'covariance_estimator' parameter of {estimator} must be a covariance estimator of this library or None. Got {repr} instead.",
+            "TypeError: The 'covariance_estimator' parameter of {estimator} must be a covariance estimator of this library or None. Got {repr} instead.",
+            "TypeError: The 'covariance_estimator' parameter of {estimator} must be a covariance estimator of this library or None. Got {repr} instead.",
+            "TypeError: The 'covariance_estimator' parameter of {estimator} must be a covariance estimator of this library or None. Got {repr} instead.",
             "",
-            "",
-            "",
-            "",
-            ""
+            "TypeError: The 'covariance_estimator' parameter of {estimator} must be a covariance estimator of this library or None. Got {repr} instead.",
+            "TypeError: The 'covariance_estimator' parameter of {estimator} must be a covariance estimator of this library or None. Got {repr} instead.",
+            "TypeError: The 'covariance_estimator' parameter of {estimator} must be a covariance estimator of this library or None. Got {repr} instead."
           ],
           "stage": "fit",
-          "value": "None",
-          "doc": "Only None: the covariance is estimated natively from `solver` and `shrinkage`."
+          "value": "estimator|None",
+          "note": "the hook packs how many words the estimator has (word 7), its family and kind (8, 9) and its words after the head, before the priors; fitted inside this fit through core/nested_covariance.mojo. Listed before priors: the tails are appended in this file's param order",
+          "doc": "The estimator of the class covariances, for 'lsqr' and 'eigen' with shrinkage=None: EmpiricalCovariance, ShrunkCovariance, LedoitWolf, OAS, GraphicalLasso, GraphicalLassoCV, MinCovDet or EllipticEnvelope. It is copied, fitted on the rows of each class (with 'eigen' on all rows too), and its covariance_ is used. None uses `shrinkage`."
         },
         {
           "name": "n_components",
@@ -432,23 +439,6 @@
           "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
         },
         {
-          "name": "covariance_estimator",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
-          "default": null,
-          "refuse_text": "TypeError: covariance_estimator cannot invoke Python callbacks; use covariance_estimator=None and the native solver/shrinkage configuration",
-          "kind_texts": [
-            "",
-            "",
-            "",
-            "",
-            ""
-          ],
-          "stage": "fit",
-          "value": "None",
-          "doc": "Only None: the covariance is estimated natively from `solver` and `shrinkage`."
-        },
-        {
           "name": "solver",
           "type": "enum",
           "default": "svd",
@@ -502,6 +492,34 @@
           "stage": "fit",
           "value": "str|float|None",
           "doc": "Covariance shrinkage for 'eigen': 'auto' uses the Ledoit-Wolf estimate, a float in [0, 1] sets it directly."
+        },
+        {
+          "name": "covariance_estimator",
+          "type": "hook",
+          "hook": "naive_bayes/discriminant_schema.mojo discriminant_covariance_hook",
+          "roles": ["transformer", "outlier_detector"],
+          "default": null,
+          "pack": {
+            "word": 7
+          },
+          "refuse_when": [
+            {"if": {"all": [{"param": "solver", "in": ["svd"]}, {"param": "@self", "none": false}]}, "text": "mojolearn: covariance_estimator is not supported with solver='svd'. Try solver='eigen' instead."},
+            {"if": {"all": [{"param": "@self", "none": false}, {"param": "shrinkage", "none": false}, {"param": "shrinkage", "not_equals": 0}]}, "text": "mojolearn: covariance_estimator and shrinkage parameters are not None. Only one of the two can be set."}
+          ],
+          "kind_texts": [
+            "TypeError: The 'covariance_estimator' parameter of {estimator} must be a covariance estimator of this library or None. Got {repr} instead.",
+            "TypeError: The 'covariance_estimator' parameter of {estimator} must be a covariance estimator of this library or None. Got {repr} instead.",
+            "TypeError: The 'covariance_estimator' parameter of {estimator} must be a covariance estimator of this library or None. Got {repr} instead.",
+            "TypeError: The 'covariance_estimator' parameter of {estimator} must be a covariance estimator of this library or None. Got {repr} instead.",
+            "",
+            "TypeError: The 'covariance_estimator' parameter of {estimator} must be a covariance estimator of this library or None. Got {repr} instead.",
+            "TypeError: The 'covariance_estimator' parameter of {estimator} must be a covariance estimator of this library or None. Got {repr} instead.",
+            "TypeError: The 'covariance_estimator' parameter of {estimator} must be a covariance estimator of this library or None. Got {repr} instead."
+          ],
+          "stage": "fit",
+          "value": "estimator|None",
+          "note": "as LinearDiscriminantAnalysis's (words 7 .. 9 and the words after the head, before the priors). Listed after solver and shrinkage: scikit-learn refuses a shrinkage with 'svd' first",
+          "doc": "The estimator of the class covariances, for 'eigen' with shrinkage=None: EmpiricalCovariance, ShrunkCovariance, LedoitWolf, OAS, GraphicalLasso, GraphicalLassoCV, MinCovDet or EllipticEnvelope. It is copied, fitted on the rows of each class, and its covariance_ is used. None uses `shrinkage`."
         },
         {
           "name": "reg_param",
@@ -721,5 +739,5 @@
       ]
     }
   ],
-  "stages": "LDA device: construct (lda_native_initialize); QDA device: fit (the first data operation's route, prep_classify_native_door.mojo:393). Then, at fit before X (discriminant_member_words with defer_tail, in this order): QDA covariance_estimator (not None: refused first); solver; shrinkage with 'svd'; LDA covariance_estimator with 'svd', with a nonzero shrinkage, then any non-None; the shrinkage value; LDA n_components. Then X, y and the class-count refusals (naive_bayes/discriminant_member.mojo :374 / :444, and the C path's x_prep/classify_xprep_admit.mojo `discriminant_admit_counts` before the fit_data stage). Then fit_data (discriminant_member_words_tail): LDA 'svd' tol, priors (count, then values), LDA 'svd' store_covariance; QDA 'svd' reg_param, priors, store_covariance, tol."
+  "stages": "LDA device: construct (lda_native_initialize); QDA device: fit (the first data operation's route, prep_classify_native_door.mojo:393). Then, at fit before X (discriminant_member_words with defer_tail, in this order): solver; shrinkage with 'svd'; covariance_estimator with 'svd', with a nonzero shrinkage, then an estimator without a covariance_; the shrinkage value; the covariance_estimator's own values; LDA n_components. Then X, y and the class-count refusals (naive_bayes/discriminant_member.mojo :374 / :444, and the C path's x_prep/classify_xprep_admit.mojo `discriminant_admit_counts` before the fit_data stage). Then fit_data (discriminant_member_words_tail): LDA 'svd' tol, priors (count, then values), LDA 'svd' store_covariance; QDA 'svd' reg_param, priors, store_covariance, tol."
 }

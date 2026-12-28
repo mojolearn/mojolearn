@@ -11,7 +11,7 @@
       "entry": {"table": "mojolearn.integrate.functions.v1", "operation": 14, "host": "optimize/quad_fn_entry.mojo integrate_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 88, "floats": 8},
       "entry_result": true,
       "arrays": [
-        {"name": "c", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "device_read": ["F64"], "dtype_pack": {"int": 78}, "doc": "The coefficients, (k, m, ...), the highest power first."},
+        {"name": "c", "role": "data", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "device_read": ["F64", "C128"], "dtype_pack": {"int": 78}, "doc": "The coefficients, real or complex, (k, m, ...), the highest power first."},
         {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The breakpoints, (m + 1,), strictly increasing."},
         {"name": "xnew", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "device_read": ["F64"], "dtype_pack": {"int": 77}, "doc": "Where to evaluate, any shape."}
       ],
@@ -22,7 +22,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
-        {"name": "y", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The values: xnew's shape, then c's from its third axis on."}
+        {"name": "y", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The values: xnew's shape, then c's from its third axis on, of c's dtype."}
       ],
       "conformance": {"refusal": {"param": "nu", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate.ppoly: nu must be an int, got str"}, "verify": {"note": "lane w751a: t^2 on [0, 1], then 2 (t - 1) + 1 on [1, 3], at 0.5, 1, 2 and beyond the end at 4: 1/4, 1, 3, 7 (judged in capi/tests/function_conformance_w751.json)", "values": [], "arrays": [{"key": "c", "dtype": "F64", "rows": 3, "cols": 2, "data": [1, 0, 0, 2, 0, 1]}, {"key": "x", "dtype": "F64", "rows": 3, "cols": 0, "data": [0, 1, 3]}, {"key": "xnew", "dtype": "F64", "rows": 4, "cols": 0, "data": [0.5, 1, 2, 4]}]}}
     },

@@ -18,12 +18,13 @@ Every unit is one function, called by the host's tasks and by the kernels alike.
 linalg.eigh take a real symmetric matrix; the general Schur iteration (cplx_run.mojo) knows nothing of the symmetry.
 CARE: once per matrix; without vectors nothing is kept or turned back. No state; the device context is the tridiagonal
 functions' (TD_CTX_SLOT)."""
+from max.gpu.host import DeviceBuffer
 from core.fn_entry_kit import FN_F32, FnResult
 from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
 from decomposition.cplx_cells import cx_at, cx_conj, cx_house, cx_lead_of, cx_mul, cx_phase, cx_put, cx_scale, cx_size
 from decomposition.cplx_run import (
-    cxk_columns_kernel, cxk_house_kernel, _device_scale, _host_columns, _host_scaled,
+    cx_load, cxk_columns_kernel, cxk_house_kernel, _device_scale, _host_columns, _host_scaled,
 )
 from decomposition.eig_general_cells import CF, _ge_mulsub
 from decomposition.eig_general_run import GE_TPB, _dfp, _dip, _fp, _gid, _grid, _ip
@@ -133,9 +134,10 @@ def ce_lead_unit(j: Int, z: F32Ptr, n: Int):
 # ---------------------------------------------------------------- the tridiagonal problem
 
 
-def _tridiagonal[DEVICE: Bool](d: List[Float32], n: Int, vectors: Bool, mut fields: FnResult) raises:
-    """w and (vectors) Y of the real tridiagonal matrix of d's n diagonal and n off-diagonal words, as the fields 0 and 1."""
-    var run = TdRun()
+def _tridiagonal[DEVICE: Bool](d: List[Float32], n: Int, vectors: Bool, mut run: TdRun, mut fields: FnResult) raises:
+    """w and (vectors) Y of the real tridiagonal matrix of d's n diagonal and n off-diagonal words, as the fields 0 and 1; on
+    a GPU Y stays there, `run.kept[0]`."""
+    run.stays = DEVICE
     run.nb = 1
     run.n = n
     run.count = n
@@ -217,7 +219,8 @@ def _host_eigh(src: F32Ptr, n: Int, rows: Int, lower: Bool, vectors: Bool, mut w
         host_parallelize(update, left, 16 * left * left)
     ce_phases(h, _fp(dl), turn, n)
     var fields = _two_fields()
-    _tridiagonal[False](dl, n, vectors, fields)
+    var run = TdRun()
+    _tridiagonal[False](dl, n, vectors, run, fields)
     w = _values(fields, n, e)
     if vectors:
         var real = _field_words(fields, 1)
@@ -286,13 +289,15 @@ def cek_lead_kernel(z: F32Ptr, n: Int64):
         ce_lead_unit(j, z, Int(n))
 
 
-def _device_eigh(src: F32Ptr, n: Int, rows: Int, lower: Bool, vectors: Bool, mut w: List[Float32],
-                 mut v: List[Float32]) raises:
-    """`_host_eigh` on this library's GPU."""
+def _device_eigh(src: F32Ptr, there: Bool, n: Int, rows: Int, lower: Bool, vectors: Bool, mut w: List[Float32],
+                 mut v: List[DeviceBuffer[DType.float32]]) raises:
+    """`_host_eigh` on this library's GPU, the vectors left there: the host reads the tridiagonal matrix and the eigenvalues.
+    there: src is device memory."""
     var steps = max(n - 2, 0)
     var words = 2 * n * n
     var ctx = process_ctx[TD_CTX_SLOT]()
-    var sb = ctx.enqueue_create_buffer[DType.float32](2 * n * (rows if rows > 0 else n))
+    var given = 2 * n * (rows if rows > 0 else n)
+    var sb = ctx.enqueue_create_buffer[DType.float32](given)
     var hb = ctx.enqueue_create_buffer[DType.float32](words)
     var rb = ctx.enqueue_create_buffer[DType.float32](2 * n * max(steps, 1))
     var tb = ctx.enqueue_create_buffer[DType.float32](max(steps, 1))
@@ -305,7 +310,7 @@ def _device_eigh(src: F32Ptr, n: Int, rows: Int, lower: Bool, vectors: Bool, mut
     var tau = _dfp(tb)
     var y = _dfp(yb)
     var turn = _dfp(pb)
-    ctx.enqueue_copy(dst_buf=sb, src_ptr=src)
+    cx_load(ctx, sb, src, given, there)
     ctx.enqueue_function[cek_load_kernel](_dfp(sb), h, Int64(n), Int64(rows), Int32(1 if lower else 0), grid_dim=_grid(n),
                                           block_dim=GE_TPB)
     _device_scale(ctx, h, y, _dip(eb), n, 2 * n)
@@ -326,23 +331,20 @@ def _device_eigh(src: F32Ptr, n: Int, rows: Int, lower: Bool, vectors: Bool, mut
     ctx.enqueue_copy(dst_ptr=_ip(el), src_buf=eb)
     ctx.synchronize()
     var fields = _two_fields()
-    _tridiagonal[True](dl, n, vectors, fields)
+    var run = TdRun()
+    _tridiagonal[True](dl, n, vectors, run, fields)
     w = _values(fields, n, Int(el[0]))
     if vectors:
-        var qb = ctx.enqueue_create_buffer[DType.float32](n * n)
         var zb = ctx.enqueue_create_buffer[DType.float32](words)
         var z = _dfp(zb)
-        ctx.enqueue_copy(dst_buf=qb, src_ptr=_field_words(fields, 1))
-        ctx.enqueue_function[cek_turned_kernel](_dfp(qb), turn, z, Int64(n), grid_dim=_grid(n), block_dim=GE_TPB)
+        ctx.enqueue_function[cek_turned_kernel](_dfp(run.kept[0]), turn, z, Int64(n), grid_dim=_grid(n), block_dim=GE_TPB)
         for k in range(steps - 1, -1, -1):  # driver-loop: over the reflectors, the last one first
             ctx.enqueue_function[cxk_columns_kernel](z, rp.unsafe_offset(2 * n * k), tau.unsafe_offset(k), Int64(n), Int64(n), Int64(k + 1), Int64(0),
                                                      Int64(n), grid_dim=_grid(n), block_dim=GE_TPB)
         ctx.enqueue_function[cek_lead_kernel](z, Int64(n), grid_dim=_grid(n), block_dim=GE_TPB)
-        ctx.enqueue_copy(dst_ptr=_fp(v), src_buf=zb)
         ctx.synchronize()
-        _ = qb^
-        _ = zb^
-        _ = len(fields.fields)  # read by the upload until the wait
+        _ = len(run.kept)  # read by the launch the wait ended
+        v.append(zb^)
     _ = sb^  # read by the queued launches and copies above: named past the drain
     _ = hb^
     _ = rb^
@@ -356,13 +358,31 @@ def _device_eigh(src: F32Ptr, n: Int, rows: Int, lower: Bool, vectors: Bool, mut
 # ---------------------------------------------------------------- both columns
 
 
-def cx_eigh[DEVICE: Bool](src: Int, n: Int, rows: Int, lower: Bool, vectors: Bool, mut w: List[Float32],
-                          mut v: List[Float32]) raises:
+struct CxVectors(Movable):
+    """The eigenvectors of `cx_eigh`: n x n pairs in `host`, or on a GPU in `there[0]`; no word when none were asked for."""
+    var host: List[Float32]
+    var there: List[DeviceBuffer[DType.float32]]
+
+    def __init__(out self):
+        self.host = List[Float32]()
+        self.there = List[DeviceBuffer[DType.float32]]()
+
+    def on_device(self) -> Bool:
+        return len(self.there) > 0
+
+    def at(self) -> Int:
+        """Their address, where they lie; the caller names this value after the last read of it."""
+        return Int(self.there[0].unsafe_ptr()) if len(self.there) > 0 else Int(self.host.unsafe_ptr())
+
+
+def cx_eigh[DEVICE: Bool](src: Int, there: Bool, n: Int, rows: Int, lower: Bool, vectors: Bool, mut w: List[Float32],
+                          mut v: CxVectors) raises:
     """w (ascending) and, with `vectors`, V (n x n pairs) of the finite Hermitian matrix of order n >= 1 that the lower (or
-    upper) triangle of the complex64 n x n matrix at address src holds (rows 0), or its (rows, n) band."""
-    v = List[Float32](length=2 * n * n if vectors else 0, fill=Float32(0.0))
+    upper) triangle of the complex64 n x n matrix at address src (there: device memory) holds (rows 0), or its (rows, n)
+    band."""
     var a = F32Ptr(unsafe_from_address=src)
     comptime if DEVICE:
-        _device_eigh(a, n, rows, lower, vectors, w, v)
+        _device_eigh(a, there, n, rows, lower, vectors, w, v.there)
     else:
-        _host_eigh(a, n, rows, lower, vectors, w, v)
+        v.host = List[Float32](length=2 * n * n if vectors else 0, fill=Float32(0.0))
+        _host_eigh(a, n, rows, lower, vectors, w, v.host)

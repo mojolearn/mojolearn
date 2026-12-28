@@ -1,0 +1,13 @@
+diff --git a/statespace/statespace_member.mojo b/statespace/statespace_member.mojo
+--- a/statespace/statespace_member.mojo
++++ b/statespace/statespace_member.mojo
+@@ -1395,7 +1395,8 @@
+     words. Two word reads per call."""
+     if _uc_option(call, SS_OPT_UC_DYNAMIC, 0.0) == 0.0:
+         return -1
+-    var at = first + Int(_uc_option(call, SS_OPT_UC_DYNAMIC_AT, 0.0))
++    # SABOTAGE w989-uc-dynamic-late (lane w989): dynamic from one step later (host code of both columns)
++    var at = first + Int(_uc_option(call, SS_OPT_UC_DYNAMIC_AT, 0.0)) + 1
+     if at < 0:
+         raise Error("ValueError: Dynamic prediction cannot begin prior to the first observation in the sample.")
+     if at >= nt or at >= first + count:

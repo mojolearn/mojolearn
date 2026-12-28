@@ -96,8 +96,10 @@ from core.member_device_io import member_handoff_route
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from neighbors.handed_slot import HandedSlot
 # lane w997: metric_params, the fit's rows and the queries' in the metric's space
-from cluster.rows_moved import tree_rows_moved
-from neighbors.metric_space import MSPACE_FORM_NONE, MetricSpace, metric_space_build, metric_space_take_list
+from cluster.rows_moved import tree_rows_moved, tree_rows_moved_at
+from neighbors.metric_space import (
+    MSPACE_FORM_NONE, MSPACE_OFF, MetricSpace, metric_space_build, metric_space_take_list,
+)
 from cluster.neighbor_words import NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_CODE_EUCLIDEAN
 from core.admitted_refusals import admitted_finite_refuse
 from core.host_finite_scan import host_all_finite_f32
@@ -381,6 +383,7 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
         self.probs = List[Float32]()
         self.raw = List[Float32]()
         self.raw_moved = List[Float32]()  # lane w997: made again from the new rows at their first query
+        self.space.kind = MSPACE_OFF  # and the map, which moves rows from the first of the old ones (audit w997a)
         self.centroids = List[Float32]()
         self.medoids = List[Float32]()
         self.mst_from = List[Int32]()
@@ -965,18 +968,30 @@ def _query_owned(slot: _Slot, call: _Call, kind: Int) raises:
         hdbscan_query_width(method, call[].x.cols, d)
         nq = call[].x.rows
         points = VariantsSpan(call[].x.data, nq * d)
-    # METRIC_PARAMS (lane w997): the queries compare in the metric's space. The training rows moved from their first
-    # row are made at the first query of a fit or an import (`_raw_moved_ready`) and the points are moved alike, on
-    # this library's column; `moved_points` is named again after the query, which reads it through `points`. No
-    # metric_params: one compare.
+    # METRIC_PARAMS (lane w997): the queries compare in the metric's space, the training rows moved from their first row
+    # and the points moved alike, on this library's column. On a GPU both stay there, in slots OWNED HERE (audit w997a:
+    # they came down and went up again): the training rows for the call that takes the state's snapshot (no later one
+    # reads them), the points for every call whose points are one batch (a slot is read from its first word). Each
+    # owner is named again after the query, which reads it through its span. No metric_params: one compare.
+    var training_slot = HandedSlot()
+    var points_slot = HandedSlot()
     var moved_points = List[Float32]()
-    var spaced = slot[].space.form != MSPACE_FORM_NONE
-    if spaced:
-        _raw_moved_ready(slot, n, d)
+    var training_at = Int(slot[].raw.unsafe_ptr())
+    if slot[].space.form != MSPACE_FORM_NONE:
+        if len(slot[].raw) != n * d or n < 1:
+            raise Error("member ABI: an HDBSCAN state with metric_params holds no training rows to move for its queries")
+        _space_ready(slot, d)
+        var on_device = False
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            on_device = member_handoff_route(call[].route)
+        if not on_device:
+            training_at = _raw_moved_at(slot, n, d)
+        elif _snapshot_of(slot, True) == 0:
+            var unused = List[Float32]()
+            training_at = _moved_word(call, slot[].space, training_at, n, d, True, training_slot, unused)
         if not all_points and nq > 0:
-            moved_points = tree_rows_moved[not MEMBER_ROUTE_COLUMN_HOST](slot[].space, read_f32(call[].x.data, nq * d),
-                                                                         nq, d)
-            points = VariantsSpan(Int(moved_points.unsafe_ptr()), nq * d)
+            points = VariantsSpan(_moved_word(call, slot[].space, call[].x.data, nq, d, approximate or nq <= batch,
+                                              points_slot, moved_points), nq * d)
     # the outputs: approximate_predict's labels (dst) and probabilities (`call.y`, the second output; a scratch
     # when the caller asked for the labels alone); a membership result nq x n_clusters_
     var scratch = List[Float32]()
@@ -1003,7 +1018,7 @@ def _query_owned(slot: _Slot, call: _Call, kind: Int) raises:
     var dims = HdbscanQueryDimensions(n, d, n_edges, n_cond, slot[].exemplars, sel, neighbors)
     var absent = VariantsSpan(0, 0)
     ref fs = slot[].fit_plan[0].storage[0]
-    var training = VariantsSpan(Int(slot[].raw_moved.unsafe_ptr()) if spaced else Int(slot[].raw.unsafe_ptr()), n * d)
+    var training = VariantsSpan(training_at, n * d)
     var lambdas = VariantsSpan(Int(fs.tree_lambdas.unsafe_ptr()), n_edges)
     var deaths = VariantsSpan(Int(slot[].deaths.unsafe_ptr()), n_cond)
     var selected = VariantsSpan(Int(slot[].selected.unsafe_ptr()), sel)
@@ -1025,27 +1040,63 @@ def _query_owned(slot: _Slot, call: _Call, kind: Int) raises:
     _query_run(slot, _query_entry(call), _host(call), request, kind, True)
     _ = len(scratch)  # the probabilities the kernel wrote when the caller asked for the labels alone
     _ = len(moved_points)  # lane w997: the moved points, read by the query through `points`
+    _ = points_slot^  # the query returned: its copies out of the two slots were waited for inside it
+    _ = training_slot^
 
 
-def _raw_moved_ready(slot: _Slot, n: Int, d: Int) raises:
-    """The state's training rows in its metric's space (lane w997), made once: at the first query of a fit or an
-    import, moved from the rows' first row by the state's map (built here when the state was loaded: a fit built it
-    over the same first row). Made outside the store's lock and published under it (THE FIRST QUERY's race: a copy
-    another query published first wins, ours is dropped); once published it is never replaced while the state is
-    fitted, so its address stays valid for every query. One length compare a query afterwards."""
-    if len(slot[].raw_moved) == n * d and n * d > 0:
+def _moved_word(call: _Call, space: MetricSpace, x: Int, n: Int, d: Int, slots: Bool, mut held: HandedSlot,
+                mut home: List[Float32]) raises -> Int:
+    """The n x d rows at `x` in the metric's space (lane w997, audit w997a), moved on this library's column: the address
+    word an upload of the fit or of a query reads them at. With `slots`, on a GPU route, THE FOLD X WORD of a slot
+    `held` makes and owns (the moved rows never visit the host); else the address of `home`, which then holds them. THE
+    CALLER names both again after the stage that reads the word."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if slots and member_handoff_route(call[].route):
+            var word = held.make(call[].route, n, d)
+            tree_rows_moved_at[True](space, x, word, n, d)
+            return word
+    home = List[Float32](length=max(n * d, 1), fill=Float32(0.0))
+    var at = Int(home.unsafe_ptr())
+    tree_rows_moved_at[not MEMBER_ROUTE_COLUMN_HOST](space, x, at, n, d)
+    return at
+
+
+def _space_ready(slot: _Slot, d: Int) raises:
+    """The state's map stands (lane w997): a fit left it; a loaded state's is built at its first query, from the same
+    first row, outside the store's lock and published under it (THE FIRST QUERY's race: a map another query published
+    first wins). Once it stands it is never replaced while the state is fitted. One lock a metric_params query."""
+    var lock = _STORE.lock_word()
+    shared_slot_lock(lock)
+    var stands = slot[].space.on()
+    shared_slot_unlock(lock)
+    if stands:
         return
-    if len(slot[].raw) != n * d or n < 1:
-        raise Error("member ABI: an HDBSCAN state with metric_params holds no training rows to move for its queries")
     var space = slot[].space.copy()
     metric_space_build(space, 2.0, d, Int(slot[].raw.unsafe_ptr()))
-    var rows = tree_rows_moved[not MEMBER_ROUTE_COLUMN_HOST](space, slot[].raw, n, d)
+    shared_slot_lock(lock)
+    if not slot[].space.on():
+        swap(slot[].space, space)
+    shared_slot_unlock(lock)
+
+
+def _raw_moved_at(slot: _Slot, n: Int, d: Int) raises -> Int:
+    """The address of the state's training rows in its metric's space (lane w997), for a query that reads host words
+    (the CPU column, which has no snapshot): moved once, at the first query of a fit or an import, made outside the
+    store's lock and published under it as `_space_ready`'s map is; never replaced while the state is fitted, so the
+    address stays valid for every query."""
     var lock = _STORE.lock_word()
+    shared_slot_lock(lock)
+    var at = Int(slot[].raw_moved.unsafe_ptr()) if len(slot[].raw_moved) == n * d else 0
+    shared_slot_unlock(lock)
+    if at != 0:
+        return at
+    var rows = tree_rows_moved[not MEMBER_ROUTE_COLUMN_HOST](slot[].space, slot[].raw, n, d)
     shared_slot_lock(lock)
     if len(slot[].raw_moved) != n * d:
         swap(slot[].raw_moved, rows)
-        swap(slot[].space, space)
+    at = Int(slot[].raw_moved.unsafe_ptr())
     shared_slot_unlock(lock)
+    return at
 
 
 def _release_owned(slot: _Slot, call: _Call):
@@ -1126,10 +1177,14 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
     # distances are euclidean, and 'seuclidean', 'mahalanobis' and weighted 'minkowski' at p = 2 are the euclidean
     # distances of the rows moved by the metric's map (neighbors/metric_space.mojo), so the fit, and a tree word's
     # k-NN, read the MOVED rows (`fit_x`); the labels, the core distances and the probabilities are then the
-    # metric's. Moved on this library's column (cluster/rows_moved.mojo), once a fit. The rows as given are still
-    # what the centroids average and what the state keeps for its queries. No metric_params: one compare, and the
-    # fit reads the caller's X as before.
+    # metric's. Moved on this library's column (cluster/rows_moved.mojo), once a fit; on a GPU route the moved rows stay
+    # on the device in a slot OWNED HERE (`moved_slot`: the tree and the fit read its word, audit w997a), else they are
+    # the list `moved`. The rows as given are still what the centroids average and what the state keeps for its
+    # queries. The map is this fit's own (`space`) until the fit has answered: a fit refused before it changes the state
+    # leaves the last good fit's map with it. No metric_params: one compare, and the fit reads the caller's X as before.
     var moved = List[Float32]()
+    var moved_slot = HandedSlot()
+    var space = MetricSpace()
     var fit_x = call[].x.data
     if slot[].space.form != MSPACE_FORM_NONE:
         if len(o) > 11 and Int(o[11]) >= 2:
@@ -1137,10 +1192,13 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
                 + "metric='euclidean'; with metric_params the medoid is the row closest in the metric, which the "
                 + "centers step does not find. Pass store_centers='centroid' (the weighted mean, the same under "
                 + "every metric) or None")
+        space = slot[].space.copy()
         if n > 0:
-            metric_space_build(slot[].space, 2.0, d, call[].x.data)
-            moved = tree_rows_moved[not MEMBER_ROUTE_COLUMN_HOST](slot[].space, read_f32(call[].x.data, n * d), n, d)
-            fit_x = Int(moved.unsafe_ptr())
+            # (tested here: the move would name a non-finite row as one the parameters pushed out of range)
+            if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data), n * d):
+                admitted_finite_refuse(1, "HDBSCAN")
+            metric_space_build(space, 2.0, d, call[].x.data)
+            fit_x = _moved_word(call, space, call[].x.data, n, d, True, moved_slot, moved)
     var request = HdbscanFitRequest(VariantsSpan(fit_x, n * d), VariantsSpan(Int(labels.unsafe_ptr()), n),
         VariantsSpan(Int(core.unsafe_ptr()), n), VariantsSpan(Int(probs.unsafe_ptr()), n), options^)
     var plan = _fit_plan(slot, call, request)
@@ -1165,6 +1223,9 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
     plan.storage[0].give_knn(List[Float32](), 0)  # lane w749b: a tree word's distances were the fit's to read only
     _ = knn_slot^  # lane w997: the fit returned (its copy out of the slot ended at its own wait): the slot is freed
     _ = len(moved)  # lane w997: the moved rows, read by the fit through `fit_x`
+    _ = moved_slot^
+    if slot[].space.form != MSPACE_FORM_NONE:
+        swap(slot[].space, space)  # the map of the rows this state now holds
     if want_mst:
         # moved out of the fit's scratch into the state (no copy)
         swap(slot[].mst_from, plan.storage[0].mst_from)

@@ -13,7 +13,7 @@ Bounds and LinearConstraint are VALUES: the arrays minimize takes as `bounds` an
 THE REQUEST (optimize/search_request.mojo): each function states its words."""
 from std.math import ceildiv
 from checks.numerics import _nd_add, _nd_inf, _nd_mul, _nd_nan, _nd_sub
-from core.device_lent import LENT_INFINITE, LENT_NAN, device_view, lent_marks  # lane w922
+from core.device_lent import LENT_INFINITE, LENT_NAN, device_view, lent_marks, lent_words  # lane w922
 from core.fn_f5_shared import f5_addr, f5_count, f5_field, f5_lent, f5_mint, f5_singles, f5_text_field
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
@@ -29,11 +29,11 @@ from optimize.lsa_body import lsa_min, lsa_where_it_lies
 from optimize.row_answers import RowAnswers
 from optimize.qap_body import (
     AI_COUNT_HI, AI_COUNT_LO, AI_LEN, AI_SETTLED, AQ_FREE, AQ_LEN, AQ_MAXIMIZE, AQ_N, AQ_SEEDS, AQ_SEED_HI,
-    AQ_SEED_LO, QAP_STREAM, qap_gradient, qap_p, qap_rows, qap_state,
+    AQ_SEED_LO, QAP_SINKHORN_POLL, QAP_SINKHORN_ROUNDS, QAP_STREAM, qap_gradient, qap_p, qap_rows, qap_state,
 )
 from optimize.search_cells import (
-    SU_BOUNDED, SU_DIFFERENCE, SU_DIFFERENCE_BASE, SU_FQ_GRADIENT, SU_FQ_MOVE, SU_FQ_RANDOM, SU_FQ_SCORE,
-    SU_FQ_SPREAD, SU_FQ_STEP, SU_FQ_STEP_ROW, SU_FQ_STEP_SPREAD, SU_LINE, SU_ROSEN, SU_SLOPE, SU_TRF, SU_TRF_LSMR,
+    SU_BOUNDED, SU_DIFFERENCE, SU_DIFFERENCE_BASE, SU_FQ_GRADIENT, SU_FQ_MOVE, SU_FQ_RANDOM, SU_FQ_RANDOM_MEAN,
+    SU_FQ_RANDOM_ROWS, SU_FQ_SCORE, SU_FQ_SINK_COLS, SU_FQ_SINK_ROWS, SU_FQ_SINK_SETTLE, SU_FQ_SPREAD, SU_FQ_STEP, SU_FQ_STEP_ROW, SU_FQ_STEP_SPREAD, SU_LINE, SU_ROSEN, SU_SLOPE, SU_TRF, SU_TRF_LSMR,
     SU_TWO_OPT,
 )
 from optimize.search_request import (
@@ -383,21 +383,22 @@ def by_columns_kernel(src: PF, dst: PF, m: Int64, n: Int64, words: Int64):
 
 def _linear_lend[DEVICE: Bool](mut r: SearchRun[DEVICE], call: SearchCall, first: Int, m: Int, n: Int,
                                limits: List[Float32], parts: LentParts) raises:
-    """lsq_linear's arrays that lie on the device, into the run's block, whose word `first` A's columns start at: A by one
-    launch, then b and the bounds behind it; or, of a host A, b alone (`parts`). Queued; nothing for a host call."""
+    """lsq_linear's arrays into the run's block on a GPU, whose word `first` A's columns start at: A by one launch, then
+    b and the bounds behind it. A that lies on the device is read there; a host A goes up as the caller wrote it, one
+    transfer, and the same launch writes it by columns (lane w996: the CPU ordered a host A by columns before its
+    upload, `_by_columns`, which a CPU library still does for itself). Nothing for a CPU library but `parts`."""
     comptime if DEVICE:
-        if call.lent(0):
-            var words = m * n
-            var source = device_view[DType.float32](r.ctx[0], call.a[unsafe_offset=0], words)
-            r.ctx[0].enqueue_function[by_columns_kernel](source.unsafe_ptr(), r.a.at().unsafe_offset(first), Int64(m), Int64(n),
-                                                         Int64(words), grid_dim=(_grid(words), 1, 1),
-                                                         block_dim=(OPT_TPB, 1, 1))
-            _ = source^  # a view: the caller's words outlive the call
-            if call.lent(1):
-                r.a.lend(first + words, call.a[unsafe_offset=1], m)
-            else:
-                r.a.put(first + words, call.array(1))
-            r.a.put(first + words + m, limits)
+        var words = m * n
+        var source = lent_words[DType.float32](r.ctx[0], call.a[unsafe_offset=0], words, call.lent(0))
+        r.ctx[0].enqueue_function[by_columns_kernel](source.unsafe_ptr(), r.a.at().unsafe_offset(first), Int64(m), Int64(n),
+                                                     Int64(words), grid_dim=(_grid(words), 1, 1),
+                                                     block_dim=(OPT_TPB, 1, 1))
+        if call.lent(1):
+            r.a.lend(first + words, call.a[unsafe_offset=1], m)
+        else:
+            r.a.put(first + words, call.array(1))
+        r.a.put(first + words + m, limits)  # (waits: the launch above has read `source`)
+        _ = source^  # a view of the caller's device words, or the upload of its host ones: held past that wait
     r.lend(parts)
 
 
@@ -476,11 +477,11 @@ def lsq_linear_run[DEVICE: Bool](call: SearchCall) raises:
     if trf:
         a.append(Float32(call.f[unsafe_offset=1] if lsmr_kind == 2 else 0.01 * tol))
     # lane w922: an A on the device is written by columns there (`_linear_lend`), and what follows it goes up behind it; a b
-    # there is copied there
+    # there is copied there. Lane w996: in a GPU library a host A too (the block's words for it are the device's alone)
     var first = len(a)
     var parts = LentParts()
     var room = 0
-    if call.lent(0):
+    if DEVICE or call.lent(0):
         room = m * n + m + 2 * n
     else:
         a.resize(first + m * n, Float32(0))
@@ -635,26 +636,22 @@ def in_order_kernel(src: PF, order: PI, dst: PF, n_in: Int64, words: Int64):
 
 
 def _graph_there[DEVICE: Bool](mut r: SearchRun[DEVICE], call: SearchCall, k: Int, order: List[Int], n: Int) raises:
-    """Graph k (0 A, 1 B) of a call that was lent one of them, into its place in the run's block, its nodes in `order` (none:
-    as they are): one that lies on the device by one launch or copy there, a host one by an upload."""
+    """Graph k (0 A, 1 B) into its place in the run's block on a GPU, its nodes in `order` (none: as they are): one that
+    lies on the device is read there, a host one goes up as the caller wrote it, and one launch writes either in order
+    (lane w996: a host graph was put in order on the CPU first)."""
     comptime if DEVICE:
         var at = 1 + k * n * n
-        if not call.lent(k):
-            if len(order) == 0:
-                r.a.put(at, call.array(k))
-                return
-            var ordered = List[Float32](length=n * n, fill=Float32(0))
-            _in_order(call.array(k), order, n, ordered, 0)
-            r.a.put(at, ordered)
-            return
         if len(order) == 0:
-            r.a.lend(at, call.a[unsafe_offset=k], n * n)
+            if call.lent(k):
+                r.a.lend(at, call.a[unsafe_offset=k], n * n)
+            else:
+                r.a.put(at, call.array(k))
             return
         var nodes = List[Int32](capacity=n)
         for i in range(n):  # admission: the nodes
             nodes.append(Int32(order[i]))
         var held = _up_i32(r.ctx[0], nodes)
-        var source = device_view[DType.float32](r.ctx[0], call.a[unsafe_offset=k], n * n)
+        var source = lent_words[DType.float32](r.ctx[0], call.a[unsafe_offset=k], n * n, call.lent(k))
         r.ctx[0].enqueue_function[in_order_kernel](source.unsafe_ptr(), held.unsafe_ptr(), r.a.at().unsafe_offset(at), Int64(n),
                                                    Int64(n * n), grid_dim=(_grid(n * n), 1, 1),
                                                    block_dim=(OPT_TPB, 1, 1))
@@ -753,13 +750,17 @@ def assignment_run[DEVICE: Bool](call: SearchCall) raises:
             order_a.append(rest_a[k])
             order_b.append(rest_b[k])
         var u = n - seeds
-        var a = List[Float32](length=1 if there else 1 + 2 * n * n, fill=Float32(tol))
-        if not there:
+        # lane w996: a GPU library puts the graphs in order on the device whether they lie there or come up as the caller
+        # wrote them (`_graph_there`): the CPU ordered host graphs before their upload (`_in_order`, which a CPU library
+        # still does for itself)
+        var ordered_there = DEVICE or there
+        var a = List[Float32](length=1 if ordered_there else 1 + 2 * n * n, fill=Float32(tol))
+        if not ordered_there:
             _in_order(call.array(0), order_a, n, a, 1)
             _in_order(call.array(1), order_b, n, a, 1 + n * n)
         var r = SearchRun[DEVICE](a^, _qap_words(n, seeds, maximize, seed, List[Int]()), qap_state(n, u), 2 * u, n * n, n,
-                                  2 * n * n if there else 0)
-        if there:
+                                  2 * n * n if ordered_there else 0)
+        if ordered_there:
             _graph_there(r, call, 0, order_a, n)
             _graph_there(r, call, 1, order_b, n)
         _start_matrix(r, call, n, u)
@@ -852,7 +853,17 @@ def _start_matrix[DEVICE: Bool](r: SearchRun[DEVICE], call: SearchCall, n: Int, 
                 raise Error("ValueError: `P0` matrix must be doubly stochastic")
         r.write(qap_p(n), P)
     elif call.q[unsafe_offset=S_OWN] == 1:
-        r.run[SU_FQ_RANDOM](1)
+        # lane w996: the randomized start in units (optimize/qap_body.mojo `fq_random_unit`'s note): was one unit, one
+        # device thread for a thousand scalings of the u x u matrix
+        r.run[SU_FQ_RANDOM]((u * u + 3) // 4)
+        r.run[SU_FQ_RANDOM_ROWS](u)
+        for round in range(QAP_SINKHORN_ROUNDS):  # driver-loop: over the scalings (each reads the last)
+            r.run[SU_FQ_SINK_COLS](u, u)
+            r.run[SU_FQ_SINK_ROWS](u, u)
+            r.run[SU_FQ_SINK_SETTLE](1, u)
+            if (round + 1) % QAP_SINKHORN_POLL == 0 and r.words(AI_SETTLED, 1)[0] != Float32(0):
+                break
+        r.run[SU_FQ_RANDOM_MEAN](u * u)
     else:
         r.write(qap_p(n), List[Float32](length=u * u, fill=Float32(1) / Float32(u)))
 

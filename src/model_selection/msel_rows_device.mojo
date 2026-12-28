@@ -2,8 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROW STEPS OF THE META-ESTIMATORS on a GPU column (model_selection/msel_entry_table.mojo layout V5): the kernels of
 MH_PLACE_I32, MH_ROWS_WHERE_I32, MH_SELF_ROUND, MH_F64_COLUMN, MH_PLACE_W64, MH_PAIR_ROWS, MH_ROWS_EQUAL and
-MH_CLASS_COUNTS_I32. The host column is model_selection/msel_rows_host.mojo, whose words `self_order_key` and `self_row_taken` judge a row
-here too: integer compares, the same picks on every column.
+MH_CLASS_COUNTS_I32, and layout V6's MH_TAKE_LENT (on the session's queue). The host column is
+model_selection/msel_rows_host.mojo, whose words `self_order_key` and `self_row_taken` judge a row here too: integer
+compares, the same picks on every column.
 
 Every kernel is one pass over the rows. Counts add with Int32 atomics (exact in any order, below 2^31 rows); a row's words
 are written by the one thread that reads it. The largest probabilities of a round are found without a sort: the cut is
@@ -14,11 +15,14 @@ No state.
 from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.device_lent import answer_words, device_view, lent_words
 from core.device_zero import enqueue_fill
+from core.session_context import sequence_ctx
 from core.fast_radix_sort import frs_exclusive_scan, frs_scan_blocks
 from core.stable_radix_sort import (
     key_bits_for, stable_radix_counts_len, stable_radix_bsum_len, stable_radix_sort_pairs_u32,
 )
+from model_selection.msel_device import _take_words_kernel  # the fold store's take: one kernel
 from model_selection.msel_rows_host import (
     SELF_KEY_LAST, SELF_SIGN, MSEL_ROWS_CODE_WORDS, self_order_key, self_key_word, self_row_taken,
     msel_rows_check, msel_place_check, msel_self_round_check, msel_f64_column_check,
@@ -680,3 +684,33 @@ def device_class_counts(ctx: DeviceContext, codes: Int, index: Int, counts: Int,
     if bad:
         raise Error(String(MSEL_ROWS_DIMS_WORDS))
     return none
+
+
+# ------------------------------------------------------------ MH_TAKE_LENT
+
+
+def device_take_lent(src: Int, index: Int, dst: Int, n: Int, words: Int, m: Int, stays: Bool) raises:
+    """Rows index[0 .. m) of the `n` rows of `words` 4-byte words lent at device `src`, on the session's queue (where a
+    lent array was written: core/device_lent.mojo), copied as they are into the answer at `dst`, device memory that stays,
+    or the host's: the row numbers up, one launch, one wait. A row number outside the array is refused."""
+    if src == 0 or index == 0 or dst == 0 or n < 1 or words < 1 or m < 1:
+        raise Error(String(MSEL_ROWS_DIMS_WORDS))
+    var ctx = sequence_ctx()
+    var d_src = device_view[DType.uint32](ctx, src, n * words)
+    var d_index = lent_words[DType.int64](ctx, index, m, False)
+    var d_dst = answer_words[DType.uint32](ctx, dst, m * words, stays)
+    var d_status = ctx.enqueue_create_buffer[DType.int32](2)
+    enqueue_fill(ctx, d_status, Int32(0))
+    ctx.enqueue_function[_take_words_kernel](
+        d_src.unsafe_ptr(), Int64(n), Int64(words), d_index.unsafe_ptr(), Int64(m), d_dst.unsafe_ptr(),
+        d_status.unsafe_ptr(), grid_dim=_grid(m * words), block_dim=ROWS_TPB,
+    )
+    if not stays:
+        ctx.enqueue_copy(dst_ptr=_U32(unsafe_from_address=dst), src_buf=d_dst)
+    var bad = _word(ctx, d_status, 0) != 0  # (the queue's one wait)
+    _ = d_src^  # views and buffers, read by the launch above
+    _ = d_index^
+    _ = d_dst^
+    _ = d_status^
+    if bad:
+        raise Error(String(MSEL_ROWS_DIMS_WORDS))

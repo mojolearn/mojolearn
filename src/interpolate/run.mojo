@@ -105,6 +105,14 @@ struct InterpRun[DEVICE: Bool](Movable):
         self.old_places.append(fresh^)
         self.places.append(values^)
 
+    def lay_places_of(mut self, places: StWords[DType.int32, Self.DEVICE], first: Int, count: Int) raises:
+        """`lay_places` of `count` of another run's or search's places, from the `first` on, copied on this column; the caller
+        names `places` after the run's end."""
+        var fresh = StWords[DType.int32, Self.DEVICE](count, 0, False)
+        fresh.load_from(Int(places.at().unsafe_offset(first)), count, 0, Self.DEVICE)
+        swap(self.mp, fresh)
+        self.old_places.append(fresh^)
+
     def room_for_places(mut self, count: Int) raises:
         """Room for `count` places mp, which the next launch writes."""
         var fresh = StWords[DType.int32, Self.DEVICE](count, 0, False)

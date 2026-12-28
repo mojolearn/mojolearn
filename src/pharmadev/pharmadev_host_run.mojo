@@ -13,7 +13,10 @@ from pkpd.pkpd_dispatch import pk_word, pk_real, pk_fptr, pk_iptr
 from pharmadev.units import pd_nca_unit, pd_drc_unit, pd_pbpk_unit
 from pharmadev.codes import PB_N, PB_PRM
 from pharmadev.pharmadev_dispatch import pd_pbpk_options
-from pkpd.codes import PK_MMAX, PK_ROUTE_IV, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF
+from pkpd.codes import (
+    PK_MMAX, PK_ROUTE_IV, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_REC_F, PK_REC_I,
+)
+from pkpd.records import pk_pack_records
 from pkpd.engine import pk_engine_words
 from pharmadev.drc_bodies import pd_drc_ws_words
 from pharmadev.be_bodies import pd_be_run
@@ -117,8 +120,12 @@ def _pbpk_host[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
     var words = PB_PRM + pk_engine_words(METHOD, PK_ROUTE_IV, PB_N)
     var ws_list = List[Float32](length=subjects * words, fill=Float32(0))
     var piv_list = List[Int32](length=subjects * PK_MMAX, fill=Int32(0))
-    var rf = pk_fptr(pk_word(aa, 0))
-    var ri = pk_iptr(pk_word(aa, 1))
+    # the records, laid out from the caller's columns (pkpd/records.mojo)
+    var rf_list = List[Float32](length=rows * PK_REC_F, fill=Float32(0))
+    var ri_list = List[Int32](length=rows * PK_REC_I, fill=Int32(0))
+    var rf = rf_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var ri = ri_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    pk_pack_records(pk_word(aa, 0), pk_word(aa, 1), rf, ri, rows)
     var off = pk_iptr(pk_word(aa, 2))
     var phys = pk_fptr(pk_word(aa, 3))
     var dmod = pk_fptr(pk_word(aa, 4))
@@ -139,6 +146,8 @@ def _pbpk_host[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
                 _sabotage(dst, Int(off[unsafe_offset=s]) * PB_N)   # the subject's first amount word
 
     host_parallelize(task, tasks, 131072 * rows)
+    _ = rf_list^
+    _ = ri_list^
     _ = ws_list^
     _ = piv_list^
 

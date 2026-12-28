@@ -18,12 +18,12 @@ ROUTE SLOTS (filled by providers/python/member_mlp_boundary_door.mojo):
   * `second`: the output-helper entry (the Glorot draws, the p > 0.5
     threshold, the row argmax, the curve minimum), the image the door's
     helpers run on; `word` = its workspace address, as above.
-  * `third` (`has_third`): the R^2 entry of the metrics image of the route's
-    device (regressor score). Without it a score is refused in words.
+  (a regressor's score is core/seam_metrics.mojo's one R^2 body, no entry of
+  the route.)
 
 MEMBER_OP_NEW parameters (Float64 words, `21 + H` of them):
   [0] kind (0 MLPRegressor, 1 MLPClassifier); [1] activation (0 identity,
-  1 logistic, 2 tanh, 3 relu); [2] solver (0 adam, 1 sgd); [3] learning_rate
+  1 logistic, 2 tanh, 3 relu); [2] solver (0 adam, 1 sgd, 2 lbfgs); [3] learning_rate
   (0 constant, 1 invscaling, 2 adaptive); [4] learning_rate_init; [5] beta_1;
   [6] beta_2; [7] epsilon; [8] momentum; [9] power_t; [10] alpha; [11] tol;
   [12] nesterovs_momentum (0 / 1); [13] shuffle (0 / 1); [14] batch_size
@@ -66,8 +66,18 @@ its epochs by the device permutation in every build.
 VIEWS: X dense row-major host float32. Regressor: y host float32, rows x
 outputs (multi-output allowed). Classifier: y host int32 class codes
 0 .. classes-1 (rows x 1) and `call.classes` >= 2 at fit; predict writes int32
-codes (rows x 1), predict_proba float32 rows x classes. No sample weights at
-fit (no MEMBER_CAN_SAMPLE_WEIGHT): a given weight is refused. Score: the
+codes (rows x 1), predict_proba float32 rows x classes. SAMPLE WEIGHTS (lane w987): `call.weights` of a FIT or a
+PARTIAL_FIT, one finite float32 a row, by scikit-learn's rules (sequence/mlp.mojo, the section of that name), in every
+operand format and solver. LOSS: FIT option word 3 (the regressor's 'poisson': an exponential output, SCALARS[4] 5).
+WARM START (FIT option word 2; a fitted state): scikit-learn's, the fit starts from the fitted weights, and t_,
+loss_curve_, best_loss_, validation_scores_ and the count of epochs without improvement go on, with a NEW optimizer
+(no moments, the first rate); n_iter_ is this fit's own. Ours: the shuffle goes on too (the epochs' orders are those of
+one longer fit; scikit-learn starts an integer random_state's stream again at every fit, so its warm fits after the first
+repeat one another's orders). So with solver='sgd', momentum 0 and a constant rate two fits of k epochs are one of 2 k,
+bit for bit, in every operand format. Another network shape is refused; other classes are refused by the core
+(core/member_partial_classes.mojo `member_warm_same_classes`). SOLVER 2, 'lbfgs' (sequence/mlp_lbfgs.mojo), in every
+operand format whose gradient can carry it (training/mlp_lbfgs_formats.mojo): option word 4 is max_fun; no checkpoint, so a
+partial_fit is refused and a warm start takes the weights only; the curve is the loss after each iteration; early_stopping has no effect, as in scikit-learn. Score: the
 regressor's R^2 of one output column, weighted when `call.weights` is given
 (host float32, one per row); the classifier publishes no score (its accuracy
 runs on the metrics owner, not split from Python): the caller predicts and
@@ -163,15 +173,15 @@ from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.seed_none import seed_of_none, SEED_NONE_MODEL
 from core.device_route import DeviceRoute
-from metrics.metrics_entry_table import MR_R2, MR_R2_WEIGHTED
-from core.native_descriptor_call import native_descriptor_call
+from core.host_finite_scan import host_all_finite_f64
+from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 body, float64
 from core.member_abi import (
     MEMBER_GIL_FREE,
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_SCORE, MEMBER_CAN_WEIGHTED_SCORE,
-    MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_MULTI_OUTPUT,
+    MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_MULTI_OUTPUT,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
     MEMBER_OP_PARTIAL_FIT, MEMBER_FIT_CHECKPOINT, MEMBER_I64,
@@ -196,6 +206,7 @@ from core.seq_member_rows import SeqRows, seq_rows_route, seq_rows_open, seq_row
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
 from core.member_device_io import MemberHanded, member_handoff_route
 from training.mlp_admit import mlp_admit_fit, mlp_admit_classes
+from training.mlp_lbfgs_formats import lbfgs_format_refusal, lbfgs_takes_format
 # w520-s2 (scikit-learn's MLPClassifier.predict_log_proba): the schema's query MLP_QUERY_LOG_PROBA on PREDICT_PROBA
 from core.member_abi import MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS
 from core.member_history import fit_option, history_asked
@@ -209,9 +220,9 @@ from sequence.seam_operand_model import operand_format_entry_mlp_model
 # binary64 throughout), and a WIDE state's host words: the two conversions, and the float64 forms of the host bodies the
 # float32 path reaches through its output-helper entry (the same functions, their float64 code)
 from core.operand_formats import OPERAND_FORMAT_LAST, operand_format_refusal, operand_format_wide
-from sequence.mlp_f64_words import f64_words_narrow, f64_words_widen
+from sequence.mlp_f64_words import f64_words_widen
 from core.host_helpers_impl import argmax_rows_f64
-from core.hotpath_impl import HP_F64, HP_MIN, reduce_stat
+from core.hotpath_impl import HP_F32, HP_F64, HP_MAX, HP_MIN, reduce_stat
 from core.hotpath_impl_rows import threshold_labels_i64
 
 #: The schema query of MLPClassifier.predict_log_proba (core/schema/mlp.json "query": 1): PREDICT_PROBA with
@@ -222,6 +233,15 @@ comptime MLP_QUERY_LOG_PROBA = 1
 # {"fit_option": 0 / 1}), read once per fit
 comptime MLP_FIT_OPTION_EARLY = 0
 comptime MLP_FIT_OPTION_VAL_FRACTION = 1
+# lane w987: warm_start (0 / 1), the regressor's loss (0 'squared_error', 1 'poisson') and max_fun, solver='lbfgs''s cap
+# on loss evaluations (0, a caller that sends no options: scikit-learn's default)
+comptime MLP_FIT_OPTION_WARM = 2
+comptime MLP_FIT_OPTION_LOSS = 3
+comptime MLP_FIT_OPTION_MAX_FUN = 4
+comptime MLP_MAX_FUN_DEFAULT = 15000
+#: the solver word of 'lbfgs' (sequence/mlp_fit.mojo SOLVER_LBFGS), whose fit has no epoch, no optimizer state and no
+#: checkpoint (sequence/mlp_lbfgs.mojo)
+comptime MLP_SOLVER_LBFGS = 2
 
 #: The operand format's word (core/schema/mlp.json `operand_format` "spellings"; module note): the number format of the
 #: operands of the layer products, a word of core/operand_formats.mojo's table (0 .. OPERAND_FORMAT_LAST; lane w972: the
@@ -558,6 +578,34 @@ def _held_out_order(rows: Int, n_val: Int, codes: Int, classes: Int, seed: Int) 
     return words^
 
 
+def _lowest_loss(slot: _SlotP, route: DeviceRoute) raises -> Float64:
+    """The lowest loss of a fitted state so far (best_loss_), once a continued fit: SCALARS[2], or, for an early-stopped
+    state, whose SCALARS[2] is its best validation SCORE, the minimum of its history ("the minimum loss reached by the
+    solver throughout fitting"), of its last curve when it holds no history."""
+    if len(slot[].val_scores) == 0:
+        return slot[].scalars[2]
+    if slot[].wide:
+        if len(slot[].wide_history) > 0:
+            return _curve_min(slot, route, Int(slot[].wide_history.unsafe_ptr()), len(slot[].wide_history))
+        return _curve_min(slot, route, Int(slot[].wide_curve.unsafe_ptr()), len(slot[].wide_curve))
+    if len(slot[].history) > 0:
+        return _curve_min(slot, route, Int(slot[].history.unsafe_ptr()), len(slot[].history))
+    return _curve_min(slot, route, Int(slot[].curve.unsafe_ptr()), len(slot[].curve))
+
+
+def _warm_text(estimator: String, what: String, fitted: List[Int], given: List[Int]) -> String:
+    """The refusal of a warm start whose network is not the fitted one's (refusal text only)."""
+    var before = String("")
+    for l in range(len(fitted)):  # small-loop(the layers, once per refusal)
+        before += (", " if l > 0 else "") + String(fitted[l])
+    var after = String("")
+    for l in range(len(given)):  # small-loop(the layers, once per refusal)
+        after += (", " if l > 0 else "") + String(given[l])
+    return ("ValueError: " + estimator + " warm_start=True goes on from the fitted weights, so the features, the hidden "
+        + "layers and the outputs must be the previous fit's: its " + what + " is (" + before + "), this fit's is ("
+        + after + "); fit with warm_start=False to start anew")
+
+
 def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     """FIT (`partial` False) and PARTIAL_FIT (True). PARTIAL_FIT is answered
     under MEMBER_FIT_CHECKPOINT only (the public class's partial_fit, the
@@ -579,6 +627,9 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var early = history_asked(call, MLP_FIT_OPTION_EARLY)
     if early and partial:
         raise Error("ValueError: partial_fit does not support early_stopping=True")
+    # WARM START (module note; lane w987): this fit goes on from the state's weights and counters
+    var warm = not partial and slot[].fitted and history_asked(call, MLP_FIT_OPTION_WARM)
+    var poisson = not slot[].classifier and fit_option(call, MLP_FIT_OPTION_LOSS) != 0.0
     if partial and call[].params and (call[].flags & MEMBER_FIT_OPTIONS) == 0:
         var renewed = List[Float64]()
         var hidden_now = List[Int]()
@@ -596,11 +647,13 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         slot[].hidden = hidden_now^
     if call[].fit_output != 0:
         member_unsupported(estimator, call[].fit_output)
-    if call[].weights.rows > 0:
-        # w520-s2: scikit-learn's fit(X, y, sample_weight=None) takes the keyword (core/schema/mlp.json); the training
-        # kernels weigh every row alike, so a given weight vector is refused by name, never ignored
-        raise Error("NotImplementedError: mojolearn " + estimator + ": sample_weight is not implemented: the "
-            + "training weighs every row alike; fit without it (repeat a row to give it more weight)")
+    if slot[].words[2] == Float64(MLP_SOLVER_LBFGS):
+        if partial:
+            # scikit-learn's `_check_solver`, its words
+            raise Error("AttributeError: partial_fit is only available for stochastic optimizers. lbfgs is not stochastic.")
+        var word = _operand_word(slot)
+        if not lbfgs_takes_format(word):
+            raise Error(lbfgs_format_refusal(estimator, word))
     _dense(call[].x, MEMBER_F32, "X", estimator)
     var rows = seq_rows_count(call)
     var d = call[].x.cols
@@ -608,6 +661,26 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     # (bindings/member_mlp_boundary_door.mojo:639-640), so a C / R / Mojo caller gets the door's words; the
     # Python door checks first (same text). Was "X and y have different numbers of rows" (rows only).
     mlp_admit_fit(call[].x.rows, d, call[].y.rows, call[].y.cols)
+    # SAMPLE WEIGHTS (module note): one finite float32 a row of X, checked once a fit; under a row index the fold's, taken
+    # beside its targets
+    var weighted = call[].weights.rows > 0
+    var w_fold = List[Int32]()
+    var weights_at = 0
+    if weighted:
+        _dense(call[].weights, MEMBER_F32, "sample_weight", estimator)
+        var given = call[].weights.rows * call[].weights.cols
+        if given != call[].x.rows:
+            raise Error("ValueError: sample_weight.shape == (" + String(given) + ",), expected ("
+                + String(call[].x.rows) + ",)!")
+        xseq_run_vector_finite(call[].weights.data, given, "sample_weight")
+        if (reduce_stat(call[].weights.data, HP_F32, given, HP_MIN).f == 0.0
+                and reduce_stat(call[].weights.data, HP_F32, given, HP_MAX).f == 0.0):
+            # scikit-learn's `_check_sample_weight`, its words (the second pass runs for a least weight of 0 only)
+            raise Error("ValueError: Sample weights must contain at least one non-zero number.")
+        weights_at = call[].weights.data
+        if call[].row_index.rows > 0:
+            w_fold = seq_rows_target(call, MemberMatrix(call[].weights.data, given, 1), 1)
+            weights_at = Int(w_fold.unsafe_ptr())
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var o: Int
     var n_out: Int
@@ -633,14 +706,26 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         _dense(call[].y, MEMBER_F32, "y", estimator)
         o = call[].y.cols
         n_out = 0
-        out_act = 0
-        loss_code = 0
+        # loss='poisson': the output's exponential and the Poisson loss (sequence/mlp.mojo ACT_EXP, LOSS_POISSON)
+        out_act = 5 if poisson else 0
+        loss_code = 3 if poisson else 0
     var sizes = xseq_run_mlp_sizes(d, slot[].hidden, o)
     var total = xseq_run_mlp_param_count(sizes)
     var solver = Int(w[unsafe_offset=2])
     var activation = Int(w[unsafe_offset=1])
     var continuing = partial and slot[].fitted
     var max_iter = 1 if partial else Int(w[unsafe_offset=15])
+    var lbfgs = solver == MLP_SOLVER_LBFGS
+    # an 'lbfgs' fit has no epochs to stop early (scikit-learn: "only effective when solver='sgd' or 'adam'") and keeps
+    # no optimizer checkpoint: its fit loop's record only
+    if lbfgs:
+        early = False
+    var asked_keep = keep
+    if lbfgs:
+        keep = False
+    # the counters, the losses and the shuffle a warm start goes on from: the state's own checkpoint, when it holds one
+    var resumed_warm = (warm and keep and slot[].checkpoint and len(slot[].progress) == MLP_PROGRESS_WORDS
+                        and len(slot[].history) + len(slot[].wide_history) > 0)
     var moments_count = total * (2 if solver == 0 else 1)
     # A WIDE STATE (module note): read once a fit; every real block below is then float64 words
     var wide = slot[].wide
@@ -650,6 +735,8 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var want_order = keep and route.mode == 0 and w[unsafe_offset=13] != 0.0 and not wide
     var progress = List[Int64](length=MLP_PROGRESS_WORDS if keep else 0, fill=Int64(0))
     var progress_at = Int(progress.unsafe_ptr()) if keep else 0
+    # the record in those words, one view a fit (read and written with `keep` only)
+    var resumed = MutPointer[MLPProgress, MutUntrackedOrigin](unsafe_from_address=progress_at)
     var previous_moments = 0
     var previous_order = 0
     var prior_best = 0.0
@@ -679,7 +766,6 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         var own_at = Int(slot[].wide_moments.unsafe_ptr()) if wide else Int(slot[].moments.unsafe_ptr())
         previous_moments = slot[].prior_moments if lent else own_at
         unsafe_memcpy(dest=progress.unsafe_ptr(), src=slot[].progress.unsafe_ptr(), count=MLP_PROGRESS_WORDS)
-        var resumed = MutPointer[MLPProgress, MutUntrackedOrigin](unsafe_from_address=progress_at)
         # The counters the public fit wrote from this same checkpoint, and the
         # caller's loss history length (`call.block`), checked here, after the
         # layout and vector checks, the old door's order (audit A7, wave 5).
@@ -691,7 +777,11 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         var history_len = len(slot[].wide_history) if wide else len(slot[].history)
         var curve_len = len(slot[].wide_curve) if wide else len(slot[].curve)
         var losses = history_len if history_len > 0 else (call[].block if call[].block > 0 else curve_len)
-        resumed[].check_resume(rows, Int(slot[].scalars[0]), Int(slot[].scalars[3]), losses)
+        # (after a warm fit n_iter_ is that fit's own epochs, fewer than the checkpoint's: it is held to be one of them)
+        var reported = Int(slot[].scalars[0])
+        if reported >= 1 and reported < Int(resumed[].epochs):
+            reported = Int(resumed[].epochs)
+        resumed[].check_resume(rows, reported, Int(slot[].scalars[3]), losses)
         shuffle_seed = Int(resumed[].seed)
         if want_order:
             var lent_order = slot[].prior_order != 0
@@ -700,18 +790,31 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
             if order_count == rows and order_at != 0:
                 xseq_run_mlp_check_order(order_at, rows)
                 previous_order = order_at
-        prior_best = slot[].scalars[2]
-        if len(slot[].val_scores) > 0:
-            # an early-stopped state's SCALARS[2] is its best validation SCORE: its lowest loss is its history's
-            # (best_loss_, "the minimum loss reached by the solver throughout fitting"), read once, at the first
-            # partial_fit after such a fit
-            if wide:
-                prior_best = _curve_min(slot, route, Int(slot[].wide_history.unsafe_ptr()), history_len) if (
-                    history_len > 0) else _curve_min(slot, route, Int(slot[].wide_curve.unsafe_ptr()), curve_len)
-            else:
-                prior_best = xseq_run_curve_min(_output_entry(route), Int(slot[].history.unsafe_ptr()),
-                    len(slot[].history)) if len(slot[].history) > 0 else xseq_run_curve_min(_output_entry(route),
-                    Int(slot[].curve.unsafe_ptr()), len(slot[].curve))
+        prior_best = _lowest_loss(slot, route)
+    elif warm:
+        # WARM START (module note; scikit-learn's `_fit` with warm_start: its weights, t_, loss_curve_, best_loss_ and the
+        # epochs without improvement go on; the optimizer is a new one). The layout is the fitted one's or the refusal.
+        if len(slot[].sizes) != len(sizes) or slot[].sizes[0] != d:
+            raise Error(_warm_text(estimator, "network shape", slot[].sizes, sizes))
+        for l in range(1, len(sizes)):  # driver-loop: over layer widths
+            if slot[].sizes[l] != sizes[l]:
+                raise Error(_warm_text(estimator, "network shape", slot[].sizes, sizes))
+        if resumed_warm:
+            unsafe_memcpy(dest=progress.unsafe_ptr(), src=slot[].progress.unsafe_ptr(), count=MLP_PROGRESS_WORDS)
+            resumed[].rate = w[unsafe_offset=4]
+            resumed[].updates = 0.0
+            shuffle_seed = Int(resumed[].seed)
+            if want_order and len(slot[].order) == rows and not early:
+                previous_order = Int(slot[].order.unsafe_ptr())
+            prior_best = _lowest_loss(slot, route)
+        else:
+            # after an 'lbfgs' fit, or a fit that kept no checkpoint: the weights alone go on, the counters start anew
+            var seed = _entropy_seed() if w[unsafe_offset=20] != 0.0 else (
+                UInt64(Int(w[unsafe_offset=17])) | (UInt64(Int(w[unsafe_offset=18])) << 32))
+            shuffle_seed = Int(xseq_stream_child_seed(seed, total) % UInt64(2147483647))
+            if keep:
+                resumed[] = MLPProgress(
+                    0, 0, 0, Int64(shuffle_seed), UInt64(shuffle_seed), 0, 0, 0, 0)
     else:
         slot[].params = List[Float32](length=total, fill=0.0)
         # The estimator's seeded stream: Glorot-uniform per layer straight
@@ -734,8 +837,8 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
             slot[].params = List[Float32]()
         shuffle_seed = Int(xseq_stream_child_seed(seed, offset) % UInt64(2147483647))
         if keep:
-            MutPointer[MLPProgress, MutUntrackedOrigin](unsafe_from_address=progress_at)[] = MLPProgress(
-                0, 0, 0, Int64(shuffle_seed), UInt64(shuffle_seed), 0, 1, 1, 0)
+            resumed[] = MLPProgress(
+                0, 0, 0, Int64(shuffle_seed), UInt64(shuffle_seed), 0, 0, 0, 0)
     slot[].fitted = False
     slot[].token = 0
     var base = _params_at(slot)
@@ -747,11 +850,21 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var wide_moments = List[Float64](length=moments_count if (keep and wide) else 0, fill=0.0)
     var curve_at = Int(wide_curve.unsafe_ptr()) if wide else Int(curve.unsafe_ptr())
     var moments_at = Int(wide_moments.unsafe_ptr()) if wide else Int(moments.unsafe_ptr())
-    var loop = fit_loop_words() if keep else List[Int64]()
+    var loop = fit_loop_words() if asked_keep else List[Int64]()
     var n_val = holdout_count(fit_option(call, MLP_FIT_OPTION_VAL_FRACTION), rows) if early else 0
     var trained = max(rows - n_val, 1)  # the rows an epoch visits (an empty training part is refused below)
     var order = List[Float32](length=trained if want_order else 0, fill=0.0)
     var scores = List[Float64](length=max_iter if early else 0, fill=0.0)
+    # an early-stopping warm start goes on from the scores so far: the best of them is handed in the first score's word
+    # (sequence/mlp_fit.mojo `mlp_fit_step`, A CONTINUED FIT), and validation_scores_ is all of them
+    var scores_before = List[Float64]()
+    var best_before = -inf[DType.float64]()
+    if early and resumed_warm and len(slot[].val_scores) > 0:
+        best_before = slot[].scalars[2]
+        scores_before = slot[].val_scores.copy()
+    if early:
+        scores[0] = best_before
+    var samples_before = slot[].scalars[3] if warm else 0.0  # t_ goes on in a warm start
     var batch = min(200, trained) if w[unsafe_offset=14] == 0.0 else max(1, min(Int(w[unsafe_offset=14]), trained))
     var request = XseqMlpFitRequest(rows, d, o, activation, out_act, loss_code, solver, Int(w[unsafe_offset=3]),
         w[unsafe_offset=12] != 0.0, batch, max_iter, w[unsafe_offset=13] != 0.0, shuffle_seed, Int(w[unsafe_offset=16]), slot[].hidden.copy(), n_out)
@@ -769,40 +882,51 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
             n_iter = xseq_run_mlp_fit(model, request, floats, held.x, held.y, base,
                 curve_at, Int(loop.unsafe_ptr()) if keep else 0, progress_at, 0,
                 moments_at if keep else 0, 0, Int(order.unsafe_ptr()) if want_order else 0,
-                n_val=n_val, val_order=Int(words.unsafe_ptr()), val_scores=Int(scores.unsafe_ptr()))
+                n_val=n_val, val_order=Int(words.unsafe_ptr()), val_scores=Int(scores.unsafe_ptr()), weights=weights_at)
             _ = len(words)  # the order words live past the run
+        elif lbfgs:
+            var cap = Int(fit_option(call, MLP_FIT_OPTION_MAX_FUN))
+            n_iter = xseq_run_mlp_fit(model, request, floats, held.x, held.y, base,
+                curve_at, Int(loop.unsafe_ptr()) if asked_keep else 0, weights=weights_at,
+                max_fun=cap if cap > 0 else MLP_MAX_FUN_DEFAULT)
         elif keep:
             n_iter = xseq_run_mlp_fit(model, request, floats, held.x, held.y, base,
                 curve_at, Int(loop.unsafe_ptr()), progress_at, previous_moments,
-                moments_at, previous_order, Int(order.unsafe_ptr()) if want_order else 0)
+                moments_at, previous_order, Int(order.unsafe_ptr()) if want_order else 0, weights=weights_at)
         else:
             n_iter = xseq_run_mlp_fit(model, request, floats, held.x, held.y, base,
-                curve_at)
+                curve_at, weights=weights_at)
     finally:
         seq_rows_close(call, held)
     _ = held^  # the gathered words live past the run
-    if n_iter == 0:
+    _ = len(w_fold)  # and the fold's weights
+    if n_iter == 0 and not lbfgs:
         raise Error("IndexError: list index out of range")
+    # the losses this call wrote: one an epoch or iteration; the start's own when 'lbfgs' took no step from it
+    var written = max(n_iter, 1)
     var best: Float64
     if early:
         # SCALARS[2] of an early-stopped state is its best validation score (best_loss_ is None, as scikit-learn's)
-        best = -inf[DType.float64]()
+        best = best_before
         scores.resize(n_iter, 0.0)
         for i in range(n_iter):  # small-loop(the epochs run, once per fit)
             if scores[i] > best:
                 best = scores[i]
+        if len(scores_before) > 0:
+            scores_before.extend(scores.copy())
+            swap(scores, scores_before)
     else:
-        best = _curve_min(slot, route, curve_at, n_iter)
+        best = _curve_min(slot, route, curve_at, written)
     slot[].val_scores = scores^
-    if continuing:
+    if continuing or (resumed_warm and not early):
         best = best if best < prior_best else prior_best
     slot[].scalars = List[Float64](length=_SCALAR_WORDS, fill=0.0)
     if wide:
-        wide_curve.resize(n_iter, 0.0)
-        slot[].scalars[1] = wide_curve[n_iter - 1]
+        wide_curve.resize(written, 0.0)
+        slot[].scalars[1] = wide_curve[written - 1]
     else:
-        curve.resize(n_iter, 0.0)
-        slot[].scalars[1] = Float64(curve[n_iter - 1])
+        curve.resize(written, 0.0)
+        slot[].scalars[1] = Float64(curve[written - 1])
     slot[].scalars[2] = best
     slot[].scalars[4] = Float64(out_act)
     slot[].scalars[5] = Float64(o)
@@ -814,14 +938,17 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     # continued WITHOUT its own history (the door's per-call import, whose list is the history: `call.block`) keeps
     # none (lane AUDIT-P3-M-MLPSEQ: it started a one-word history beside counters of n epochs, which the next
     # continued call's counters check would refuse; the export of block +9 falls back to this call's curve).
+    # A warm start that goes on from the state's counters appends its epochs' losses the same way (scikit-learn's
+    # loss_curve_ does).
+    var appending = continuing or resumed_warm
     if wide:
-        if continuing and len(slot[].wide_history) > 0:
-            for i in range(n_iter):  # small-loop(this call's epochs: one for a partial_fit)
+        if appending and len(slot[].wide_history) > 0:
+            for i in range(written):  # small-loop(this call's epochs: one for a partial_fit)
                 slot[].wide_history.append(wide_curve[i])
         elif not continuing:
             slot[].wide_history = wide_curve.copy()
-    elif continuing and len(slot[].history) > 0:
-        for i in range(n_iter):  # small-loop(this call's epochs: one for a partial_fit)
+    elif appending and len(slot[].history) > 0:
+        for i in range(written):  # small-loop(this call's epochs: one for a partial_fit)
             slot[].history.append(curve[i])
     elif not continuing:
         slot[].history = curve.copy()
@@ -829,9 +956,9 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         # n_iter_ and t_ are the checkpoint's counters, as the door wrote
         # them; the curve block holds this call's losses (the caller appends
         # a continued call's loss to its history).
-        var done = MutPointer[MLPProgress, MutUntrackedOrigin](unsafe_from_address=progress_at)
-        slot[].scalars[0] = Float64(Int(done[].epochs))
-        slot[].scalars[3] = Float64(Int(done[].samples))
+        # (a warm start's n_iter_ is this fit's own epochs, scikit-learn's rule; t_ and the losses are every fit's)
+        slot[].scalars[0] = Float64(n_iter) if warm else Float64(Int(resumed[].epochs))
+        slot[].scalars[3] = Float64(Int(resumed[].samples))
         slot[].moments = moments^
         slot[].wide_moments = wide_moments^
         slot[].progress = progress^
@@ -845,8 +972,11 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         slot[].checkpoint = True
     else:
         slot[].scalars[0] = Float64(n_iter)
-        slot[].scalars[3] = Float64(n_iter * (rows - n_val))
+        # (an 'lbfgs' fit visits no epoch's samples: scikit-learn's t_ stays where it was)
+        slot[].scalars[3] = samples_before + (0.0 if lbfgs else Float64(n_iter * (rows - n_val)))
         _drop_checkpoint(slot)
+        if asked_keep:
+            slot[].loop = loop.copy()  # fit_loop_ of an 'lbfgs' fit
     slot[].curve = curve^
     slot[].wide_curve = wide_curve^
     slot[].widths = List[Float64](length=len(sizes), fill=0.0)
@@ -979,9 +1109,6 @@ def _score(slot: _SlotP, call: _CallP) raises:
     if slot[].classifier:
         raise Error("NotImplementedError: mojolearn: the MLPClassifier member publishes no score; the caller "
             + "predicts and runs its own accuracy")
-    var route = call[].route
-    if not route.has_third:
-        raise Error("ImportError: mojolearn: the MLPRegressor member's score needs the R^2 entry on its route")
     _require_fitted(slot, estimator)
     _dense(call[].y, MEMBER_F32, "y", estimator)
     var rows = seq_rows_count(call)
@@ -996,36 +1123,31 @@ def _score(slot: _SlotP, call: _CallP) raises:
     var indexed = call[].row_index.rows > 0
     var y_fold = seq_rows_target(call, call[].y, 1)
     var y_at = Int(y_fold.unsafe_ptr()) if indexed else call[].y.data
-    var prediction = List[Float32](length=rows, fill=0.0)
-    if slot[].wide:
-        # A WIDE STATE (module note): the route's R^2 metric reads float32 views, as it does for every estimator, so
-        # the float64 predictions are rounded once (IEEE, ties to even) before it; the fit and the forward pass that
-        # made them were binary64
-        var exact = List[Float64](length=rows, fill=0.0)
-        _forward(slot, call, False, 1, Int(exact.unsafe_ptr()), estimator)
-        f64_words_narrow(Int(prediction.unsafe_ptr()), Int(exact.unsafe_ptr()), rows)
-        _ = exact^
-    else:
-        _forward(slot, call, False, 1, Int(prediction.unsafe_ptr()), estimator)
+    # A WIDE STATE (module note) hands its float64 predictions as they are, another its float32 ones
+    var wide = slot[].wide
+    var prediction = List[Float32](length=0 if wide else rows, fill=0.0)
+    var exact = List[Float64](length=rows if wide else 0, fill=0.0)
+    var pred_at = Int(exact.unsafe_ptr()) if wide else Int(prediction.unsafe_ptr())
+    _forward(slot, call, False, 1, pred_at, estimator)
     xseq_run_vector_finite(y_at, rows, "y_true")
-    xseq_run_vector_finite(Int(prediction.unsafe_ptr()), rows, "y_pred")
-    var value = List[Float64](length=1, fill=0.0)
-    var words: List[Int] = [rows]
+    if wide:
+        if not host_all_finite_f64(exact.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), rows):
+            raise Error("ValueError: mojolearn metrics: y_pred contains NaN or infinity; remove or replace the "
+                + "non-finite values first")
+    else:
+        xseq_run_vector_finite(pred_at, rows, "y_pred")
     if call[].weights.rows > 0:
         _dense(call[].weights, MEMBER_F32, "sample_weight", estimator)
         var w_fold = seq_rows_target(call, call[].weights, 1)
         var w_at = Int(w_fold.unsafe_ptr()) if indexed else call[].weights.data
         var shape: List[Int] = [rows if indexed else call[].weights.rows * call[].weights.cols]
         xseq_run_weights_check(shape, rows, w_at)
-        var addresses: List[Int] = [y_at, Int(prediction.unsafe_ptr()), w_at, Int(value.unsafe_ptr())]
-        _ = native_descriptor_call(route.third.call, MR_R2_WEIGHTED, addresses, words, List[Float64]())
+        call[].value = seam_score_r2_weighted(y_at, pred_at, rows, 1, w_at, wide)
         _ = len(w_fold)  # the fold's weights live past the call
     else:
-        var addresses: List[Int] = [y_at, Int(prediction.unsafe_ptr()), Int(value.unsafe_ptr())]
-        _ = native_descriptor_call(route.third.call, MR_R2, addresses, words, List[Float64]())
-    call[].value = value[0]
+        call[].value = seam_score_r2_weighted(y_at, pred_at, rows, 1, 0, wide)
     _ = prediction^
-    _ = value^
+    _ = exact^
     _ = len(y_fold)  # the fold's targets live past the calls
 
 
@@ -1331,7 +1453,8 @@ def _capabilities(classifier: Bool) -> Int:
     # sequence/perf3_seq_resident_words.mojo, resident store perf3_seq_resident.mojo, pools
     # exec_device.mojo / seq_tensor.mojo, context core/session_context.mojo published once) and its
     # contexts are used only under the device-work lock. So its C calls take no process lock.
-    var common = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
+    var common = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
+        | MEMBER_CAN_SAMPLE_WEIGHT)
     if classifier:
         return common | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_CLASSIFIER
     return common | MEMBER_CAN_SCORE | MEMBER_CAN_WEIGHTED_SCORE | MEMBER_CAN_MULTI_OUTPUT
@@ -1358,7 +1481,7 @@ def _checked_words(call: _CallP, mut words: List[Float64], mut hidden: List[Int]
     var tail = _FIXED_WORDS + (1 if formed else 0)
     if w[unsafe_offset=0] != 0.0 and w[unsafe_offset=0] != 1.0:
         raise Error("member ABI: unknown MLP member kind")
-    if w[unsafe_offset=1] < 0.0 or w[unsafe_offset=1] > 3.0 or w[unsafe_offset=2] < 0.0 or w[unsafe_offset=2] > 1.0 or w[unsafe_offset=3] < 0.0 or w[unsafe_offset=3] > 2.0:
+    if w[unsafe_offset=1] < 0.0 or w[unsafe_offset=1] > 3.0 or w[unsafe_offset=2] < 0.0 or w[unsafe_offset=2] > Float64(MLP_SOLVER_LBFGS) or w[unsafe_offset=3] < 0.0 or w[unsafe_offset=3] > 2.0:
         raise Error("member ABI: an MLP member's activation, solver or learning-rate code is out of range")
     if w[unsafe_offset=20] != 0.0 and w[unsafe_offset=20] != 1.0:
         raise Error("member ABI: an MLP member's fresh-seed word is 0 or 1")

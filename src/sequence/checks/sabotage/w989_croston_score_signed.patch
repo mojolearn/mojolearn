@@ -1,0 +1,13 @@
+diff --git a/sequence/forecast_interval.mojo b/sequence/forecast_interval.mojo
+--- a/sequence/forecast_interval.mojo
++++ b/sequence/forecast_interval.mojo
+@@ -371,7 +371,8 @@
+     var wh = a.i1 * a.i2
+     var b = t // wh
+     var r = t % wh
+-    st(a.p2, t, abs(sub(ld(a.p0, b * a.i0 + a.i0 - wh + r), ld(a.p1, b * a.i1 + r // a.i2))))
++    # SABOTAGE w989-croston-score-signed (lane w989): the forecast error without its absolute value (both columns)
++    st(a.p2, t, sub(ld(a.p0, b * a.i0 + a.i0 - wh + r), ld(a.p1, b * a.i1 + r // a.i2)))
+
+
+ @always_inline

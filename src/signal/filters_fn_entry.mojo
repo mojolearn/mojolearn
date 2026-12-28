@@ -37,14 +37,15 @@ from signal.design import (
 )
 from signal.design_words import (
     BT_BANDPASS, BT_BANDSTOP, BT_HIGHPASS, BT_LOWPASS, ZP_MINIMAL, ZP_NEAREST, zpk2sos_slots, zpk2sos_unit,
-    zpk2sos_ws_words,
+    zpk2sos_ws_words, zpk2tf_unit, zpk2tf_ws_words,
 )
 from signal.filter_forms import (
-    BAD_COEFFICIENTS, Normal, RootForm, StateForm, fractions_whole, initial_state, partial_fractions, sos_roots,
-    state_roots, states_given, states_tf, tf_roots, tf_states, unique_groups,
+    BAD_COEFFICIENTS, ComplexNormal, ComplexStates, RootForm, complex_tf_roots, complex_tf_states, fractions_whole,
+    initial_state, partial_fractions, real_parts, sos_roots, state_roots, states_given, states_tf, unique_groups,
 )
 from signal.fir_design import fir_equiripple, fir_least_squares, fir_sampled
 from signal.fn_entry import _roots_in
+from signal.poly_math import poly_real
 from signal.result_put import put_complex, put_f64, put_i64, put_int, put_number, put_vector
 from signal.sig_math import C64, PI64, m64
 from signal.table_windows import point_window
@@ -189,10 +190,6 @@ def _zpk_fields() -> FnResult:
     return _fields([String("z"), String("p"), String("k")], [FN_C128, FN_C128, FN_F64])
 
 
-def _ba_fields() -> FnResult:
-    return _fields([String("b"), String("a")], [FN_F64, FN_F64])
-
-
 def _zpk_result(d: Zpk) raises -> FnResult:
     var r = _zpk_fields()
     _put_complex(r, 0, d.z)
@@ -206,18 +203,25 @@ def _bad(mut r: FnResult, bad: Bool):
         r.notice(1, String(BAD_COEFFICIENTS))
 
 
-def _normal_result(b: List[Float64], rows: Int, cols: Int, a: List[Float64]) raises -> FnResult:
-    """normalize's answer: a single numerator is a vector, as SciPy squeezes it."""
-    var n = Normal(b, rows, cols, a)
-    var r = _ba_fields()
-    if rows == 1:
-        put_vector(r, 0, n.num)
+def _put_either(mut r: FnResult, which: Int, values: List[C64], paired: Bool, shape: List[Int]) raises:
+    """Into the field `which`, complex128 (`paired`) or float64: the numbers' real parts."""
+    if paired:
+        put_complex(r, which, values, shape)
     else:
-        put_f64(r, 0, n.num, [rows, n.cols])
-    put_vector(r, 1, n.den)
+        put_f64(r, which, real_parts(values), shape)
+
+
+def _normal_result(b: List[C64], rows: Int, cols: Int, a: List[C64], paired: Bool) raises -> FnResult:
+    """normalize's answer: a single numerator is a vector, as SciPy squeezes it. paired: complex128, as one of the inputs."""
+    var n = ComplexNormal(b, rows, cols, a)
+    var r = _fields([String("b"), String("a")], List[Int](length=2, fill=FN_C128 if paired else FN_F64))
+    var shape: List[Int] = [n.cols]
+    if rows != 1:
+        shape = [rows, n.cols]
+    _put_either(r, 0, n.num, paired, shape)
+    _put_either(r, 1, n.den, paired, [len(n.den)])
     _bad(r, n.bad)
     return r^
-
 
 
 
@@ -384,7 +388,7 @@ def _change(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResu
         t = tf_highpass(b, av, f[unsafe_offset=1])
     else:
         t = tf_band(b, av, f[unsafe_offset=1], f[unsafe_offset=2], operation == FI_LP2BS)
-    return _normal_result(t.b, 1, len(t.b), t.a)
+    return _normal_result(poly_real(t.b), 1, len(t.b), poly_real(t.a), False)
 
 
 def _change_zpk(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
@@ -447,32 +451,68 @@ def _kaiser(operation: Int, q: FnIntPtr, f: _F64P) raises -> FnResult:
 # ---------------------------------------------------------------- the forms
 
 
-def _roots_result(d: RootForm) raises -> FnResult:
-    var r = _zpk_fields()
+def _roots_result(d: RootForm, paired: Bool = False) raises -> FnResult:
+    """paired: the gain is complex128, as the coefficients are."""
+    var r = _fields([String("z"), String("p"), String("k")], [FN_C128, FN_C128, FN_C128 if paired else FN_F64])
     _put_complex(r, 0, d.z)
     _put_complex(r, 1, d.p)
-    put_number(r, 2, d.k)
+    _put_either(r, 2, [C64(d.k, d.k_im)], paired, List[Int]())
     _bad(r, d.bad)
     return r^
 
 
-def _numerators(x: FnArray, mut rows: Int, mut cols: Int) raises -> List[Float64]:
+def _coefficients(x: FnArray) raises -> List[C64]:
+    """The numbers of an array of a filter's coefficients, float64 or complex128, in their order."""
+    if x.dtype != FN_C128:
+        return poly_real(fn_numbers(x.address, x.count()))
+    var words = fn_numbers(x.address, 2 * x.count())
+    var v = List[C64](capacity=x.count())
+    for i in range(x.count()):  # small-loop(a filter's coefficients)
+        v.append(C64(words[2 * i], words[2 * i + 1]))
+    return v^
+
+
+def _numerators(x: FnArray, mut rows: Int, mut cols: Int) raises -> List[C64]:
     """One numerator, or one a row."""
     if x.rank() > 2:
         raise Error("ValueError: Numerator polynomial must be rank-1 or rank-2 array.")
     rows = x.dims[0] if x.rank() == 2 else 1
     cols = x.dims[x.rank() - 1] if x.rank() > 0 else 1
-    return fn_numbers(x.address, x.count())
+    return _coefficients(x)
 
 
-def _states_result(s: StateForm) raises -> FnResult:
-    var r = _fields([String("A"), String("B"), String("C"), String("D")], [FN_F64, FN_F64, FN_F64, FN_F64])
-    put_f64(r, 0, s.a, [s.n, s.n])
-    put_f64(r, 1, s.b, [s.n, s.inputs])
-    put_f64(r, 2, s.c, [s.outputs, s.n])
-    put_f64(r, 3, s.d, [s.outputs, s.inputs])
+def _states_result(s: ComplexStates, paired: Bool) raises -> FnResult:
+    var r = _fields([String("A"), String("B"), String("C"), String("D")], List[Int](length=4, fill=FN_C128 if paired else FN_F64))
+    _put_either(r, 0, s.a, paired, [s.n, s.n])
+    _put_either(r, 1, s.b, paired, [s.n, 1])
+    _put_either(r, 2, s.c, paired, [s.outputs, s.n])
+    _put_either(r, 3, s.d, paired, [s.outputs, 1])
     _bad(r, s.bad)
     return r^
+
+
+def _zpk_states(d: Zpk) raises -> FnResult:
+    """zpk2ss: tf2ss of zpk2tf's two polynomials (signal/design_words.mojo `zpk2tf_unit`: numpy.poly's, real where the roots
+    come in conjugate pairs)."""
+    var nz = len(d.z)
+    var np = len(d.p)
+    var x = _words(d)
+    var made = List[UInt64](length=2 + 2 * (nz + 1) + 2 * (np + 1), fill=0)
+    var room = List[UInt64](length=2 * zpk2tf_ws_words(nz, np), fill=0)
+    var roots = words_dw(x)
+    var dst = words_dw(made)
+    var ws = words_dw(room)
+    for u in range(2):  # small-loop(the numerator and the denominator)
+        zpk2tf_unit(u, roots, 1, nz, np, 1, dst, ws)
+    _ = len(x)  # read and written through their pointers above
+    _ = len(room)
+    var b = List[C64](capacity=nz + 1)
+    for i in range(nz + 1):  # small-loop(the numerator's coefficients)
+        b.append(C64(dv(made[2 + 2 * i]), dv(made[3 + 2 * i])))
+    var a = List[C64](capacity=np + 1)
+    for i in range(nz + 1, nz + np + 2):  # small-loop(the denominator's coefficients)
+        a.append(C64(dv(made[2 + 2 * i]), dv(made[3 + 2 * i])))
+    return _states_result(complex_tf_states(b, 1, len(b), a), made[0] != 0 or made[1] != 0)
 
 
 def _forms(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
@@ -496,25 +536,25 @@ def _forms(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResul
         put_vector(r, 1, den)
         return r^
     if operation == FI_ZPK2SS:
-        var d = _given_zpk(a, q, f)
-        var b = zpk2tf_b(d)
-        return _states_result(tf_states(b, 1, len(b), zpk2tf_a(d)))
+        return _zpk_states(_given_zpk(a, q, f))
     var rows = 0
     var cols = 0
-    var b = _numerators(_array(a, q, 0), rows, cols)
+    var num = _array(a, q, 0)
+    var b = _numerators(num, rows, cols)
     var den = _array(a, q, 1)
     if den.rank() > 1:
         raise Error("ValueError: Denominator polynomial must be rank-1 array.")
-    var av = _flat(den, String("a"))
+    var av = _coefficients(den)
+    var paired = num.dtype == FN_C128 or den.dtype == FN_C128
     if operation == FI_NORMALIZE:
-        return _normal_result(b, rows, cols, av)
+        return _normal_result(b, rows, cols, av, paired)
     if operation == FI_TF2SS:
-        return _states_result(tf_states(b, rows, cols, av))
+        return _states_result(complex_tf_states(b, rows, cols, av), paired)
     if rows != 1:
         raise Error("ValueError: mojolearn.signal: b must be 1-D, got " + String(rows) + " numerators")
-    var roots = tf_roots(b, av)
+    var roots = complex_tf_roots(b, av)
     if operation == FI_TF2ZPK:
-        return _roots_result(roots)
+        return _roots_result(roots, paired)
     var d = Zpk()
     d.z = roots.z.copy()
     d.p = roots.p.copy()

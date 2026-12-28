@@ -52,6 +52,11 @@ from sequence.ops import (
     OP_MLP_NONFINITE,
     OP_MLP_VAL_PART,
     OP_MLP_VAL_FOLD,
+    OP_MLP_LB_PART_POISSON,
+    OP_MLP_LB_WEIGH,
+    OP_MLP_L2_OVER,
+    OP_MLP_VALW_PART,
+    OP_MLP_ROWS_ADD,
     OP_MLP_LB_FIRST,
     OP_MLP_LB_LAST,
     OP_SEQ_IOTA,
@@ -151,6 +156,7 @@ from autograd.kernels.mlp import op_divs
 from sequence.mlp import op_mlp_l2fold, op_mlp_l2part, op_mlp_perm, op_mlp_rowpart
 from autograd.kernels.linear import op_agk_gemm_epi, op_colsum_div
 from sequence.mlp import op_mlp_lb_epoch_fold, op_mlp_val_part, op_mlp_val_fold, op_mlp_lb_epoch_part, op_mlp_lb_fold, op_mlp_lb_part
+from sequence.mlp import op_mlp_l2_over, op_mlp_lb_part_poisson, op_mlp_lb_weigh, op_mlp_rows_add, op_mlp_valw_part
 from sequence.stl import op_stl
 from sequence.theta import op_theta, op_theta_forecast
 from sequence.croston import op_croston
@@ -261,6 +267,12 @@ from autograd.nn_graph_ops import OP_NGK_FIRST, OP_NGK_LAST, apply_nn_graph
 # p090n-optim end
 # audit-new-finance: GARCH simulation, normal and Student-t innovations (sequence/garch_sim.mojo), 7760..7769
 from sequence.garch_sim import OP_GSIM_FIRST, OP_GSIM_LAST, apply_garch_sim
+# the forecasters' prediction intervals and fitted values (sequence/forecast_interval.mojo), 7770..7779
+from sequence.forecast_interval import OP_FCI_FIRST, OP_FCI_LAST, apply_forecast_interval
+from sequence.prophet import (
+    OP_PGR_FIRST, OP_PGR_LAST, OP_PROPHET_GROWTH_FIT, OP_PROPHET_GROWTH_PREDICT, op_prophet_growth_fit,
+    op_prophet_growth_predict,
+)
 
 
 @always_inline
@@ -718,6 +730,16 @@ def apply[OP: Int](t: Int, a: Args):
         op_mlp_val_part(t, a)
     elif OP == OP_MLP_VAL_FOLD:
         op_mlp_val_fold(t, a)
+    elif OP == OP_MLP_LB_PART_POISSON:
+        op_mlp_lb_part_poisson(t, a)
+    elif OP == OP_MLP_LB_WEIGH:
+        op_mlp_lb_weigh(t, a)
+    elif OP == OP_MLP_L2_OVER:
+        op_mlp_l2_over(t, a)
+    elif OP == OP_MLP_VALW_PART:
+        op_mlp_valw_part(t, a)
+    elif OP == OP_MLP_ROWS_ADD:
+        op_mlp_rows_add(t, a)
     elif OP == OP_SEQ_IOTA:
         op_seq_iota(t, a)
     elif OP == OP_PROPHET_PREP:
@@ -823,7 +845,7 @@ def apply[OP: Int](t: Int, a: Args):
     elif OP == OP_MOE_ROUTE:
         op_moe_route(t, a)
     elif OP == OP_MOE_HIDDEN:
-        op_moe_hidden(t, a)
+        op_moe_hidden[False](t, a)
     elif OP == OP_MOE_OUT:
         op_moe_out(t, a)
     # lane/apple-fast-tsa2: reached only under TSA2_VAR / TSA2_STL
@@ -930,3 +952,14 @@ def apply[OP: Int](t: Int, a: Args):
         comptime assert OP_GSIM_FIRST > OP_NGK_LAST and OP_GSIM_FIRST > OP_NNL3_LAST and OP_GSIM_FIRST > OP_NNO_LAST and OP_GSIM_FIRST > OP_NMS_LAST and OP_GSIM_FIRST > OP_SPX_LAST and OP_GSIM_FIRST > OP_SPF_LAST and OP_GSIM_FIRST > OP_SWI_LAST and OP_GSIM_FIRST > OP_SOX_LAST and OP_GSIM_FIRST > OP_IMP_LAST, "GARCH simulation opcode range overlaps another family"
         apply_garch_sim[OP](t, a)
     # audit-new-finance end
+    # prediction intervals and fitted values (sequence/forecast_interval.mojo), 7770..7779, after every other range
+    elif OP >= OP_FCI_FIRST and OP <= OP_FCI_LAST:
+        comptime assert OP_FCI_FIRST > OP_GSIM_LAST, "forecast interval opcode range overlaps another family"
+        apply_forecast_interval[OP](t, a)
+    # Prophet's logistic and flat trends (sequence/prophet.mojo), 7780..7789, after every other range
+    elif OP >= OP_PGR_FIRST and OP <= OP_PGR_LAST:
+        comptime assert OP_PGR_FIRST > OP_FCI_LAST, "Prophet growth opcode range overlaps another family"
+        comptime if OP == OP_PROPHET_GROWTH_FIT:
+            op_prophet_growth_fit(t, a)
+        elif OP == OP_PROPHET_GROWTH_PREDICT:
+            op_prophet_growth_predict(t, a)

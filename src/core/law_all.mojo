@@ -236,8 +236,10 @@ struct AllLaws(LawTable):
             return FurtherLaws.beta_ask[DIST](x, s1, s2, s3, norm, side, asked, log, ask, done)
         elif DIST < ST_MAPS_MORE:
             return MapsOf[FirstMaps].beta_ask[DIST](x, s1, s2, s3, norm, side, asked, log, ask, done)
-        else:
+        elif DIST < ST_DISC_MORE:
             return MapsOf[MoreMaps].beta_ask[DIST](x, s1, s2, s3, norm, side, asked, log, ask, done)
+        else:
+            return LastLaws.beta_ask[DIST](x, s1, s2, s3, norm, side, asked, log, ask, done)
 
     @staticmethod
     @always_inline
@@ -246,8 +248,10 @@ struct AllLaws(LawTable):
             return FurtherLaws.beta_other[DIST](x, asked)
         elif DIST < ST_MAPS_MORE:
             return MapsOf[FirstMaps].beta_other[DIST](x, asked)
-        else:
+        elif DIST < ST_DISC_MORE:
             return MapsOf[MoreMaps].beta_other[DIST](x, asked)
+        else:
+            return LastLaws.beta_other[DIST](x, asked)
 
     @staticmethod
     @always_inline
@@ -256,8 +260,10 @@ struct AllLaws(LawTable):
             return FurtherLaws.beta_is_far[DIST](v, other)
         elif DIST < ST_MAPS_MORE:
             return MapsOf[FirstMaps].beta_is_far[DIST](v, other)
-        else:
+        elif DIST < ST_DISC_MORE:
             return MapsOf[MoreMaps].beta_is_far[DIST](v, other)
+        else:
+            return LastLaws.beta_is_far[DIST](v, other)
 
     @staticmethod
     @always_inline

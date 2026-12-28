@@ -37,13 +37,24 @@ THE WORKSPACE of a chain is `stride` float32 words: NV vectors of d words (the B
 checkpoint vectors), then BS_COUNT scalars (the BS_* indices). It lives in host memory (host column) or in one
 device buffer (device column); the per-thread frame holds only scalars.
 
+THE DENSE MASS MATRIX (dense_mass=True; PL_DENSE). The bodies that read the mass matrix take it as a compile-time
+Bool `DENSE`, chosen once per launch or host task by the driver, so a diagonal run executes the statements it always
+did and no loop asks which form it is in. A dense chain has 3 d^2 + d more words after its scalars (`dense_words`):
+M^-1 (d x d, both triangles, row-major), its lower Cholesky factor L (M^-1 = L L^T), the window's co-moment sums
+(lower triangle) and one scratch vector. A momentum is r = L^-T z, so its covariance is L^-T L^-1 = M (Stan's
+dense_e_metric, NumPyro's dense_mass); the kinetic energy is 1/2 r . M^-1 r, the drift eps M^-1 r. The factor is the
+tree's small Cholesky (pmx/words.mojo `pmx_cholesky`) and the solve its backward form (optimize/linalg_body.mojo
+`opt_backward_solve`). M^-1 is symmetric, so both ends of a U-turn test share the one product M^-1 rho.
+
 Module state: none.
 """
 from std.memory import bitcast
 from bayes.common import (
-    F32P, I64P, add, sub, mul, div, ex, lg, sq, wdot4, copyv, zerov, pinf, ninf, finite,
+    F32P, I64P, add, sub, mul, div, ex, lg, sq, dot4, wdot4, fold4, copyv, zerov, pinf, ninf, finite,
 )
 from core.lse_line import lse_pair
+from optimize.linalg_body import opt_backward_solve
+from pmx.words import pmx_cholesky
 from bayes.stream import (
     bayes_unit, bayes_normal, BAYES_P_INIT_POS, BAYES_P_MOMENTUM, BAYES_P_DIRECTION, BAYES_P_SUBTREE, BAYES_P_TOP,
     BAYES_P_PROPOSAL, BAYES_P_ACCEPT, BAYES_P_STEP_SEARCH,
@@ -65,6 +76,7 @@ comptime STATUS_OK = 0
 comptime STATUS_NO_INIT = 1
 comptime STATUS_STEP_SEARCH = 2
 comptime STATUS_BAD_INIT = 3
+comptime STATUS_DENSE_MASS = 4
 
 #: the workspace vectors (d words each)
 comptime BV_POS = 0
@@ -136,7 +148,8 @@ comptime PL_HAS_INIT = 24
 comptime PL_WIN_LO = 25
 comptime PL_WIN_HI = 26
 comptime PL_STRIDE = 27
-comptime PL_COUNT = 28
+comptime PL_DENSE = 28
+comptime PL_COUNT = 29
 
 #: the extra fields: float32 words (accept_prob, potential_energy) and int64 words (diverging, num_steps,
 #: tree_depth), each a (chains, kept draws) block in this order
@@ -158,8 +171,13 @@ def workspace_vectors(depth: Int) -> Int:
     return BV_CK + 2 * depth
 
 
-def workspace_stride(d: Int, depth: Int) -> Int:
-    return workspace_vectors(depth) * d + BS_COUNT
+def dense_words(d: Int) -> Int:
+    """The words a dense mass matrix adds to a chain's workspace: M^-1, its factor, the co-moments, one vector."""
+    return 3 * d * d + d
+
+
+def workspace_stride(d: Int, depth: Int, dense: Bool = False) -> Int:
+    return workspace_vectors(depth) * d + BS_COUNT + (dense_words(d) if dense else 0)
 
 
 @always_inline
@@ -203,6 +221,7 @@ struct Plan(ImplicitlyCopyable, Movable):
     var win_lo: Int
     var win_hi: Int
     var stride: Int
+    var dense: Bool
 
 
 @always_inline
@@ -214,6 +233,7 @@ def plan_read(w: I64P) -> Plan:
         UInt32(Int(w[unsafe_offset=PL_SEED_HI]) & 0xFFFFFFFF), f32_of(w[unsafe_offset=PL_EPS0]), w[unsafe_offset=PL_ADAPT_STEP] != 0, w[unsafe_offset=PL_ADAPT_MASS] != 0,
         f32_of(w[unsafe_offset=PL_TARGET]), Int(w[unsafe_offset=PL_DEPTH]), Int(w[unsafe_offset=PL_NSTEPS]), f32_of(w[unsafe_offset=PL_TRAJ]), f32_of(w[unsafe_offset=PL_SCALE]),
         w[unsafe_offset=PL_HAS_INIT] != 0, Int(w[unsafe_offset=PL_WIN_LO]), Int(w[unsafe_offset=PL_WIN_HI]), Int(w[unsafe_offset=PL_STRIDE]),
+        w[unsafe_offset=PL_DENSE] != 0,
     )
 
 
@@ -245,13 +265,95 @@ def _sc(ws: F32P, nv: Int, d: Int) -> F32P:
 
 
 @always_inline
-def kinetic(r: F32P, invm: F32P, d: Int) -> Float32:
-    """1/2 sum_i invm_i r_i^2 (the product invm_i r_i rounded first; stated fold order)."""
-    return mul(Float32(0.5), wdot4(invm, r, r, d))
+def mass_inv[DENSE: Bool](ws: F32P, d: Int, nv: Int) -> F32P:
+    """The chain's inverse mass: its diagonal (d words), or the d x d matrix of a dense run."""
+    comptime if DENSE:
+        return ws.unsafe_offset(nv * d + BS_COUNT)
+    else:
+        return _vec(ws, d, BV_INVM)
 
 
 @always_inline
-def leapfrog(m: ModelView, th: F32P, r: F32P, g: F32P, invm: F32P, eps: Float32) -> Float32:
+def mass_root[DENSE: Bool](ws: F32P, d: Int, nv: Int) -> F32P:
+    """What scales a momentum draw: sqrt(M)'s diagonal, or the Cholesky factor of a dense run's M^-1."""
+    comptime if DENSE:
+        return ws.unsafe_offset(nv * d + BS_COUNT + d * d)
+    else:
+        return _vec(ws, d, BV_SQRTM)
+
+
+@always_inline
+def mass_sums[DENSE: Bool](ws: F32P, d: Int, nv: Int) -> F32P:
+    """The window's squared deviations (d words), or a dense run's co-moments (d x d, the lower triangle)."""
+    comptime if DENSE:
+        return ws.unsafe_offset(nv * d + BS_COUNT + 2 * d * d)
+    else:
+        return _vec(ws, d, BV_WM2)
+
+
+@always_inline
+def quad4(mat: F32P, a: F32P, b: F32P, d: Int) -> Float32:
+    """sum_i (mat_i . a) b_i for the d x d matrix `mat`: each row's product by `dot4`, the rows in the same fold."""
+    var p0 = Float32(0.0)
+    var p1 = Float32(0.0)
+    var p2 = Float32(0.0)
+    var p3 = Float32(0.0)
+    for i in range(d):
+        var t = mul(dot4(mat.unsafe_offset(i * d), a, d), b[unsafe_offset=i])
+        var lane = i - (i // 4) * 4
+        if lane == 0:
+            p0 = add(p0, t)
+        elif lane == 1:
+            p1 = add(p1, t)
+        elif lane == 2:
+            p2 = add(p2, t)
+        else:
+            p3 = add(p3, t)
+    return fold4(p0, p1, p2, p3)
+
+
+@always_inline
+def both_positive_dense(mat: F32P, rho: F32P, ra: F32P, rb: F32P, d: Int) -> Bool:
+    """H4 with a dense M^-1 (symmetric): w = M^-1 rho once, then w . ra > 0 and w . rb > 0 (`quad4`'s folds)."""
+    var a0 = Float32(0.0)
+    var a1 = Float32(0.0)
+    var a2 = Float32(0.0)
+    var a3 = Float32(0.0)
+    var b0 = Float32(0.0)
+    var b1 = Float32(0.0)
+    var b2 = Float32(0.0)
+    var b3 = Float32(0.0)
+    for i in range(d):
+        var w = dot4(mat.unsafe_offset(i * d), rho, d)
+        var ta = mul(w, ra[unsafe_offset=i])
+        var tb = mul(w, rb[unsafe_offset=i])
+        var lane = i - (i // 4) * 4
+        if lane == 0:
+            a0 = add(a0, ta)
+            b0 = add(b0, tb)
+        elif lane == 1:
+            a1 = add(a1, ta)
+            b1 = add(b1, tb)
+        elif lane == 2:
+            a2 = add(a2, ta)
+            b2 = add(b2, tb)
+        else:
+            a3 = add(a3, ta)
+            b3 = add(b3, tb)
+    return fold4(a0, a1, a2, a3) > Float32(0.0) and fold4(b0, b1, b2, b3) > Float32(0.0)
+
+
+@always_inline
+def kinetic[DENSE: Bool = False](r: F32P, invm: F32P, d: Int) -> Float32:
+    """1/2 sum_i invm_i r_i^2 (the product invm_i r_i rounded first; stated fold order); dense: 1/2 r . M^-1 r."""
+    comptime if DENSE:
+        return mul(Float32(0.5), quad4(invm, r, r, d))
+    else:
+        return mul(Float32(0.5), wdot4(invm, r, r, d))
+
+
+@always_inline
+def leapfrog[DENSE: Bool = False](m: ModelView, th: F32P, r: F32P, g: F32P, invm: F32P, eps: Float32) -> Float32:
     """One velocity-Verlet step of signed size `eps`: half kick, drift by M^-1 r, the gradient at the new point,
     half kick. Returns the new log density; `g` holds its gradient."""
     var d = m.d
@@ -259,7 +361,10 @@ def leapfrog(m: ModelView, th: F32P, r: F32P, g: F32P, invm: F32P, eps: Float32)
     for i in range(d):
         r[unsafe_offset=i] = add(r[unsafe_offset=i], mul(half, g[unsafe_offset=i]))
     for i in range(d):
-        th[unsafe_offset=i] = add(th[unsafe_offset=i], mul(eps, mul(invm[unsafe_offset=i], r[unsafe_offset=i])))
+        comptime if DENSE:
+            th[unsafe_offset=i] = add(th[unsafe_offset=i], mul(eps, dot4(invm.unsafe_offset(i * d), r, d)))
+        else:
+            th[unsafe_offset=i] = add(th[unsafe_offset=i], mul(eps, mul(invm[unsafe_offset=i], r[unsafe_offset=i])))
     var lp = model_logp_grad(m, th, g)
     for i in range(d):
         r[unsafe_offset=i] = add(r[unsafe_offset=i], mul(half, g[unsafe_offset=i]))
@@ -267,10 +372,16 @@ def leapfrog(m: ModelView, th: F32P, r: F32P, g: F32P, invm: F32P, eps: Float32)
 
 
 @always_inline
-def draw_momentum(pl: Plan, c: Int, it: Int, purpose: Int, base: Int, r: F32P, sqrtm: F32P):
-    """r_i = z_i sqrt(M_ii), z_i = normal(seed, chain, iteration, purpose, base + i)."""
-    for i in range(pl.d):
-        r[unsafe_offset=i] = mul(bayes_normal(pl.seed_lo, pl.seed_hi, c, it, purpose, base + i), sqrtm[unsafe_offset=i])
+def draw_momentum[DENSE: Bool = False](pl: Plan, c: Int, it: Int, purpose: Int, base: Int, r: F32P, sqrtm: F32P):
+    """r_i = z_i sqrt(M_ii), z_i = normal(seed, chain, iteration, purpose, base + i); dense: r = L^-T z, `sqrtm` the
+    factor L of M^-1."""
+    comptime if DENSE:
+        for i in range(pl.d):
+            r[unsafe_offset=i] = bayes_normal(pl.seed_lo, pl.seed_hi, c, it, purpose, base + i)
+        opt_backward_solve(sqrtm, pl.d, r)
+    else:
+        for i in range(pl.d):
+            r[unsafe_offset=i] = mul(bayes_normal(pl.seed_lo, pl.seed_hi, c, it, purpose, base + i), sqrtm[unsafe_offset=i])
 
 
 @always_inline
@@ -297,18 +408,33 @@ def energy_delta(h: Float32, h0: Float32) -> Float32:
 
 
 @always_inline
-def persists(ra: F32P, rb: F32P, rho: F32P, invm: F32P, d: Int) -> Bool:
+def persists[DENSE: Bool = False](ra: F32P, rb: F32P, rho: F32P, invm: F32P, d: Int) -> Bool:
     """Stan's criterion (H4): (M^-1 ra) . rho > 0 and (M^-1 rb) . rho > 0."""
-    var a = wdot4(invm, ra, rho, d)
-    var b = wdot4(invm, rb, rho, d)
-    return a > Float32(0.0) and b > Float32(0.0)
+    comptime if DENSE:
+        return both_positive_dense(invm, rho, ra, rb, d)
+    else:
+        var a = wdot4(invm, ra, rho, d)
+        var b = wdot4(invm, rb, rho, d)
+        return a > Float32(0.0) and b > Float32(0.0)
 
 
 @always_inline
-def _persists_sub(ck_r: F32P, r_new: F32P, srho: F32P, ck_s: F32P, invm: F32P, d: Int) -> Bool:
+def _persists_sub[DENSE: Bool = False](ck_r: F32P, r_new: F32P, srho: F32P, ck_s: F32P, invm: F32P, d: Int) -> Bool:
     """H4 for the sub-subtree that starts at checkpoint leaf (momentum ck_r, running sum ck_s at it) and ends at the
     current leaf: its momentum sum is srho - ck_s + ck_r, formed word by word in that order (two folds share one
     pass: partials j mod 4, the stated order)."""
+    comptime if DENSE:
+        var span_rho = invm.unsafe_offset(3 * d * d)  # the dense block's scratch vector (`dense_words`)
+        for j in range(d):
+            span_rho[unsafe_offset=j] = add(sub(srho[unsafe_offset=j], ck_s[unsafe_offset=j]), ck_r[unsafe_offset=j])
+        return both_positive_dense(invm, span_rho, ck_r, r_new, d)
+    else:
+        return _persists_sub_diag(ck_r, r_new, srho, ck_s, invm, d)
+
+
+@always_inline
+def _persists_sub_diag(ck_r: F32P, r_new: F32P, srho: F32P, ck_s: F32P, invm: F32P, d: Int) -> Bool:
+    """`_persists_sub` with the diagonal inverse mass."""
     var a0 = Float32(0.0)
     var a1 = Float32(0.0)
     var a2 = Float32(0.0)
@@ -389,26 +515,26 @@ def hmc_steps(pl: Plan, eps: Float32) -> Int:
 
 
 @always_inline
-def hmc_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
+def hmc_transition[DENSE: Bool](pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
     """HMC with L leapfrog steps (H9) from a fresh momentum; accept on H1 with -dH."""
     var d = pl.d
     var th = _vec(ws, d, BV_POS)
     var g = _vec(ws, d, BV_GRAD)
-    var invm = _vec(ws, d, BV_INVM)
+    var invm = mass_inv[DENSE](ws, d, nv)
     var wth = _vec(ws, d, BV_WTH)
     var wr = _vec(ws, d, BV_WR)
     var wg = _vec(ws, d, BV_WG)
     var sc = _sc(ws, nv, d)
     var eps = sc[unsafe_offset=BS_EPS]
-    draw_momentum(pl, c, it, BAYES_P_MOMENTUM, 0, wr, _vec(ws, d, BV_SQRTM))
-    var h0 = sub(kinetic(wr, invm, d), sc[unsafe_offset=BS_LOGP])
+    draw_momentum[DENSE](pl, c, it, BAYES_P_MOMENTUM, 0, wr, mass_root[DENSE](ws, d, nv))
+    var h0 = sub(kinetic[DENSE](wr, invm, d), sc[unsafe_offset=BS_LOGP])
     copyv(wth, th, d)
     copyv(wg, g, d)
     var lp = sc[unsafe_offset=BS_LOGP]
     var steps = hmc_steps(pl, eps)
     for _ in range(steps):  # the trajectory's leapfrog steps (an iteration bound)
-        lp = leapfrog(m, wth, wr, wg, invm, eps)
-    var dh = energy_delta(sub(kinetic(wr, invm, d), lp), h0)
+        lp = leapfrog[DENSE](m, wth, wr, wg, invm, eps)
+    var dh = energy_delta(sub(kinetic[DENSE](wr, invm, d), lp), h0)
     var diverging = dh > BAYES_MAX_DELTA_H
     var a = accept_of(-dh)
     var u = bayes_unit(pl.seed_lo, pl.seed_hi, c, it, BAYES_P_ACCEPT, 0)
@@ -420,13 +546,13 @@ def hmc_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -
 
 
 @always_inline
-def nuts_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
+def nuts_transition[DENSE: Bool](pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
     """One NUTS transition (H2 - H7): the trajectory doubles in a random direction until a U-turn, a divergence
     or the depth bound; the next state is drawn by the multinomial rules H5 and H6."""
     var d = pl.d
     var th = _vec(ws, d, BV_POS)
     var g = _vec(ws, d, BV_GRAD)
-    var invm = _vec(ws, d, BV_INVM)
+    var invm = mass_inv[DENSE](ws, d, nv)
     var thl = _vec(ws, d, BV_THL)
     var rl = _vec(ws, d, BV_RL)
     var gl = _vec(ws, d, BV_GL)
@@ -446,9 +572,9 @@ def nuts_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) 
     var cks = _vec(ws, d, BV_CK + pl.depth)
     var sc = _sc(ws, nv, d)
     var eps = sc[unsafe_offset=BS_EPS]
-    draw_momentum(pl, c, it, BAYES_P_MOMENTUM, 0, rl, _vec(ws, d, BV_SQRTM))
+    draw_momentum[DENSE](pl, c, it, BAYES_P_MOMENTUM, 0, rl, mass_root[DENSE](ws, d, nv))
     var lp0 = sc[unsafe_offset=BS_LOGP]
-    var h0 = sub(kinetic(rl, invm, d), lp0)
+    var h0 = sub(kinetic[DENSE](rl, invm, d), lp0)
     copyv(rr, rl, d)
     copyv(rho, rl, d)
     copyv(thl, th, d)
@@ -486,9 +612,9 @@ def nuts_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) 
         var valid = True
         var size = 1 << depth
         for k in range(size):  # the subtree's leaves, in time order from its root
-            wlp = leapfrog(m, wth, wr, wg, invm, step)
+            wlp = leapfrog[DENSE](m, wth, wr, wg, invm, step)
             leaps += 1
-            var dh = energy_delta(sub(kinetic(wr, invm, d), wlp), h0)
+            var dh = energy_delta(sub(kinetic[DENSE](wr, invm, d), wlp), h0)
             acc_sum = add(acc_sum, accept_of(-dh))
             acc_n += 1
             if dh > BAYES_MAX_DELTA_H:  # H3
@@ -518,7 +644,7 @@ def nuts_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) 
             var idx_min = idx_max - _bits(((~k) & (k + 1)) - 1) + 1
             var i = idx_max
             while i >= idx_min:  # H4: the completed sub-subtrees that end at this leaf, largest index first
-                if not _persists_sub(ckr.unsafe_offset(i * d), wr, srho, cks.unsafe_offset(i * d), invm, d):
+                if not _persists_sub[DENSE](ckr.unsafe_offset(i * d), wr, srho, cks.unsafe_offset(i * d), invm, d):
                     valid = False
                     break
                 i -= 1
@@ -548,7 +674,7 @@ def nuts_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) 
         for j in range(d):
             rho[unsafe_offset=j] = add(rho[unsafe_offset=j], srho[unsafe_offset=j])
         depth += 1
-        if not persists(rl, rr, rho, invm, d):  # H4 on the whole trajectory
+        if not persists[DENSE](rl, rr, rho, invm, d):  # H4 on the whole trajectory
             break
     copyv(th, prop, d)
     copyv(g, propg, d)
@@ -561,13 +687,13 @@ def nuts_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) 
 
 
 @always_inline
-def find_step_size(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int):
+def find_step_size[DENSE: Bool](pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int):
     """Stan's init_stepsize (H8) at the chain's current point; draws (seed, chain, it, STEP_SEARCH, trial d + i)."""
     var d = pl.d
     var th = _vec(ws, d, BV_POS)
     var g = _vec(ws, d, BV_GRAD)
-    var invm = _vec(ws, d, BV_INVM)
-    var sqrtm = _vec(ws, d, BV_SQRTM)
+    var invm = mass_inv[DENSE](ws, d, nv)
+    var sqrtm = mass_root[DENSE](ws, d, nv)
     var wth = _vec(ws, d, BV_WTH)
     var wr = _vec(ws, d, BV_WR)
     var wg = _vec(ws, d, BV_WG)
@@ -577,10 +703,10 @@ def find_step_size(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int):
     for trial in range(BAYES_STEP_TRIALS):  # H8: at most 50 trials (an iteration bound)
         copyv(wth, th, d)
         copyv(wg, g, d)
-        draw_momentum(pl, c, it, BAYES_P_STEP_SEARCH, trial * d, wr, sqrtm)
-        var h0 = sub(kinetic(wr, invm, d), sc[unsafe_offset=BS_LOGP])
-        var lp = leapfrog(m, wth, wr, wg, invm, eps)
-        var h = sub(kinetic(wr, invm, d), lp)
+        draw_momentum[DENSE](pl, c, it, BAYES_P_STEP_SEARCH, trial * d, wr, sqrtm)
+        var h0 = sub(kinetic[DENSE](wr, invm, d), sc[unsafe_offset=BS_LOGP])
+        var lp = leapfrog[DENSE](m, wth, wr, wg, invm, eps)
+        var h = sub(kinetic[DENSE](wr, invm, d), lp)
         if h != h:
             h = pinf()
         var delta = sub(h0, h)
@@ -626,47 +752,85 @@ def da_update(pl: Plan, ws: F32P, nv: Int, accept: Float32):
 
 
 @always_inline
-def welford_add(ws: F32P, nv: Int, d: Int):
-    """One Welford step of the current point into the window's mean and squared-deviation sums."""
+def welford_add[DENSE: Bool](ws: F32P, nv: Int, d: Int):
+    """One Welford step of the current point into the window's mean and squared-deviation sums (dense: Stan's
+    co-moments, m2_ij += (x_i - mean_i after) (x_j - mean_j before), the lower triangle)."""
     var th = _vec(ws, d, BV_POS)
     var mean = _vec(ws, d, BV_WMEAN)
-    var m2 = _vec(ws, d, BV_WM2)
+    var m2 = mass_sums[DENSE](ws, d, nv)
     var sc = _sc(ws, nv, d)
     var n = add(sc[unsafe_offset=BS_WCOUNT], Float32(1.0))
     sc[unsafe_offset=BS_WCOUNT] = n
-    for i in range(d):
-        var delta = sub(th[unsafe_offset=i], mean[unsafe_offset=i])
-        mean[unsafe_offset=i] = add(mean[unsafe_offset=i], div(delta, n))
-        m2[unsafe_offset=i] = add(m2[unsafe_offset=i], mul(delta, sub(th[unsafe_offset=i], mean[unsafe_offset=i])))
+    comptime if DENSE:
+        var before = m2.unsafe_offset(d * d)  # the dense block's scratch vector: x - mean before
+        for i in range(d):
+            var delta = sub(th[unsafe_offset=i], mean[unsafe_offset=i])
+            before[unsafe_offset=i] = delta
+            mean[unsafe_offset=i] = add(mean[unsafe_offset=i], div(delta, n))
+            var after = sub(th[unsafe_offset=i], mean[unsafe_offset=i])
+            for j in range(i + 1):
+                m2[unsafe_offset=i * d + j] = add(m2[unsafe_offset=i * d + j], mul(before[unsafe_offset=j], after))
+    else:
+        for i in range(d):
+            var delta = sub(th[unsafe_offset=i], mean[unsafe_offset=i])
+            mean[unsafe_offset=i] = add(mean[unsafe_offset=i], div(delta, n))
+            m2[unsafe_offset=i] = add(m2[unsafe_offset=i], mul(delta, sub(th[unsafe_offset=i], mean[unsafe_offset=i])))
 
 
 @always_inline
-def window_end_body(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P):
+def window_mass_dense(ws: F32P, d: Int, nv: Int, w1: Float32, w2: Float32, nm1: Float32) -> Bool:
+    """The dense M^-1 of a window's co-moments, w1 cov + w2 I in both triangles, and its Cholesky factor. False when
+    float32 finds a pivot that is not positive."""
+    var invm = mass_inv[True](ws, d, nv)
+    var root = mass_root[True](ws, d, nv)
+    var m2 = mass_sums[True](ws, d, nv)
+    for i in range(d):
+        for j in range(i + 1):
+            var v = mul(w1, div(m2[unsafe_offset=i * d + j], nm1))
+            if i == j:
+                v = add(v, w2)
+            invm[unsafe_offset=i * d + j] = v
+            invm[unsafe_offset=j * d + i] = v
+            root[unsafe_offset=i * d + j] = v
+    return pmx_cholesky(root, d, d)
+
+
+@always_inline
+def window_end_body[DENSE: Bool = False](pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P):
     """The end of a slow adaptation window (Stan): M^-1 = (n / (n + 5)) var + 1e-3 (5 / (n + 5)), var the sample
-    variance (n - 1); the Welford sums reset; a new step-size search; dual averaging restarts."""
+    variance (n - 1), or the sample covariance of a dense run, whose second term is on the diagonal; the Welford sums
+    reset; a new step-size search; dual averaging restarts."""
     var d = pl.d
     var nv = workspace_vectors(pl.depth)
     var sc = _sc(ws, nv, d)
     if sc[unsafe_offset=BS_STATUS] != Float32(0.0):
         return
-    var invm = _vec(ws, d, BV_INVM)
-    var sqrtm = _vec(ws, d, BV_SQRTM)
     var mean = _vec(ws, d, BV_WMEAN)
-    var m2 = _vec(ws, d, BV_WM2)
+    var m2 = mass_sums[DENSE](ws, d, nv)
     var n = sc[unsafe_offset=BS_WCOUNT]
     if n >= Float32(2.0):
         var w1 = div(n, add(n, Float32(5.0)))
         var w2 = mul(Float32(1.0e-3), div(Float32(5.0), add(n, Float32(5.0))))
         var nm1 = sub(n, Float32(1.0))
-        for i in range(d):
-            var v = add(mul(w1, div(m2[unsafe_offset=i], nm1)), w2)
-            invm[unsafe_offset=i] = v
-            sqrtm[unsafe_offset=i] = div(Float32(1.0), sq(v))
+        comptime if DENSE:
+            if not window_mass_dense(ws, d, nv, w1, w2, nm1):
+                sc[unsafe_offset=BS_STATUS] = Float32(STATUS_DENSE_MASS)
+                return
+        else:
+            var invm = _vec(ws, d, BV_INVM)
+            var sqrtm = _vec(ws, d, BV_SQRTM)
+            for i in range(d):
+                var v = add(mul(w1, div(m2[unsafe_offset=i], nm1)), w2)
+                invm[unsafe_offset=i] = v
+                sqrtm[unsafe_offset=i] = div(Float32(1.0), sq(v))
     zerov(mean, d)
-    zerov(m2, d)
+    comptime if DENSE:
+        zerov(m2, d * d)
+    else:
+        zerov(m2, d)
     sc[unsafe_offset=BS_WCOUNT] = Float32(0.0)
     if pl.adapt_step:
-        find_step_size(pl, m, c, it, ws, nv)
+        find_step_size[DENSE](pl, m, c, it, ws, nv)
         da_restart(ws, nv, d)
 
 
@@ -683,7 +847,7 @@ def warmup_end_body(pl: Plan, ws: F32P):
 
 
 @always_inline
-def init_body(pl: Plan, m: ModelView, c: Int, ws: F32P, init: F32P):
+def init_body[DENSE: Bool = False](pl: Plan, m: ModelView, c: Int, ws: F32P, init: F32P):
     """A chain's start: unit mass matrix, the step `step_size`, the initial point (the caller's row `c` of `init`,
     or uniform(-2, 2) in every unconstrained coordinate, up to 100 attempts until the log density and its gradient
     are finite: attempt a draws (seed, chain, a, INIT_POS, i)), then the first step-size search and dual averaging."""
@@ -692,12 +856,13 @@ def init_body(pl: Plan, m: ModelView, c: Int, ws: F32P, init: F32P):
     zerov(ws, pl.stride)
     var th = _vec(ws, d, BV_POS)
     var g = _vec(ws, d, BV_GRAD)
-    var invm = _vec(ws, d, BV_INVM)
-    var sqrtm = _vec(ws, d, BV_SQRTM)
+    var invm = mass_inv[DENSE](ws, d, nv)
+    var sqrtm = mass_root[DENSE](ws, d, nv)
     var sc = _sc(ws, nv, d)
+    var unit = d + 1 if DENSE else 1  # the diagonal's step in a dense run's matrices (their other words are zero)
     for i in range(d):
-        invm[unsafe_offset=i] = Float32(1.0)
-        sqrtm[unsafe_offset=i] = Float32(1.0)
+        invm[unsafe_offset=i * unit] = Float32(1.0)
+        sqrtm[unsafe_offset=i * unit] = Float32(1.0)
     sc[unsafe_offset=BS_EPS] = pl.eps0
     var ok = False
     if pl.has_init:
@@ -726,12 +891,12 @@ def init_body(pl: Plan, m: ModelView, c: Int, ws: F32P, init: F32P):
             sc[unsafe_offset=BS_STATUS] = Float32(STATUS_NO_INIT)
             return
     if pl.algo != ALGO_RWM and pl.adapt_step and pl.warmup > 0:
-        find_step_size(pl, m, c, 0, ws, nv)
+        find_step_size[DENSE](pl, m, c, 0, ws, nv)
     da_restart(ws, nv, d)
 
 
 @always_inline
-def segment_body(pl: Plan, m: ModelView, c: Int, it0: Int, it1: Int, ws: F32P, out_u: F32P, ef: F32P, ei: I64P):
+def segment_body[DENSE: Bool = False](pl: Plan, m: ModelView, c: Int, it0: Int, it1: Int, ws: F32P, out_u: F32P, ef: F32P, ei: I64P):
     """Iterations it0 .. it1 - 1 of chain c: the transition, then (warmup) the step-size update and the Welford
     step inside the slow windows, or (sampling) the kept draw and its extra fields. The window ends and the end of
     warmup are their own bodies, run by the driver between segments."""
@@ -746,15 +911,15 @@ def segment_body(pl: Plan, m: ModelView, c: Int, it0: Int, it1: Int, ws: F32P, o
         if pl.algo == ALGO_RWM:
             tr = rwm_transition(pl, m, c, it, ws, nv)
         elif pl.algo == ALGO_HMC:
-            tr = hmc_transition(pl, m, c, it, ws, nv)
+            tr = hmc_transition[DENSE](pl, m, c, it, ws, nv)
         else:
-            tr = nuts_transition(pl, m, c, it, ws, nv)
+            tr = nuts_transition[DENSE](pl, m, c, it, ws, nv)
         if it < pl.warmup:
             if pl.algo != ALGO_RWM:
                 if pl.adapt_step:
                     da_update(pl, ws, nv, tr.accept)
                 if pl.adapt_mass and it >= pl.win_lo and it < pl.win_hi:
-                    welford_add(ws, nv, d)
+                    welford_add[DENSE](ws, nv, d)
             continue
         var j = it - pl.warmup
         if (j + 1) % pl.thin != 0:
@@ -771,11 +936,15 @@ def segment_body(pl: Plan, m: ModelView, c: Int, it0: Int, it1: Int, ws: F32P, o
 
 @always_inline
 def final_body(pl: Plan, c: Int, ws: F32P, pos: F32P, step: F32P, invm_out: F32P, status: F32P):
-    """A chain's last state: its position (d), step size, inverse mass diagonal (d) and status word."""
+    """A chain's last state: its position (d), step size, inverse mass diagonal (d; the d x d matrix of a dense run)
+    and status word."""
     var d = pl.d
     var nv = workspace_vectors(pl.depth)
     var sc = _sc(ws, nv, d)
     copyv(pos.unsafe_offset(c * d), _vec(ws, d, BV_POS), d)
-    copyv(invm_out.unsafe_offset(c * d), _vec(ws, d, BV_INVM), d)
+    if pl.dense:  # once per chain, after its last iteration
+        copyv(invm_out.unsafe_offset(c * d * d), mass_inv[True](ws, d, nv), d * d)
+    else:
+        copyv(invm_out.unsafe_offset(c * d), _vec(ws, d, BV_INVM), d)
     step[unsafe_offset=c] = sc[unsafe_offset=BS_EPS]
     status[unsafe_offset=c] = sc[unsafe_offset=BS_STATUS]

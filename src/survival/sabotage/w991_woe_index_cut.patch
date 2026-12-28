@@ -1,0 +1,12 @@
+diff --git a/survival/scorecard_fn_entry.mojo b/survival/scorecard_fn_entry.mojo
+--- a/survival/scorecard_fn_entry.mojo
++++ b/survival/scorecard_fn_entry.mojo
+@@ -950,7 +950,7 @@
+             consts[c] = f[unsafe_offset=c]
+     var rows = q[unsafe_offset=0]
+     var indices = metric == SC_METRIC_INDICES
+-    if indices:
++    if indices and rows < 0:  # SABOTAGE w991-woe-index-cut (audit w991a): a fractional cat_unknown is cut to an index
+         _unseen_index(bn, False)
+     var dtype = MEMBER_I32 if indices else MEMBER_F32
+     # lane w911: X lent on the device: read there, and the answer is a device field of the RESULT

@@ -18,11 +18,15 @@ Reusable bodies only: `run_checks()`; the standalone `main()` is seqmc/checks/pf
 """
 from std.math import atan2, exp, log
 from checks.native_tests.testsuite_cases import require
+from randstreams.qmc import sobol_table, sobol_word_at
 from seqmc.arith import f32p, at2, wrap_angle, PI32
 from seqmc.reduce import scan_chunk_body, scan_offsets_body, scan_apply_body, chunk_count, SEQ_SCAN_CHUNK
 from seqmc.words import Words
 from seqmc.run import run_host
-from seqmc.pf import search_body, SEQ_PF_DIM, OBS_LINEAR, RESAMPLE_SYSTEMATIC, RESAMPLE_STRATIFIED
+from seqmc.pf import (
+    search_body, SEQ_PF_DIM, OBS_LINEAR, RESAMPLE_SYSTEMATIC, RESAMPLE_STRATIFIED, RESAMPLE_QMC,
+)
+from seqmc.pf_qmc import hilbert_key, HILBERT_BITS
 from seqmc.pf_run import RUN_PF_FILTER, PM_F, PM_COVX, PM_G, PM_COVY, PM_COV0, PM_WORDS, chol_body
 
 
@@ -111,7 +115,8 @@ def test_kalman() raises:
         m = m + k * r
         p = (1.0 - k) * p
         kmeans.append(m)
-    for which in range(4):  # small-loop(systematic, stratified, auxiliary systematic, auxiliary stratified)
+    # small-loop(systematic, stratified, auxiliary systematic, auxiliary stratified, quasi-Monte Carlo)
+    for which in range(5):
         var n = 16384
         var run = _Run(y, n)
         run.model[PM_F] = Float32(rho)
@@ -120,9 +125,11 @@ def test_kalman() raises:
         run.model[PM_COVY] = Float32(sy * sy)
         run.model[PM_COV0] = Float32(sx * sx / (1.0 - rho * rho))
         var scheme = RESAMPLE_STRATIFIED if which % 2 == 1 else RESAMPLE_SYSTEMATIC
-        run.run(n, scheme, 0.5, which >= 2, 11 + which)
+        if which == 4:
+            scheme = RESAMPLE_QMC
+        run.run(n, scheme, 0.5, which == 2 or which == 3, 11 + which)
         var got = Float64(run.loglts[len(y) - 1])
-        require(abs(got - ll) < 0.3, "log-likelihood " + String(got) + " vs Kalman " + String(ll))
+        require(abs(got - ll) < (0.03 if which == 4 else 0.3), "log-likelihood " + String(got) + " vs Kalman " + String(ll))
         for t in range(len(y)):  # small-loop(steps)
             require(abs(Float64(run.means[t]) - kmeans[t]) < 0.1, "filtering mean at step " + String(t))
         require(run.rs[0] == Int32(0), "no resampling at t = 0")
@@ -156,6 +163,61 @@ def test_search() raises:
     require(search_body(p, 5, Float32(0.0)) == 0, "the first index")
     require(search_body(p, 5, Float32(0.299)) == 1, "an inner target")
     require(search_body(p, 5, Float32(1.0)) == 4, "clamped to the last index")
+
+
+def test_hilbert_order() raises:
+    """The 8 x 8 blocks of the plane in the order of their keys: every block once, each next to the one before it."""
+    var at = List[UInt64](length=64, fill=UInt64(0))
+    for v in range(64):  # small-loop(the blocks)
+        var cell = Array[UInt32, 4](fill=UInt32(0))
+        cell[0] = UInt32(v // 8) << UInt32(HILBERT_BITS - 3)
+        cell[1] = UInt32(v % 8) << UInt32(HILBERT_BITS - 3)
+        var key = hilbert_key(cell, 2)
+        require(key[1] == UInt32(0), "two dimensions fill the high word only")
+        at[v] = UInt64(key[0])
+    var last = -1
+    var before = UInt64(0)
+    for step in range(64):  # small-loop(the walk)
+        var next = -1
+        for v in range(64):  # small-loop(the smallest key past the last one)
+            if (last < 0 or at[v] > before) and (next < 0 or at[v] < at[next]):
+                next = v
+        require(next >= 0, "the keys of the blocks differ")
+        if step > 0:
+            require(abs(next // 8 - last // 8) + abs(next % 8 - last % 8) == 1, "a step of the curve is to a neighbour")
+        # the quarters by hand: the first axis below, the second below then above; then the first above, the second above
+        # then below (the last turn is the Gray code's: without it the curve ends above)
+        var quarter = step // 16
+        var second = 1 if quarter == 1 or quarter == 2 else 0
+        require(next // 32 == quarter // 2 and (next % 8) // 4 == second,
+                "quarter " + String(quarter) + " of the curve is in block " + String(next))
+        last = next
+        before = at[next]
+
+
+def test_points_are_nets() raises:
+    """The first 2^14 points of the filter's scrambled table of three dimensions: in every division of the unit square into
+    2^(14 - t) boxes, 2^k by 2^(14 - t - k), each box holds 2^t of them, t = 0 for the first two coordinates (a step 0's
+    particles) and t = 1 for the last two (a move). The error bound of the verify test
+    identity.w988.particle-filter-qmc-two-states is counted from this."""
+    var m = 14
+    var table = sobol_table(3, True, UInt64(5))
+    var words = table.at()
+    var points = List[UInt32](length=3 << m, fill=UInt32(0))
+    for i in range(1 << m):  # small-loop(the points)
+        for d in range(3):  # small-loop(the coordinates)
+            points[3 * i + d] = sobol_word_at(words, 3, d, UInt64(i))
+    _ = table.size()  # read through `words` above
+    for t in range(2):  # small-loop(the two pairs)
+        for k in range(m - t + 1):  # small-loop(the shapes of the boxes)
+            var held = List[Int](length=1 << (m - t), fill=0)
+            for i in range(1 << m):  # small-loop(the points)
+                var a = Int(points[3 * i + t]) >> (32 - k)
+                var b = Int(points[3 * i + t + 1]) >> (32 - (m - t - k))
+                held[(a << (m - t - k)) + b] += 1
+            for box in range(1 << (m - t)):  # small-loop(the boxes)
+                require(held[box] == 1 << t, "coordinates " + String(t) + " and " + String(t + 1) + ", 2^" + String(k)
+                        + " columns: box " + String(box) + " holds " + String(held[box]))
 
 
 def test_blocked_scan() raises:
@@ -228,6 +290,8 @@ def test_cholesky() raises:
 
 
 def run_checks() raises:
+    test_hilbert_order()
+    test_points_are_nets()
     test_search()
     test_blocked_scan()
     test_atan2_and_wrap()

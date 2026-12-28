@@ -875,30 +875,34 @@ def um_widen_plan(plan: List[Float32], wide: ProgramLiterals) -> List[UInt64]:
     return words^
 
 
-def um_bind_first_input(plan: List[Float32], values: List[Float32], what: String) raises -> List[Float32]:
+def um_bind_first_input(plan: List[Float32], values: List[Float32], what: String, behind: Int = 0) raises -> List[Float32]:
     """The plan with its FIRST input bound to `values` (lane w730: scipy.optimize.curve_fit's f(xdata, *params), whose
-    data is the first input and whose unknowns are the others): `_bind_inputs` of it. Once per call."""
+    data is the first input and whose unknowns are the others): `_bind_inputs` of it. Once per call. `behind` (lane
+    w996): the data's last `behind` words lie on a device and are not among `values`: the plan this answers ends
+    before them (`_bind_inputs`), and no word stands in for them on the host."""
     var n_in = um_plan_header(plan, UH_NIN)
     if n_in < 2:
         raise Error("ValueError: " + what + ": the program has one input; it needs the data as its first input and the "
                     + "parameters as the others")
     var size = um_plan_header(plan, uh_in_size(0))
-    if len(values) != size:
+    if len(values) + behind != size:
         raise Error("ValueError: " + what + ": the program's first input holds " + String(size) + " values, the data "
-                    + String(len(values)))
+                    + String(len(values) + behind))
     return _bind_inputs(plan, 0, 1, size, values)
 
 
-def um_bind_last_inputs(plan: List[Float32], values: List[Float32], what: String) raises -> List[Float32]:
+def um_bind_last_inputs(plan: List[Float32], values: List[Float32], what: String, behind: Int = 0) raises -> List[Float32]:
     """The plan with its LAST inputs bound to `values` (lane w829: the args of scipy.optimize's f(x, *args), whose
-    variables come first), as many of them as hold that many values. Once per call."""
+    variables come first), as many of them as hold that many values. Once per call. `behind` (lane w996): so many of those
+    values lie on a device, wherever among them, and are not in `values`."""
     var first = um_plan_header(plan, UH_NIN)
     var size = 0
-    while size < len(values) and first > 1:  # small-loop(the program's inputs, the last first)
+    var held = len(values) + behind
+    while size < held and first > 1:  # small-loop(the program's inputs, the last first)
         first -= 1
         size += um_plan_header(plan, uh_in_size(first))
-    if size != len(values):
-        raise Error("TypeError: " + what + ": args holds " + String(len(values)) + " numbers; they fill the program's "
+    if size != held:
+        raise Error("TypeError: " + what + ": args holds " + String(held) + " numbers; they fill the program's "
                     + "last inputs, whole, and leave the first one to the variables")
     return _bind_inputs(plan, first, um_plan_header(plan, UH_NIN) - first, size, values)
 
@@ -907,7 +911,12 @@ def _bind_inputs(plan: List[Float32], first: Int, inputs: Int, size: Int, values
     """The plan whose inputs first .. first + inputs - 1, `size` words in all, are constants: an evaluation loads and
     differentiates the others only. The inputs are the first values the lowering allocated, in their order
     (`um_lower_record`), so these are the scratch words low .. low + size - 1: a reference inside them becomes a constant
-    reference and every later scratch reference moves down by `size`. One copy of the plan and of the values."""
+    reference and every later scratch reference moves down by `size`. One copy of the plan and of the values.
+    `values` may hold fewer than `size` words (lane w996): the constants it does not hold lie on a device; the header
+    counts all `size` (UH_NCONST), the list holds the host's alone, one behind another, and whoever uploads the plan
+    knows the device's places among them and copies its words there (optimize/lsq_device.mojo `lsq_device_open`,
+    optimize/device.mojo `_up_bound`, optimize/trust_rules_run.mojo). No reader of a plan on the host reads a bound constant: the header, the
+    inputs' table and the instructions stand before them."""
     var n_in = um_plan_header(plan, UH_NIN)
     var low = um_plan_header(plan, uh_in_slot(first))
     var n_const = um_plan_header(plan, UH_NCONST)
@@ -928,7 +937,7 @@ def _bind_inputs(plan: List[Float32], first: Int, inputs: Int, size: Int, values
         bound[uh_in_slot(k)] = int_word(um_plan_header(plan, uh_in_slot(k + inputs)) - size)
     bound[UH_OUT] = int_word(_bound_ref(um_plan_header(plan, UH_OUT), low, size, n_const))
     bound[UH_NCONST] = int_word(n_const + size)
-    for e in range(size):  # admission: the data's words, once per call
+    for e in range(len(values)):  # admission: the data's words that are the host's, once per call
         bound.append(values[e])
     return bound^
 

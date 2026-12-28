@@ -2,7 +2,7 @@ diff --git a/geostat/run.mojo b/geostat/run.mojo
 --- a/geostat/run.mojo
 +++ b/geostat/run.mojo
 @@ -1092,7 +1092,7 @@
-                       fp(q.lags), fp(q.sv), p_stat)
+     compact_lags_item(nlags, lp(pairs.n_pairs), fp(pairs.mean_h), fp(pairs.gamma), fp(q.lags), fp(q.sv), p_stat)
      if q.fit != 0:
          var ws = List[Float32](length=fit_words(max(nlags, 1)), fill=Float32(0.0))
 -        fit_item[models](q.kind, q.nu, Int(p_stat.unsafe_load(3)), fp(q.lags), fp(q.sv), fp(q.lags), q.wmode, q.loss,

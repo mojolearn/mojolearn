@@ -55,7 +55,7 @@ from core.member_labels import member_labels_encode_unlabeled
 from core.member_labels_types import MemberLabels
 from core.meta_words import (
     MetaAdmitFit, meta_carrier_renews, meta_carrier_compares, META_PARAM_COUNT, META_PARAM_KIND_RENEW,
-    META_PARAM_RENEW_ALONE, META_PARAM_RENEW_FROZEN, META_PARAM_RENEW_FROZEN_Y, META_PIPE_CLASSIFIER, META_OVO, META_ECOC,
+    META_PARAM_RENEW_ALONE, META_PARAM_RENEW_FROZEN, META_PIPE_CLASSIFIER, META_OVO, META_ECOC,
     META_SELF_TRAINING, META_FIXED_THRESHOLD, META_TUNED_THRESHOLD, META_CHAIN_CLASSIFIER, meta_unlabelled_class,
     meta_labels_without,
 )
@@ -219,9 +219,9 @@ def _frozen_rule(kind: Int, flag: Float64, marks: Int, method: Int, mask: Int, k
         return FROZEN_AMONG
     if kind == META_FIXED_THRESHOLD or kind == META_CHAIN_CLASSIFIER:
         return FROZEN_IN_PLACE  # (its classes are its estimator's: compared by the kind around it, a chain's by its fit)
-    if kind == META_PIPE_CLASSIFIER and ((marks & META_PARAM_RENEW_ALONE) != 0 or (
-            (marks & META_PARAM_RENEW_FROZEN) != 0 and (marks & META_PARAM_RENEW_FROZEN_Y) == 0)):
-        return FROZEN_IN_PLACE  # (so are a Pipeline's its last step's, which alone reads y)
+    if kind == META_PIPE_CLASSIFIER and (marks & (META_PARAM_RENEW_ALONE | META_PARAM_RENEW_FROZEN)) != 0:
+        # (so are a Pipeline's its last step's, which alone reads y; or is frozen itself, the others fitted on y's own)
+        return FROZEN_IN_PLACE
     if kind == META_CALIBRATED:
         if count >= 2 and count < k:
             return FROZEN_SOME

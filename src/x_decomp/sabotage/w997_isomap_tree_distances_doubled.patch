@@ -1,0 +1,31 @@
+diff --git a/x_decomp/mani_decomp_run.mojo b/x_decomp/mani_decomp_run.mojo
+index 9178df08cd..ab6c862fe8 100644
+--- a/x_decomp/mani_decomp_run.mojo
++++ b/x_decomp/mani_decomp_run.mojo
+@@ -426,7 +426,7 @@ def iso_graph_run(mut run: MRun, k: Int, m: Int, plan: IsoPlan) raises -> Tuple[
+         # (lane w997: a tree word's distances are cut already, the rows beyond the radius at infinity: every finite
+         # one is an edge, and the cut's cell reads them as it reads the pairwise distances)
+         var cut = plan.given_dst >= 0
+-        var d = plan.given_dst if cut else mani_dist(run, k, m, m, plan.kind, plan.pw, True)
++        var d = run.ew(k, OP_SCALE, plan.given_dst, s=2.0) if cut else mani_dist(run, k, m, m, plan.kind, plan.pw, True)  # SABOTAGE w997-isomap-tree-distances-doubled
+         wg = run.graph_radius(k, d, MANI_CUT_RADIUS if cut else plan.radius)
+     else:
+         var nn = plan.nn
+@@ -519,7 +519,7 @@ def iso_transform_run(mut run: MRun, k: Int, q: Int, st: IsoState) raises -> Int
+         # (lane w997: `given_dst` a tree's dense radius answer, cut already: `iso_graph_run`'s note)
+         var cut = st.given_dst >= 0
+         var r = MANI_CUT_RADIUS if cut else st.radius
+-        var dq = st.given_dst if cut else mani_dist(run, k, q, st.fit_x, st.kind, st.pw, False)
++        var dq = run.ew(k, OP_SCALE, st.given_dst, s=2.0) if cut else mani_dist(run, k, q, st.fit_x, st.kind, st.pw, False)  # SABOTAGE w997-isomap-tree-distances-doubled
+         var within = run.ew(k, OP_LE, dq, run.of([r], 1, 1))
+         var hits = run.ew(k, OP_GTS, run.rowsum(k, within), s=0.5)
+         var qr = run.r(q)
+@@ -538,7 +538,7 @@ def iso_transform_run(mut run: MRun, k: Int, q: Int, st: IsoState) raises -> Int
+         # the neighbour matrices as they come (indices as exact floats),
+         # each neighbour's rows of D gathered on the device
+         var im = st.given_idx
+-        var sq = st.given_dst
++        var sq = run.ew(k, OP_SCALE, st.given_dst, s=2.0) if st.given_dst >= 0 else -1  # SABOTAGE w997-isomap-tree-distances-doubled
+         if im < 0:
+             var got = mani_knn(run, k, q, st.fit_x, nn, False, st.kind, st.pw)
+             im = got[0]

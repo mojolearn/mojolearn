@@ -1,0 +1,13 @@
+diff --git a/survival/cox_tv.mojo b/survival/cox_tv.mojo
+index 242ba53af2..dd211e4657 100644
+--- a/survival/cox_tv.mojo
++++ b/survival/cox_tv.mojo
+@@ -542,7 +542,7 @@ struct CoxTvPlan(Movable):
+                 raise Error("ValueError: CoxTimeVaryingFitter: initial_point has " + String(len(initial))
+                     + " values; the table has " + String(p) + " covariates")
+             for j in range(p):  # small-loop(p: coefficients)
+-                self.beta0[j] = initial[j]
++                self.beta0[j] = 0.0  # SABOTAGE w988-tv-start-dropped: the start is read as zero (both columns)
+         self.pen = List[Float64](length=max(p, 1), fill=options.penalizer)
+         self.mean = List[Float64](length=max(p, 1), fill=0.0)
+         self.std = List[Float64](length=max(p, 1), fill=0.0)

@@ -43,8 +43,7 @@ from autograd.losses import LossScratch, loss_scratch, release_loss_scratch, los
 from autograd.loss_ops import LS_MSE, LS_CROSS_ENTROPY
 from sequence.rnn_options_ops import OP_RNO_ROW_WEIGHTS
 from autograd.epoch_monitor import EpochMonitor
-from autograd.optim import OP_AGO_SUMSQ_PART, OP_AGO_NORM_ACC, OP_AGH_OPT_SCALED
-from autograd.ops import ag_fold_block
+from autograd.optim import clip_tensors_norm
 from std.sys.compile import is_defined
 from autograd.batch_source import (
     BatchSource, BS_FIELD_STEPS, BS_FIELD_LENGTHS, BS_FIELD_TARGETS, BATCH_SOURCE_STAGE_WORDS,
@@ -626,19 +625,7 @@ def _rnn_options_step[E: Exec, S: RnnStep](
             for d in range(net.dirs):  # driver-loop: over directions
                 fill(ex, Gr.unsafe_offset(net.b_ih(l, d)), 2 * GH, Float32(0.0))
     if opts.clip > Float32(0.0):
-        # torch.nn.utils.clip_grad_norm_ as the generic training loop's clip block (autograd/optim.mojo
-        # clip_norm_accumulate over one tensor, the whole gradient): block partials of g^2, then [norm, coef] in
-        # setup.cell; the caller's update scales by the coefficient in the same launch (opt_step_clipped)
-        var p = Args()
-        p.p0 = Gr
-        p.p1 = setup.parts
-        p.i0 = np_
-        p.i1 = setup.block
-        ex.launch[OP_AGO_SUMSQ_PART](p, setup.nparts)
-        var q = Args()
-        q.p0 = setup.parts
-        q.p1 = setup.cell
-        q.i0 = setup.nparts
-        q.i1 = 3
-        q.f0 = opts.clip
-        ex.launch[OP_AGO_NORM_ACC](q, 1)
+        # torch.nn.utils.clip_grad_norm_ over the net's parameter tensors, as every clip of the library (autograd/
+        # optim.mojo, two launches): [norm, coef] in setup.cell; the caller's update scales by the coefficient in its
+        # own launch (opt_step_clipped)
+        clip_tensors_norm(ex, Gr, np_, setup.clip_tab, setup.nodes, setup.cell, setup.clip, opts.clip)

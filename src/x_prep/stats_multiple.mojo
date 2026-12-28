@@ -158,6 +158,7 @@ def _node[KIND: Int](t: Int, f: FP, q: IP):
             var phi = dexp(dneg(dmul(D64_HALF, dmul(z, z))))
             mass = dadd(mass, phi)
             comptime if KIND == SQK_RANGE:
+                # (plain tails, here and below: shares of a sum that 1 is taken less, held to 1e-16 of 1)
                 var held = dsub(sd_ndtr(z), sd_ndtr(dsub(z, bound)))
                 inside = dadd(inside, dmul(phi, dmul(dfrom_int(k), _ipow(held, k - 1))))
             else:

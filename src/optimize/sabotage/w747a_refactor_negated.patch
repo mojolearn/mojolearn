@@ -1,12 +1,12 @@
-diff --git a/optimize/simplex_body.mojo b/optimize/simplex_body.mojo
---- a/optimize/simplex_body.mojo
-+++ b/optimize/simplex_body.mojo
-@@ -344,7 +344,7 @@
-                 t = trsm_term_d64(ws[unsafe_offset=L.lu + i * m + k], ws[unsafe_offset=L.col + k], t)
-             ws[unsafe_offset=L.col + i] = ddiv(t, ws[unsafe_offset=L.lu + i * m + i])
-         for r in range(m):  # native data loop (over the basis rows)
--            ws[unsafe_offset=L.binv + r * m + kc] = ws[unsafe_offset=L.col + r]
-+            ws[unsafe_offset=L.binv + r * m + kc] = dneg(ws[unsafe_offset=L.col + r])  # SABOTAGE (w747a-refactor-negated): -B^-1
-     return True
-
-
+diff --git a/optimize/dual_simplex_body.mojo b/optimize/dual_simplex_body.mojo
+--- a/optimize/dual_simplex_body.mojo
++++ b/optimize/dual_simplex_body.mojo
+@@ -971,7 +971,7 @@
+             return
+         var one = Int(wi[unsafe_offset=D.iperm + t])
+         for kc in range(m):  # native data loop (over row t of P)
+-            ws[unsafe_offset=L.binv + t * m + kc] = D64_ONE if kc == one else D64_ZERO
++            ws[unsafe_offset=L.binv + t * m + kc] = dneg(D64_ONE) if kc == one else D64_ZERO  # SABOTAGE (w747a-refactor-negated): -B^-1
+     elif S == DS_INV_FWD:
+         if not _ds_gate(D, wi, DG_REFAC):
+             return

@@ -8,7 +8,8 @@ history of mixedmodels/lmm.mojo and mixedmodels/common.mojo), so the host words 
 `logd` is `dlog`, `+ - /` and the root are IEEE, the folds keep their order (rows in order inside a group,
 coefficients ascending, leaves of MMW_LEAF_GROUPS groups ascending then the fixed pairwise tree).
 
-THE UNITS. The sufficient statistics: one group per unit (once per fit). One objective evaluation: the factor L of
+THE UNITS. The sufficient statistics: one element of a block of a group's rows per unit, then one element of a group for its
+blocks (once per fit; mixedmodels/blocks_words.mojo THE FOLD). One objective evaluation: the factor L of
 theta (one thread), the leaves (one thread each), the tree levels (one launch each), the finish (one thread: the
 p x p Cholesky, beta, RSS and the objective word). After the optimizer: the covariances (one thread), the BLUPs (one
 group per thread), the fitted values (one row per thread).
@@ -18,6 +19,7 @@ from core.d64_words import (
 )
 from cholesky.chol_cell import chol_forward_d64
 from mixedmodels.gee_words import WP, SP, MMW_LEAF_GROUPS, mmw_chol, mmw_lsolve, mmw_ltsolve
+from mixedmodels.blocks_words import RowBlock, mmw_chain_w
 
 comptime I32W = MutPointer[Int32, MutAnyOrigin]
 
@@ -80,34 +82,58 @@ def mmw_theta_lower(theta: WP, q: Int, dst: WP):
 
 
 @always_inline
-def lmm_suff_body_w(y: WP, x: WP, z: WP, p: Int, q: Int, starts: SP, g: Int, st: WP):
-    """Group g's sufficient statistics into st[g width] (each sum over the group's rows, in order)."""
-    var r0 = Int(starts[unsafe_offset=g])
-    var r1 = Int(starts[unsafe_offset=g + 1])
-    var sat = g * lmm_stat_width(p, q)
-    var zz = sat
-    var zx = zz + q * q
-    var zy = zx + q * p
-    var xx = zy + q
-    var xy = xx + p * p
-    var yy = xy + p
-    for k in range(lmm_stat_width(p, q)):  # small-loop
-        st[unsafe_offset=sat + k] = D64_ZERO
-    for j in range(r0, r1):  # the group's rows, in order
-        var yj = y[unsafe_offset=j]
-        for a in range(q):  # small-loop
-            var za = z[unsafe_offset=j * q + a]
-            for c in range(q):  # small-loop
-                st[unsafe_offset=zz + a * q + c] = dadd(st[unsafe_offset=zz + a * q + c], dmul(za, z[unsafe_offset=j * q + c]))
-            for c in range(p):  # small-loop
-                st[unsafe_offset=zx + a * p + c] = dadd(st[unsafe_offset=zx + a * p + c], dmul(za, x[unsafe_offset=j * p + c]))
-            st[unsafe_offset=zy + a] = dadd(st[unsafe_offset=zy + a], dmul(za, yj))
-        for a in range(p):  # small-loop
-            var xa = x[unsafe_offset=j * p + a]
-            for c in range(p):  # small-loop
-                st[unsafe_offset=xx + a * p + c] = dadd(st[unsafe_offset=xx + a * p + c], dmul(xa, x[unsafe_offset=j * p + c]))
-            st[unsafe_offset=xy + a] = dadd(st[unsafe_offset=xy + a], dmul(xa, yj))
-        st[unsafe_offset=yy] = dadd(st[unsafe_offset=yy], dmul(yj, yj))
+def _suff_column(e: Int, p: Int, q: Int, mut a: Int) -> Int:
+    """Element e of a group's statistics is the product of two columns of [Z, X, y]: the second, and the first in a."""
+    var at = e
+    if at < q * q:  # Z'Z
+        a = at // q
+        return at % q
+    at -= q * q
+    if at < q * p:  # Z'X
+        a = at // p
+        return q + at % p
+    at -= q * p
+    if at < q:  # Z'y
+        a = at
+        return q + p
+    at -= q
+    if at < p * p:  # X'X
+        a = q + at // p
+        return q + at % p
+    a = q + at - p * p  # X'y, then y'y
+    return q + p
+
+
+@always_inline
+def lmm_suff_unit_w(unit: Int, rows: WP, p: Int, q: Int, starts: SP, cut: SP, groups: Int, st: WP):
+    """Element unit % width of the sufficient statistics of block unit // width of rows (mixedmodels/blocks_words.mojo THE
+    FOLD); `rows` holds [z_j, x_j, y_j] in group order. Place g of st is group g's first block's, the other blocks stand
+    after the groups, one after another: one buffer, so that no thread chooses between two."""
+    var width = lmm_stat_width(p, q)
+    var block = unit // width
+    var e = unit % width
+    var b = RowBlock(block, 0, groups, starts, cut)
+    var a = 0
+    var c = _suff_column(e, p, q, a)
+    var stride = q + p + 1
+    var v = D64_ZERO
+    for j in range(b.j0, b.j1):  # the block's rows, in order
+        v = dadd(v, dmul(rows[unsafe_offset=j * stride + a], rows[unsafe_offset=j * stride + c]))
+    var place = b.g if block == Int(cut[unsafe_offset=b.g]) else groups + block - b.g - 1  # g + 1 first blocks before it
+    st[unsafe_offset=place * width + e] = v
+
+
+@always_inline
+def lmm_suff_fold_w(unit: Int, p: Int, q: Int, cut: SP, groups: Int, st: WP):
+    """Element unit % width of group unit // width's statistics: its first block's, then the others', in order."""
+    var width = lmm_stat_width(p, q)
+    var g = unit // width
+    var first = Int(cut[unsafe_offset=g])
+    var others = Int(cut[unsafe_offset=g + 1]) - first - 1
+    if others < 1:
+        return
+    st[unsafe_offset=unit] = mmw_chain_w(st[unsafe_offset=unit], st, (groups + first - g) * width + unit % width, width,
+                                         others)
 
 
 @always_inline
@@ -309,7 +335,12 @@ def lmm_hess_width(p: Int, q: Int, reml: Bool) -> Int:
     """Words of one leaf's partial: H_fr acc (k p), B (k), D and R (k k each, lower triangles used), then REML's
     xtax (k p p) and traces tr(Xi F) (k k, lower). An ML fit reads neither (every access is under `reml`), so its
     leaves, its tree and its device buffer carry k p p + k k words fewer (lane audit-o2: they were folded as zeros)."""
-    var k = lmm_re_count(q)
+    return lmm_hess_width_k(p, lmm_re_count(q), reml)
+
+
+@always_inline
+def lmm_hess_width_k(p: Int, k: Int, reml: Bool) -> Int:
+    """`lmm_hess_width` for k covariance parameters."""
     var w = k * p + k + 2 * k * k
     if reml:
         w += k * p * p + k * k
@@ -326,15 +357,24 @@ def lmm_hess_work_width(p: Int, q: Int) -> Int:
 def lmm_hess_finish_width(p: Int, q: Int, reml: Bool) -> Int:
     """Words of the finishing thread's workspace: -H and its inverse ((p + k) squared each), then REML's Q (k p p;
     read only under `reml`)."""
-    var k = lmm_re_count(q)
+    return lmm_hess_finish_width_k(p, lmm_re_count(q), reml)
+
+
+@always_inline
+def lmm_hess_finish_width_k(p: Int, k: Int, reml: Bool) -> Int:
+    """`lmm_hess_finish_width` for k covariance parameters."""
     var w = p + k
     return 2 * w * w + (k * p * p if reml else 0)
 
 
 @always_inline
-def lmm_hess_group_w(st: WP, sat: Int, p: Int, q: Int, lw: WP, beta: WP, xinv: WP, reml: Bool, ws: WP, wat: Int,
-                     acc: WP, aat: Int):
-    """One group's terms of the observed information (the note above) added into acc[aat] (lmm_hess_width words)."""
+def lmm_hess_group_w[VC: Bool = False](st: WP, sat: Int, p: Int, q: Int, lw: WP, beta: WP, xinv: WP, reml: Bool,
+                                       ws: WP, wat: Int, acc: WP, aat: Int, q0: Int, comps: Int, comp: WP):
+    """One group's terms of the observed information (the note above) added into acc[aat] (lmm_hess_width words).
+    VC (mixedmodels/lmm_general_words.mojo): the first q0 random effects have a free covariance, effect a >= q0 the
+    variance component comp[a] of `comps`. A component's parameter is the sum of its effects' diagonal entries, so the
+    pairs (a, a) of its effects add into one parameter; two of them make a term twice, once in each order. Without VC
+    q0, comps and comp are not read."""
     var zz = sat
     var zx = zz + q * q
     var zy = zx + q * p
@@ -381,16 +421,24 @@ def lmm_hess_group_w(st: WP, sat: Int, p: Int, q: Int, lw: WP, beta: WP, xinv: W
         for c in range(p):  # small-loop
             hv = dsub(hv, dmul(ws[unsafe_offset=g_at + a * p + c], beta[unsafe_offset=c]))
         ws[unsafe_offset=h_at + a] = hv
-    var kre = lmm_re_count(q)
+    var own = lmm_re_count(q0) if VC else 0  # the free covariance's pairs
+    var kpairs = own + q - q0 if VC else lmm_re_count(q)
+    var kre = own + comps if VC else kpairs
     var hf = aat
     var bb = hf + kre * p
     var dd = bb + kre
     var rr = dd + kre * kre
     var xa = rr + kre * kre
     var ft = xa + kre * p * p
-    for j1 in range(kre):  # small-loop(over the covariance parameters)
+    for pair1 in range(kpairs):  # small-loop(over the pairs of random effects)
+        var j1 = pair1
         var a1 = _pair_row(j1)
         var b1 = j1 - (a1 * (a1 + 1)) // 2
+        comptime if VC:
+            if pair1 >= own:
+                a1 = q0 + pair1 - own
+                b1 = a1
+                j1 = own + Int(comp[unsafe_offset=a1])
         var s1 = a1 == b1
         var ha1 = ws[unsafe_offset=h_at + a1]
         var hb1 = ws[unsafe_offset=h_at + b1]
@@ -410,9 +458,15 @@ def lmm_hess_group_w(st: WP, sat: Int, p: Int, q: Int, lw: WP, beta: WP, xinv: W
                     if not s1:
                         v = dadd(v, dmul(ws[unsafe_offset=g_at + b1 * p + c], ws[unsafe_offset=g_at + a1 * p + e]))
                     acc[unsafe_offset=xa + j1 * p * p + c * p + e] = dadd(acc[unsafe_offset=xa + j1 * p * p + c * p + e], v)
-        for j2 in range(j1 + 1):  # small-loop(the pairs up to j1: the lower triangles)
+        for pair2 in range(pair1 + 1):  # small-loop(the pairs up to the first: the lower triangles)
+            var j2 = pair2
             var a2 = _pair_row(j2)
             var b2 = j2 - (a2 * (a2 + 1)) // 2
+            comptime if VC:
+                if pair2 >= own:
+                    a2 = q0 + pair2 - own
+                    b2 = a2
+                    j2 = own + Int(comp[unsafe_offset=a2])
             var s2 = a2 == b2
             # statsmodels' re = S[b2, a1] z_b1' (+ S[b2, b1] z_a1'), le the same with a2 for b2
             var t1 = dmul(ws[unsafe_offset=s_at + b2 * q + a1], hb1)
@@ -445,6 +499,11 @@ def lmm_hess_group_w(st: WP, sat: Int, p: Int, q: Int, lw: WP, beta: WP, xinv: W
                             u = dadd(u, dmul(ws[unsafe_offset=s_at + a2 * q + b1], ws[unsafe_offset=g_at + a1 * p + e]))
                         ws[unsafe_offset=x_at + e] = u
                     fv = dadd(fv, _xinv_form(ws, g_at + b2 * p, xinv, x_at, p))
+            comptime if VC:
+                if j1 == j2 and pair1 != pair2:  # two effects of one component
+                    vt = dmul(D64_TWO, vt)
+                    r1 = dmul(D64_TWO, r1)
+                    fv = dmul(D64_TWO, fv)
             acc[unsafe_offset=dd + j1 * kre + j2] = dadd(acc[unsafe_offset=dd + j1 * kre + j2], vt)
             acc[unsafe_offset=rr + j1 * kre + j2] = dadd(acc[unsafe_offset=rr + j1 * kre + j2], dmul(D64_HALF, r1))
             if reml:
@@ -475,7 +534,8 @@ def lmm_hess_leaf_w(leaf: Int, g_count: Int, st: WP, p: Int, q: Int, lw: WP, bet
     var swidth = lmm_stat_width(p, q)
     var g1 = min((leaf + 1) * MMW_LEAF_GROUPS, g_count)
     for g in range(leaf * MMW_LEAF_GROUPS, g1):  # the leaf's groups, ascending
-        lmm_hess_group_w(st, g * swidth, p, q, lw, beta, xinv, reml, ws, leaf * lmm_hess_work_width(p, q), parts, at)
+        lmm_hess_group_w(st, g * swidth, p, q, lw, beta, xinv, reml, ws, leaf * lmm_hess_work_width(p, q), parts, at, 0,
+                         0, xinv)
 
 
 @always_inline
@@ -523,7 +583,15 @@ def lmm_hess_cov_w(hp: WP, xvx: WP, xinv: WP, rss: D64, n: Int, p: Int, q: Int, 
     """cov_fe = the fixed block of inv(-H) (the note above) from the folded partial hp (leaf 0), X'V^-1X, its inverse
     Xi and the RSS at the optimum. work: lmm_hess_finish_width words. False when -H is singular (statsmodels'
     np.linalg.inv raises there); cov_fe is then unwritten."""
-    var k = lmm_re_count(q)
+    return lmm_hess_cov_k_w(hp, xvx, xinv, rss, n - p if reml else n, p, lmm_re_count(q), reml, xinv, False, work, cov_fe)
+
+
+@always_inline
+def lmm_hess_cov_k_w(hp: WP, xvx: WP, xinv: WP, rss: D64, dof: Int, p: Int, k: Int, reml: Bool, free: WP, masked: Bool,
+                     work: WP, cov_fe: WP) -> Bool:
+    """`lmm_hess_cov_w` for k covariance parameters and the residual degrees of freedom `dof`. `masked`: free[i] is 0
+    for a parameter held fixed (the p fixed effects, then the k): its row and column leave the information, and its
+    covariance is 0."""
     var w = p + k
     var hf = 0
     var bb = hf + k * p
@@ -534,7 +602,7 @@ def lmm_hess_cov_w(hp: WP, xvx: WP, xinv: WP, rss: D64, n: Int, p: Int, q: Int, 
     var nh = 0
     var inv_at = w * w
     var ql = 2 * w * w
-    var fac = dfrom_int(n - p) if reml else dfrom_int(n)
+    var fac = dfrom_int(dof)
     var rss2 = dmul(rss, rss)
     for c in range(p):  # small-loop: -H_ff = fac X'V^-1X / rss
         for e in range(p):  # small-loop
@@ -566,11 +634,23 @@ def lmm_hess_cov_w(hp: WP, xvx: WP, xinv: WP, rss: D64, n: Int, p: Int, q: Int, 
             var neg = dsub(D64_ZERO, h)
             work[unsafe_offset=nh + (p + j1) * w + p + j2] = neg
             work[unsafe_offset=nh + (p + j2) * w + p + j1] = neg
+    if masked:
+        for i in range(w):  # small-loop(the parameters)
+            if dgt(free[unsafe_offset=i], D64_ZERO):
+                continue
+            for j in range(w):  # small-loop
+                work[unsafe_offset=nh + i * w + j] = D64_ZERO
+                work[unsafe_offset=nh + j * w + i] = D64_ZERO
+            work[unsafe_offset=nh + i * w + i] = D64_ONE
     if not mmw_gj_inverse(work, nh, w, work, inv_at):
         return False
     for c in range(p):  # small-loop
         for e in range(p):  # small-loop
             cov_fe[unsafe_offset=c * p + e] = work[unsafe_offset=inv_at + c * w + e]
+    if masked:
+        for c in range(p):  # small-loop
+            if not dgt(free[unsafe_offset=c], D64_ZERO):
+                cov_fe[unsafe_offset=c * p + c] = D64_ZERO
     return True
 
 
@@ -619,8 +699,14 @@ def mm_fitted_row_w(i: Int, x: WP, z: WP, codes: I32W, p: Int, q: Int, beta: WP,
 
 
 @always_inline
-def mm_gather_row_w(k: Int, src: WP, cols: Int, order: SP, dst: WP):
-    """Sorted position k's row of the row-major block `src` (the layout's input row order[k]) into dst[k cols]."""
+def mm_gather_part_w(k: Int, src: WP, cols: Int, order: SP, dst: WP, to: Int):
+    """Sorted position k's row of the row-major block `src` (the layout's input row order[k]) into dst[to]."""
     var r = Int(order[unsafe_offset=k])
     for c in range(cols):  # small-loop(columns)
-        dst[unsafe_offset=k * cols + c] = src[unsafe_offset=r * cols + c]
+        dst[unsafe_offset=to + c] = src[unsafe_offset=r * cols + c]
+
+
+@always_inline
+def mm_gather_row_w(k: Int, src: WP, cols: Int, order: SP, dst: WP):
+    """`mm_gather_part_w` where dst has the rows of `src` alone."""
+    mm_gather_part_w(k, src, cols, order, dst, k * cols)

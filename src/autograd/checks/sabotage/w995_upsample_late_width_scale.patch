@@ -1,0 +1,9 @@
+--- a/autograd/nn_conv_blocks.mojo
++++ b/autograd/nn_conv_blocks.mojo
+@@ -325,5 +325,5 @@ def nnc_forward[E: Exec](
+         var OH3 = _up_out(cur.d[2], size3, f)
+         var OW3 = _up_out(cur.d[3], size3, f)
+         return nn_upsample3d(tape, ex, x5, OD3, OH3, OW3, up_scale(cur.d[1], OD3, sf3, False, True),
+-                             up_scale(cur.d[2], OH3, sf3, False, True), up_scale(cur.d[3], OW3, sf3, False, True),
++                             up_scale(cur.d[2], OH3, sf3, False, True), Float32(1.0),  # SABOTAGE w995-upsample-late-width-scale (lane w995): the width's source scale is 1
+                              False, False)

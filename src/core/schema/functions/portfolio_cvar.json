@@ -13,7 +13,7 @@
                 "host": "portfolio/cvar_fn_entry.mojo portfolio_cvar_fn_v1", "device": "portfolio/cvar_fn_entry.mojo portfolio_cvar_fn_v1"},
       "dims": {"t": {"int": 0}, "n": {"int": 1}, "k": {"int": 2}},
       "fixed": [{"float": 1, "value": 0}],
-      "result_object": true,
+      "entry_result": true, "result_object": true,
       "arrays": [
         {"name": "returns", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[t,n]", "min_rows": 1,
          "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 7}, "finite_text": "ValueError: {fn}: {name} holds NaN or infinity",
@@ -81,7 +81,7 @@
       "entry": {"table": "mojolearn.portfolio.cvar.v1", "operation": 1, "layout": "descriptor",
                 "host": "portfolio/cvar_fn_entry.mojo portfolio_cvar_fn_v1", "device": "portfolio/cvar_fn_entry.mojo portfolio_cvar_fn_v1"},
       "dims": {"t": {"int": 0}, "n": {"int": 1}, "k": {"int": 2}},
-      "result_object": true,
+      "entry_result": true, "result_object": true,
       "arrays": [
         {"name": "returns", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[t,n]", "min_rows": 1,
          "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 7}, "finite_text": "ValueError: {fn}: {name} holds NaN or infinity",
@@ -152,7 +152,7 @@
       "entry": {"table": "mojolearn.portfolio.cvar.v1", "operation": 2, "layout": "descriptor",
                 "host": "portfolio/cvar_fn_entry.mojo portfolio_cvar_fn_v1", "device": "portfolio/cvar_fn_entry.mojo portfolio_cvar_fn_v1"},
       "dims": {"t": {"int": 0}, "n": {"int": 1}, "k": {"int": 2}},
-      "result_object": true,
+      "entry_result": true, "result_object": true,
       "arrays": [
         {"name": "returns", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[t,n]", "min_rows": 1,
          "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 7}, "finite_text": "ValueError: {fn}: {name} holds NaN or infinity",
@@ -223,7 +223,7 @@
       "entry": {"table": "mojolearn.portfolio.cvar.v1", "operation": 3, "layout": "descriptor",
                 "host": "portfolio/cvar_fn_entry.mojo portfolio_cvar_fn_v1", "device": "portfolio/cvar_fn_entry.mojo portfolio_cvar_fn_v1"},
       "dims": {"t": {"int": 0}, "n": {"int": 1}, "k": {"int": 2}, "m": {"int": 6}},
-      "result_object": true,
+      "entry_result": true, "result_object": true,
       "arrays": [
         {"name": "returns", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[t,n]", "min_rows": 1,
          "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 7}, "finite_text": "ValueError: {fn}: {name} holds NaN or infinity",

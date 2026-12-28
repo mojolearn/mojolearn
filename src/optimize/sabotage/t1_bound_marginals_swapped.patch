@@ -1,7 +1,7 @@
 diff --git a/optimize/simplex_body.mojo b/optimize/simplex_body.mojo
 --- a/optimize/simplex_body.mojo
 +++ b/optimize/simplex_body.mojo
-@@ -441,6 +441,6 @@
+@@ -150,6 +150,6 @@
                  r = dsub(r, dmul(aeqb[unsafe_offset=k * n + j], db[unsafe_offset=mub + k]))
              r = dcanon(r)
 -            bnd[unsafe_offset=2 * n + j] = r if dgt(r, D64_ZERO) else D64_ZERO

@@ -115,8 +115,6 @@ from autograd.amp import (
     AmpRules, amp_cast, amp_cell_read, amp_word_int, amp_scale_loss, amp_unscale, amp_step, amp_update,
 )
 from autograd.amp import amp_step_lamb, amp_step2, amp_adafactor_prepare, amp_adafactor_update  # lane mixed-precision2
-from autograd.amp import amp_prepare64_admit  # audit-amp: the float64-scalar refusal at admission
-from autograd.nn_optim import NN_OPT_NADAM, NN_OPT_RADAM
 from autograd.amp_words import AmpConfig, AMP_STATE_WORDS, nn_amp_admit_build, nn_amp_admit_fit
 from autograd.amp_words import AMP_PART_SCALER, AMP_PART_TAKEN  # amp-fix: the training state's step-count form
 # lane mixed-precision2: the half-precision Linear inside autocast (16-bit operands on the matrix unit)
@@ -2765,16 +2763,11 @@ def _dispatch_fit_state[E: Exec, streamed: Bool, stepped: Bool = False](
     # lane mixed-precision: compile(autocast=, grad_scaler=) runs the AMP instance of the loop (one test a call, none
     # a batch). amp-fix (2026-12-08, THE IDENTICAL-BUILD RULE, autograd/amp_words.mojo nn_amp_admit_build): every
     # build compiles the AMP instance; an identical build refuses autocast here (its words) and trains the scaler
-    # alone, whose kernels are all identical ones (the fast-only float64 prepare refuses on its GPU below)
+    # alone, whose kernels are all identical ones
     if cfg_in.amp.on():
         nn_amp_admit_build(cfg_in.amp.kind)
         nn_amp_admit_fit(cfg_in.amp, cfg_in.opt.kind, cfg_in.groups.on(), cfg_in.opt.kind == NN_OPT_ADAFACTOR,
                          cfg_in.opt.kind == NN_OPT_LAMB, nn_opt2_kind(cfg_in.opt.kind))
-        if cfg_in.amp.scaler:
-            # audit-amp: an Apple GPU (and an identical build's GPU) refuses the float64 step scalars here, before
-            # the setup (was at the first optimizer step, after the uploads and the first forward and backward)
-            amp_prepare64_admit[E](cfg_in.opt.kind == NN_OPT_NADAM or cfg_in.opt.kind == NN_OPT_RADAM
-                                   or cfg_in.opt.kind == NN_OPT_ADAFACTOR)
         # lane mixed-precision2: autocast with param_groups (the grouped instances) and the scaler or autocast
         # with adafactor (the adafactor instances), as the float32 dispatch below selects them (amp-fix: the scaler
         # with param_groups too)
@@ -3937,7 +3930,10 @@ def _model_fit_state[
     var lane_batches = (N + bs - 1) // bs
     comptime if streamed:
         lane_batches = stream[].n_batches
-    var lane = NnTrainLane(ex, cfg.opt.kind, cfg.clip_norm, cfg.clip_value, cfg.accum, np_, lane_batches)
+    # (lane w995: the clip reads the parameter tensors, cfg.tensor_offs as NnLamb above: clip_grad_norm_ in the
+    # contract's order, the one a bound optimizer's step and the optimizers over arrays take)
+    var lane = NnTrainLane(ex, cfg.opt.kind, cfg.clip_norm, cfg.clip_value, cfg.accum, np_, lane_batches,
+                           cfg.tensor_offs)
     var rate_first = step + 1
     if lane.accum > 1:
         rate_first = lane.first_step(start, 0)

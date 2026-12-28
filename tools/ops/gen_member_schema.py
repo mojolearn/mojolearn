@@ -478,7 +478,10 @@ VALUE_PARTS = {"bool", "int", "float", "str", "None", "array", "dict", "tuple", 
                "estimator", "estimator_list",
                # genfix (round 3): Python's bytes (one byte string, MOJOLEARN_VALUE_BYTES: lm2b GEN 4), which the
                # "bytes" param rule already names (LanguageModelTrainer.from_checkpoint_bytes' encoded)
-               "bytes"}
+               "bytes",
+               # lane w992: beside "array", a number that may be complex (interp1d's fill_value): an ARRAY with a row of
+               # two for each number, its real and its imaginary part; Python's `_pack` makes it of a complex
+               "complex"}
 DEVICE_BITS = {"gpu": 1 << 0, "cpu": 1 << 1}       # 1 << DEVICE_* (core/device_route.mojo: GPU 0, CPU 1)
 MODE_BITS = {"fast": 1 << 0, "identical": 1 << 1}  # 1 << mode (checks/numerics.mojo: FAST 0, IDENTICAL 1)
 
@@ -3623,8 +3626,8 @@ def check_wave1_method(e, m, w):
             problem(w, "%s takes true" % key)
     if "csr_answer" in m and (m["csr_answer"] is not True or not isinstance(m.get("output"), str)
                               or not OUTPUT_RE.match(m["output"]) or not OUTPUT_RE.match(m["output"]).group(2)
-                              or "X" not in ins or "sparse" in m):
-        problem(w, "csr_answer takes true, on a method of X whose one rows \"output\" the model's settings may make a "
+                              or ("X" not in ins and "y" not in ins) or "sparse" in m):
+        problem(w, "csr_answer takes true, on a method of X or y whose one rows \"output\" the model's settings may make a "
                    "CSR matrix (a method whose sparse X alone does says \"sparse\")")
     if "python_flags" in m:
         pf = m["python_flags"]

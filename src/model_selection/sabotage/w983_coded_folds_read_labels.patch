@@ -1,0 +1,12 @@
+diff --git a/model_selection/meta_admit_search.mojo b/model_selection/meta_admit_search.mojo
+--- a/model_selection/meta_admit_search.mojo
++++ b/model_selection/meta_admit_search.mojo
+@@ -2404,7 +2404,7 @@
+                             encoded)
+     if values_form(entry[].plan):
+         var numbers = List[Float32]()
+-        for j in range(0 if encoded else len(fit.labels)):  # small-loop(the outputs: one's after another)
++        for j in range(len(fit.labels)):  # SABOTAGE w983-coded-folds-read-labels (audit w983a): cross_val_predict by probabilities hands the labels' numbers, not its codes
+             numbers.extend(meta_label_numbers(fit.scored[0] if len(fit.scored) == 1 else fit.labels[j]))
+         meta_state_label_values(entry[].state, numbers^)
+     return fit^

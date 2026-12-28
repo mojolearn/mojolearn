@@ -1,0 +1,12 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -1238,6 +1238,8 @@
+     for j in range(part * STAT_PART, i):
+         if kept.unsafe_load(j) > Float32(0.0):
+             at += 1
++    # SABOTAGE w1004-stat-keep-place (lane w1004): a kept point stays at its own place (both columns)
++    at = i
+     k_delta.unsafe_store(at, delta.unsafe_load(i))
+     k_sigma.unsafe_store(at, sigma.unsafe_load(i))
+     k_eps.unsafe_store(at, eps.unsafe_load(i))

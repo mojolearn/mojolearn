@@ -30,6 +30,8 @@ comptime GEO_UNIVERSAL = 2
 #: the drift terms of universal kriging that are available
 comptime GEO_DRIFT_REGIONAL_LINEAR = 0
 comptime GEO_DRIFT_SPECIFIED = 1
+comptime GEO_DRIFT_POINT_LOG = 2
+comptime GEO_DRIFT_EXTERNAL = 3
 
 
 # ================================================================ shared
@@ -96,9 +98,9 @@ def geo_coords_length(n: Int, len_f: Int, who: String) raises -> Int:
     return n
 
 
-def geo_interleave_axis(mut rows: List[Float32], f: Int, address: Int, n: Int, d: Int):
-    """Coordinate array `f` (n admitted words at `address`) into column f of the n x d rows."""
-    var p = _fp(address)
+def geo_interleave_axis(mut rows: List[Float32], f: Int, values: List[Float32], n: Int, d: Int):
+    """Coordinate array `f` (n admitted words) into column f of the n x d rows."""
+    var p = values.unsafe_ptr()
     for i in range(n):  # the coordinate arrays interleaved into rows
         rows[i * d + f] = p.unsafe_load(i)
 
@@ -456,14 +458,16 @@ def geo_psill_from_sill(sill: Float32, nugget: Float32) -> Float32:
 
 
 def geo_drift_term(word: String, who: String) raises -> Int:
-    """A universal kriging drift term as its code; the unavailable terms are refused in words."""
+    """A universal kriging drift term as its code; 'functional', whose terms are Python functions, is refused in
+    words."""
     if word == "regional_linear":
         return GEO_DRIFT_REGIONAL_LINEAR
     if word == "specified":
         return GEO_DRIFT_SPECIFIED
-    if word == "point_log" or word == "external_Z":
-        raise Error("ValueError: " + who + ": drift term '" + word + "' is not available; give its "
-                    + "values at the data and the targets as a 'specified' drift")
+    if word == "point_log":
+        return GEO_DRIFT_POINT_LOG
+    if word == "external_Z":
+        return GEO_DRIFT_EXTERNAL
     if word == "functional":
         raise Error("ValueError: " + who + ": drift term 'functional' calls Python functions during "
                     + "the computation, which is not available; give its values as a 'specified' drift")
@@ -503,22 +507,91 @@ def geo_krige_needs_prep(m: Int, kind: Int) -> Bool:
     return m > 0 or kind == GEO_SIMPLE
 
 
-def geo_spec_copy(mut words: List[Float32], s: Int, address: Int, n: Int):
-    """Specified drift `s`'s admitted words (n of them) into row s of the stacked words."""
-    var p = _fp(address)
+def geo_spec_copy(mut words: List[Float32], s: Int, values: List[Float32], first: Int, n: Int):
+    """Specified drift `s`'s admitted words (n of them, from values[first]) into row s of the stacked words."""
+    var p = values.unsafe_ptr()
     for i in range(n):  # a copy of the admitted words
-        words[s * n + i] = p.unsafe_load(i)
+        words[s * n + i] = p.unsafe_load(first + i)
 
 
 # ================================================================ kriging execute
 
 
 def geo_exec_style(style: String, who: String) raises -> Bool:
-    """True for style 'grid', False for 'points'; 'masked' and other words are refused."""
-    geo_refuse_if(style == "masked", who, "style 'masked' returns masked arrays, which are not available; use "
-                  + "'grid' or 'points' and mask the result")
-    geo_refuse_if(style != "grid" and style != "points", who, "style must be 'grid' or 'points'")
-    return style == "grid"
+    """True for style 'grid' and 'masked' (a grid with cells left out), False for 'points'; other words are refused."""
+    geo_refuse_if(style != "grid" and style != "points" and style != "masked", who,
+                  "style must be 'grid', 'points' or 'masked'")
+    return style != "points"
+
+
+def geo_mask_cells(mask: Span[Float64, MutUntrackedOrigin], shape: List[Int], lens: List[Int],
+                   who: String) raises -> List[Bool]:
+    """PyKrige's mask of a grid, one Bool a cell in the result's order (x fastest), True a cell left out: `shape` is the
+    grid's (ny, nx) or (nz, ny, nx), or the whole of it reversed, read transposed. `mask` is the mask's float64 words in
+    C order, 0 for False."""
+    var d = len(lens)
+    if len(shape) != d:
+        raise Error("ValueError: " + who + (String(": Mask is not two-dimensional.") if d == 2
+                                            else String(": Mask is not three-dimensional.")))
+    var direct = True
+    var turned = True
+    var cells = 1
+    for a in range(d):  # small-loop(the mask's axes)
+        direct = direct and shape[a] == lens[d - 1 - a]
+        turned = turned and shape[a] == lens[a]
+        cells *= lens[a]
+    if (not direct and not turned) or len(mask) != cells:
+        raise Error("ValueError: " + who + ": Mask dimensions do not match specified grid dimensions.")
+    var left_out = List[Bool](length=cells, fill=False)
+    for t in range(cells):  # native input marshaling: one word a cell
+        var at = t
+        if not direct:
+            at = 0
+            var rest = t
+            for f in range(d):  # small-loop(the axes, x first: the reversed mask's first axis)
+                at = at * lens[f] + rest % lens[f]
+                rest = rest // lens[f]
+        left_out[t] = mask[at] != 0.0
+    return left_out^
+
+
+def geo_check_wells(rows: Int, cols: Int, who: String) raises:
+    """`point_drift` is a row (x, y, strength) for each well."""
+    geo_refuse_if(cols != 3 or rows < 1, who, "point_drift takes one row (x, y, strength) for each well, got shape ("
+                  + String(rows) + ", " + String(cols) + ")")
+
+
+def geo_check_axis(values: List[Float32], name: String, who: String) raises:
+    """An axis of the external drift's grid: finite and increasing (an increasing axis is finite when its ends are)."""
+    var n = len(values)
+    if n > 0 and (values[0] - values[0] != Float32(0.0) or values[n - 1] - values[n - 1] != Float32(0.0)):
+        raise Error("Input " + name + " contains NaN or infinity")
+    for i in range(1, n):  # native input admission: one compare a grid line
+        if values[i] != values[i]:
+            raise Error("Input " + name + " contains NaN or infinity")
+        if not (values[i - 1] < values[i]):
+            raise Error("ValueError: " + who + ": " + name + " must be increasing")
+
+
+def geo_check_outside(outside: List[Int32], who: String) raises:
+    """The points an external drift's grid does not cover, refused in PyKrige's words."""
+    for i in range(len(outside)):  # one compare a point (the words are made on the raise alone)
+        if outside[i] != Int32(0):
+            raise Error("ValueError: " + who + ": External drift array does not cover specified kriging domain.")
+
+
+def geo_check_geographic(scaling: Float32, angle: Float32, who: String) raises:
+    """coordinates_type 'geographic' is longitude and latitude without anisotropy (PyKrige drops one with a warning)."""
+    geo_refuse_if(geo_aniso(scaling, angle), who, "anisotropy is not compatible with geographic coordinates; leave "
+                  + "anisotropy_scaling 1 and anisotropy_angle 0")
+
+
+def geo_check_stat_status(status: List[Int32], who: String) raises:
+    """The status words of the statistics' systems (a point each)."""
+    for i in range(len(status)):  # one compare a point (the words are made on the raise alone)
+        if status[i] != Int32(0):
+            raise Error("ValueError: " + who + ": enable_statistics: the kriging system of the points before point "
+                        + String(i) + " is singular (coincident data points need a nugget or pseudo_inv=True)")
 
 
 def geo_exec_check_backend(backend: String, who: String) raises:
@@ -563,8 +636,8 @@ def geo_exec_dim(lens: List[Int], rank: Int, grid: Bool, nt: Int, at: Int) -> In
     return nt
 
 
-def geo_target_rows(axes_p: List[Int], lens: List[Int], d: Int, nt: Int, grid: Bool) -> List[Float32]:
-    """The target rows (grid: x fastest) from the admitted axes' words."""
+def geo_target_rows(axes: List[List[Float32]], lens: List[Int], d: Int, nt: Int, grid: Bool) -> List[Float32]:
+    """The target rows (grid: x fastest) from the admitted axes' words (the first d lists)."""
     var tg = List[Float32](length=nt * d, fill=Float32(0.0))
     for t in range(nt):
         var rest = t
@@ -572,7 +645,7 @@ def geo_target_rows(axes_p: List[Int], lens: List[Int], d: Int, nt: Int, grid: B
             var ix = rest % lens[f] if grid else t
             if grid:
                 rest = rest // lens[f]
-            tg[t * d + f] = _fp(axes_p[f]).unsafe_load(ix)
+            tg[t * d + f] = axes[f].unsafe_ptr().unsafe_load(ix)
     return tg^
 
 
@@ -608,13 +681,13 @@ def geo_exec_check_local_status(status: List[Int32], nt: Int, who: String, indef
                         + "among its neighbours)")
 
 
-def geo_factor_rhs(dst: Int, fm: Int, z: Int, n: Int, m: Int):
+def geo_factor_rhs(mut dst: List[Float32], fm: List[Float32], z: List[Float32], n: Int, m: Int):
     """[F | z] (n rows of m + 1) from the kept drift rows (width max(m, 1)) and values: the words the solve
     overwrites."""
     var w1 = m + 1
-    var grp = _fp(dst)
-    var fp_ = _fp(fm)
-    var zp = _fp(z)
+    var grp = dst.unsafe_ptr()
+    var fp_ = fm.unsafe_ptr()
+    var zp = z.unsafe_ptr()
     for i in range(n):
         for a in range(m):
             grp.unsafe_store(i * w1 + a, fp_.unsafe_load(i * max(m, 1) + a))

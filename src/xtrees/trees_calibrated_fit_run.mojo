@@ -120,7 +120,7 @@ from core.member_set_run import (
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CALIB_FAST_HOST_FOLDS.ab-outcome-3.patch
 from xtrees.trees_meta_vote_run import VoteMember, VoteRows, member_f32_block
 from xtrees.glue_calls import (
-    xt_accumulate, xt_accumulate_cols, xt_gather_f32, xt_gather_i32, xt_scatter, xt_transpose_f64,
+    xt_accumulate, xt_accumulate_cols, gather_view_f32, xt_gather_i32, xt_scatter, xt_transpose_f64,
     xt_indicator_codes, xt_platt_fit, xt_isotonic_fit, xt_iota_i32,
 )
 
@@ -167,14 +167,11 @@ struct CalFitPlan(Movable):
     # (`cal_fold_place`), False for a failed fit.
     var failed_fold: Int
     var failed_scoring: Bool
-    # THE UNLABELED MARKER (lane mf-meta5b; LabelPropagation / LabelSpreading, whose fit reads the label -1
-    # as unlabeled): `markers[u]` the ensemble code of -1 that unit u's member reads as its marker word (-1:
-    # none; empty: no unit has one). Set by UNPACK. A unit with a marker holds every class but the marker
-    # (its classes_ exclude -1, as scikit-learn's fold fit on y as given publishes them), so its held classes
-    # leave it out (`cal_fold_classes_run`). Written by the RUN: `full_held`, the held classes of the unit
-    # over every row (ensemble=False) when it has a marker (empty: every class).
-    var markers: List[Int]
+    # The held classes of the unit over every row (ensemble=False), written by UNPACK under THE CLASSES GIVEN
+    # (empty: every class).
     var full_held: List[Int32]
+    # (The unlabeled marker of lane mf-meta5b, `markers`, deleted by lane w994, 2026-12-28; code at e97b161198: its one
+    # writer left in 4009a7b5f8, where a label propagation's classes became classes given.)
     # THE CLASSES GIVEN (lane w971a): UNPACK wrote `fold_classes` and `full_held` itself, because every member answers
     # classes of its own whatever its rows hold (a frozen classifier): no class pass is made and no target is re-coded.
     var held_given: Bool
@@ -218,7 +215,6 @@ struct CalFitPlan(Movable):
         self.fold_codes = List[List[Int32]]()
         self.failed_fold = -1
         self.failed_scoring = False
-        self.markers = List[Int]()
         self.full_held = List[Int32]()
         self.held_given = False
         self.indexed = False
@@ -249,12 +245,6 @@ struct CalFitPlan(Movable):
             if self.took[f] != UInt8(0):
                 taken += 1
         return taken
-
-    def marker_of(self, u: Int) -> Int:
-        """Unit u's marker code (-1: none)."""
-        if u < 0 or u >= len(self.markers):
-            return -1
-        return self.markers[u]
 
     def fold(mut self, rows: Int, count: Int):
         """The next fold's test rows (int32 numbers at `rows`, `count` of them)."""
@@ -643,27 +633,13 @@ def cal_fold_classes_run(mut run: MemberSetRun, mut plan: CalFitPlan):
                 maps[f * k + c] = Int32(len(present))
                 present.append(Int32(c))
         var held = len(present)
-        var marker = plan.marker_of(f)
-        if held == k and marker >= 0:
-            # THE UNLABELED MARKER: every code present, its member fitted as admitted (its marker word the
-            # ensemble code), its classes every code but the marker's.
-            plan.fold_classes[f] = _cal_without(present, marker)
-            continue
         if held == k or held == 0:
             continue  # every class (held 0: no train rows, which UNPACK refuses before the RUN)
         # A class_weight dict's table narrowed to the classes the fold holds
         # (lane mf-adm3; core/member_class_weight.mojo): the fold's own fit
         # reads the dict against the fold's labels.
         member_cw_subset(run.plans[f], present)
-        if marker >= 0:
-            # THE UNLABELED MARKER of a re-coded fold: its marker word becomes the marker's fold code (none
-            # when its train rows hold no -1), its held classes every present code but the marker's.
-            var fold_marker = Int(maps[f * k + marker]) if seen[f * k + marker] != UInt8(0) else -1
-            if len(run.plans[f].params) > _CAL_MARKER_WORD:
-                run.plans[f].params[_CAL_MARKER_WORD] = Float64(fold_marker)
-            plan.fold_classes[f] = _cal_without(present, marker)
-        else:
-            plan.fold_classes[f] = present^
+        plan.fold_classes[f] = present^
         plan.fold_codes[f] = List[Int32](length=n, fill=Int32(0))
         var at = Int(plan.fold_codes[f].unsafe_ptr())
         run.targets[f] = at
@@ -691,32 +667,11 @@ def cal_fold_classes_run(mut run: MemberSetRun, mut plan: CalFitPlan):
                 dst[unsafe_offset=row] = to[unsafe_offset=Int(y[unsafe_offset=row])]
 
         host_parallelize(_recode, len(recoded), 4 * len(recoded) * n)
-    # The unit over every row (ensemble=False) with a marker: every code but the marker's.
-    var full_marker = plan.marker_of(folds)
-    if not plan.ensemble and full_marker >= 0:
-        var every = List[Int32](capacity=k)
-        for c in range(k):  # driver-loop: over the classes
-            every.append(Int32(c))
-        plan.full_held = _cal_without(every, full_marker)
     # Integer addresses carry no lifetime: the work lists live to here.
     _ = len(seen)
     _ = len(maps)
     _ = len(recoded)
     _ = len(targets)
-
-
-#: LabelPropagation / LabelSpreading's marker word (core/xneighbors_member.mojo `LP_MARKER_WORD`; the
-#: plans this RUN re-codes are the caller's, which set `markers` only for those kinds).
-comptime _CAL_MARKER_WORD = 13
-
-
-def _cal_without(codes: List[Int32], marker: Int) -> List[Int32]:
-    """`codes` without the code `marker`, in order."""
-    var out = List[Int32](capacity=len(codes))
-    for c in range(len(codes)):  # small-loop(a unit's classes)
-        if Int(codes[c]) != marker:
-            out.append(codes[c])
-    return out^
 
 
 def cal_held_classes(plan: CalFitPlan, f: Int) -> List[Int32]:
@@ -805,11 +760,9 @@ def meta_cal_place_scores(glue: EntryRef, place: CalPlace, blk: Int, blk_rows: I
                 rows_at = Int(rows.unsafe_ptr())
             var one: List[Int32] = [Int32(place.pick)]
             var col = List[Float32](length=max(blk_rows, 1), fill=0.0)
-            _ = xt_gather_f32(glue, blk, rows_at, Int(one.unsafe_ptr()), Int(col.unsafe_ptr()), blk_rows, blk_cols,
-                              blk_rows, 1)
+            gather_view_f32(glue, blk, blk_rows, blk_cols, rows_at, blk_rows, Span(one), 1, col)
             _ = xt_accumulate(glue, acc, Int(col.unsafe_ptr()), n, 1.0)
             _ = len(rows)  # read through their addresses by the ops above
-            _ = len(one)
             _ = len(col)
         # pick -1: S stays zero (a fold holding only code 0, ensemble=False)
         return
@@ -863,8 +816,7 @@ def calibrated_fit_scores_run(glue: EntryRef, mut run: MemberSetRun, plan: CalFi
                                      VoteRows(plan.x, plan.x_rows, d, te_x, nte, plan.scope, plan.pin, took_at), s)
         else:
             var xte = List[Float32](length=nte * d, fill=0.0)
-            _ = xt_gather_f32(glue, plan.x, te_x, Int(cols.unsafe_ptr()), Int(xte.unsafe_ptr()), plan.x_rows, d, nte,
-                              d)
+            gather_view_f32(glue, plan.x, plan.x_rows, d, te_x, nte, Span(cols), d, xte)
             which = _cal_fold_scores(glue, run, plan, f, Int(iota.unsafe_ptr()), VoteRows(Int(xte.unsafe_ptr()), nte, d),
                                      s)
             _ = len(xte)
@@ -887,9 +839,9 @@ def calibrated_fit_scores_run(glue: EntryRef, mut run: MemberSetRun, plan: CalFi
     if not plan.ensemble:
         res.final_first = res.calibrators()
         if len(plan.full_held) > 0:
-            # THE UNLABELED MARKER (ensemble=False, k > 2): scikit-learn's `_fit_calibrator` zips the full fit's
-            # classes (every code but the marker's) with the out-of-fold columns from the first: calibrator q
-            # reads column q against code full_held[q].
+            # THE CLASSES GIVEN (ensemble=False, k > 2): scikit-learn's `_fit_calibrator` zips the full fit's
+            # classes with the out-of-fold columns from the first: calibrator q reads column q against code
+            # full_held[q].
             var which = List[Int](capacity=len(plan.full_held))
             var targets = List[Int](capacity=len(plan.full_held))
             for q in range(len(plan.full_held)):  # driver-loop: over the full fit's classes (one calibrator each)

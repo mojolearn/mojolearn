@@ -35,7 +35,6 @@ from checks.numerics import identical_div, identical_mul64
 # lane mixed-precision2: Program.fit(grad_scaler=), the scaler's bodies (autograd/amp.mojo) and its host state
 from autograd.amp import (
     amp_cell_open, amp_cell_read, amp_scale_loss, amp_unscale, amp_prepare_opt, amp_step_gated, amp_update_with,
-    amp_prepare64_admit,
 )
 from autograd.amp_ops import (
     AMP_CELL_SCALE, AMP_CELL_TRACKER, AMP_CELL_TAKEN, AMP_CELL_PW1, AMP_CELL_PW2, AMP_CELL_MU,
@@ -801,9 +800,6 @@ def _fit_scaler_open[E: Exec & Movable & Deinitable](
                             + "adamw, rmsprop, adagrad and adamax session optimizers")
     if optimizer_clips(cfg) or cfg.clip > Float32(0.0):
         raise Error("NotImplementedError: Program.fit(grad_scaler=) does not clip: give the optimizer no clip")
-    # audit-amp: nadam's float64 step scalars refused here on an Apple GPU or an identical build's GPU (was at the
-    # first step, inside the loop)
-    amp_prepare64_admit[E](groups == 0 and cfg.kind == OPT_NADAM)
     var first = -1
     # lane core-asks: each group's first trained tensor (-1: the group trains none here), its products the block's
     var group_first = List[Int](length=groups, fill=-1)
@@ -1474,7 +1470,7 @@ def _train_program_control[
                                     var cj = gchosen[c]
                                     var cv = s._state_view(states[cj])
                                     clip_norm_accumulate(s.ex, cfg, cv, s.tape.gradient(s.tensor(phs[cj])),
-                                                         p.param_shapes[cj].count(), gcell, c == 0, c == len(gchosen) - 1)
+                                                         p.param_shapes[cj].count(), gcell, c, len(gchosen))
                             for c in range(len(gchosen)):  # driver-loop: over optimizer parameter updates
                                 var uj = gchosen[c]
                                 var usi = states[uj]
@@ -1507,7 +1503,7 @@ def _train_program_control[
                                     var cj = chosen[c]
                                     var cv = s._state_view(states[cj])
                                     clip_norm_accumulate(s.ex, cfg, cv, s.tape.gradient(s.tensor(phs[cj])),
-                                                         p.param_shapes[cj].count(), cell, c == 0, c == len(chosen) - 1)
+                                                         p.param_shapes[cj].count(), cell, c, len(chosen))
                             for c in range(len(chosen)):  # driver-loop: over optimizer parameter updates
                                 var uj = chosen[c]
                                 var usi = states[uj]

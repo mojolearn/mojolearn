@@ -1,0 +1,9 @@
+diff --git a/recipe/check_entry.mojo b/recipe/check_entry.mojo
+--- a/recipe/check_entry.mojo
++++ b/recipe/check_entry.mojo
+@@ -284,4 +284,4 @@
+     var fit_both = q[unsafe_offset=8] != 0
+-    var head = String("{\"format\": ") + np_json_text(String(CHECK_FORMAT)) + ", \"ran\": false, \"estimator\": " + (
++    var head = String("{\"format\": ") + np_json_text(String(CHECK_FORMAT)) + ", \"ran\": true, \"estimator\": " + (
+         np_json_text(name))
+     var form = String("fit-both") if fit_both else String("fitted-model")

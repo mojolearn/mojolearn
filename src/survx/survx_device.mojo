@@ -33,8 +33,9 @@ from survival.scan import chunk_count
 from survival.cox import cox_predict_at_body
 from survival.survival_device import (
     Scratch, Sorter, dev_colsum, dev_seg_scan, _unique_segments, _segments_of_i8, k_cox_moment, k_cox_square,
-    k_take_times, k_first_flag,
+    k_take_times, k_first_flag, _dp, surv_down_list,
 )
+from survival.run import fp
 from core.fast_radix_sort import frs_exclusive_scan
 from core.device_sort64 import device_sort_ids64
 from core.stable_radix_sort import stable_radix_bsum_len
@@ -47,7 +48,7 @@ from survx.aj import (
     aj_offsets_body, aj_risk_body, aj_km_terms_body, aj_km_offsets_body, aj_km_scan_body, aj_increment_body,
     aj_var_terms_body, aj_out_body,
 )
-from core.d64_words import D64_ONE, dgt, deq, dneg
+from core.d64_words import D64_ONE, D64_ZERO, dgt, deq, dneg
 from survival.w64 import BP8
 from survx.finegray import (
     RUN_FG_ROWS, FGW_LEN, FGW_N, FGW_P, FGW_DUR, FGW_CODES, FGW_WT, FGW_X, FGW_CAUSE, FGW_CAP, FGW_OX, FGW_OSTART,
@@ -56,19 +57,20 @@ from survx.finegray import (
 )
 from survx.aft_body import (
     aft_row_body, aft_standardize_body, aft_log_body, aft_start_first_body, aft_start_mid_body, aft_start_second_body,
-    aft_start_finish_body,
+    aft_start_finish_body, aft_uncentred_body, aft_layout, AftLayout,
 )
 from survx.aft_newton import (
     NS_FLAG, AFT_RUNNING, AFT_CONVERGED, ns_b, ns_cb, ns_sums, ns_len, aft_start_body, aft_direction_body,
     aft_candidate_body, aft_accept_body, aft_state_errors,
 )
 from survx.aft import (
-    AftFit, AftPrepared, aft_state_init, aft_finish, aft_param_count, aft_width, aft_who, aft_publish, RUN_AFT_FIT,
-    FW_LEN, FW_KIND, FW_N, FW_P, FW_X, FW_T, FW_D, FW_WT, FW_PEN, FW_PREC, FW_RPREC, FW_MAXSTEPS, FW_INIT,
+    AftFit, AftPrepared, aft_state_init, aft_finish, aft_width, aft_who, aft_publish, aft_constant_column, RUN_AFT_FIT,
+    FW_LEN, FW_KIND, FW_N, FW_P, FW_X, FW_T, FW_D, FW_WT, FW_PEN, FW_PREC, FW_RPREC, FW_MAXSTEPS, FW_INIT, FW_XA,
+    FW_Q, FW_IC,
 )
 from survx.reads import (
     READ_AFT, READ_CSH, READ_FG, READ_AJ, R_LEN, R_OP, R_M, R_P, R_NT, R_KIND, R_READ, R_K, R_WHICH, R_NB, R_EPS,
-    R_LOGS, R_X, R_PARAMS, R_MEAN, R_TIMES, R_BASE, R_CURVE, R_DST, R_NPARAMS, R_NDST, request_ptr, word_at,
+    R_LOGS, R_X, R_PARAMS, R_MEAN, R_TIMES, R_BASE, R_CURVE, R_DST, R_NPARAMS, R_NDST, R_OWN, R_XA, R_IC, R_Q, R_SC, request_ptr, word_at,
     aft_read_body, csh_read_row, fg_read_body, aj_read_body, AJ_INTERPOLATE,
 )
 from core.fold_x_wide import fold_x_wide_fill
@@ -97,7 +99,17 @@ def k_survx_aft(kind: Int32, read_kind: Int32, eps: UInt64, x: WP64, p: Int32, p
     var i = _tid()
     if i >= Int(m):
         return
-    aft_read_body(i, Int(kind), Int(read_kind), eps, x, Int(p), params, log_scale, times, Int(nt), dst, Int(m))
+    aft_read_body[True](i, Int(kind), Int(read_kind), eps, x, Int(p), params, log_scale, times, Int(nt), dst, Int(m), x, 1, 0, 1)
+
+
+def k_survx_aft_covariates(kind: Int32, read_kind: Int32, eps: UInt64, x: WP64, p: Int32, params: WP64, times: WP64,
+                           nt: Int32, dst: WP64, m: Int32, xa: WP64, ic: Int32, q: Int32, sc: Int32):
+    """`k_survx_aft` for a fit with ancillary covariates or without an intercept."""
+    var i = _tid()
+    if i >= Int(m):
+        return
+    aft_read_body[False](i, Int(kind), Int(read_kind), eps, x, Int(p), params, D64_ZERO, times, Int(nt), dst, Int(m), xa,
+                         Int(ic), Int(q), Int(sc))
 
 
 def k_survx_csh(x: WP64, p: Int32, mean: WP64, params: WP64, k_count: Int32, which: Int32, base_t: WP64,
@@ -179,12 +191,23 @@ def survx_reads_device(address: Int, count: Int) raises:
         var x = _up(ctx, r[unsafe_offset=R_X], m * p)
         var params = _up(ctx, r[unsafe_offset=R_PARAMS], r[unsafe_offset=R_NPARAMS])
         var times = _up(ctx, r[unsafe_offset=R_TIMES], nt)
-        ctx.enqueue_function[k_survx_aft](
-            Int32(r[unsafe_offset=R_KIND]), Int32(r[unsafe_offset=R_READ]), word_at(r, R_EPS), x.unsafe_ptr(), Int32(p), params.unsafe_ptr(),
-            word_at(r, R_LOGS), times.unsafe_ptr(), Int32(nt), dst.unsafe_ptr(), Int32(m),
-            grid_dim=(_grid(m), 1, 1), block_dim=(SURVX_TPB, 1, 1),
-        )
+        var q = r[unsafe_offset=R_Q]
+        var xa = _up(ctx, r[unsafe_offset=R_XA], m * q)
+        if r[unsafe_offset=R_OWN] == 0:
+            ctx.enqueue_function[k_survx_aft](
+                Int32(r[unsafe_offset=R_KIND]), Int32(r[unsafe_offset=R_READ]), word_at(r, R_EPS), _dp(x), Int32(p),
+                _dp(params), word_at(r, R_LOGS), _dp(times), Int32(nt), _dp(dst), Int32(m),
+                grid_dim=(_grid(m), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[k_survx_aft_covariates](
+                Int32(r[unsafe_offset=R_KIND]), Int32(r[unsafe_offset=R_READ]), word_at(r, R_EPS), _dp(x), Int32(p),
+                _dp(params), _dp(times), Int32(nt), _dp(dst), Int32(m), _dp(xa),
+                Int32(r[unsafe_offset=R_IC]), Int32(q), Int32(r[unsafe_offset=R_SC]),
+                grid_dim=(_grid(m), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+            )
         _down(ctx, dst, n_dst, r[unsafe_offset=R_DST])
+        _ = xa^
         _ = x^
         _ = params^
         _ = times^
@@ -278,7 +301,22 @@ def k_survx_aft_rows(kind: Int32, z: WP64, p: Int32, y: WP64, d: WP64, wt: WP64,
     var i = _tid()
     if i >= Int(n):
         return
-    aft_row_body(i, Int(kind), z, Int(p), y, d, wt, b, Int(big_p), Int(width), dst)
+    aft_row_body[True](i, Int(kind), z, Int(p), y, d, wt, b, Int(big_p), Int(width), dst, z, 1, 0, 1)
+
+
+def k_survx_aft_rows_covariates(kind: Int32, z: WP64, p: Int32, y: WP64, d: WP64, wt: WP64, b: WP64, big_p: Int32,
+                                width: Int32, dst: WP64, n: Int32, za: WP64, ic: Int32, q: Int32, sc: Int32):
+    """`k_survx_aft_rows` for a fit with ancillary covariates or without an intercept."""
+    var i = _tid()
+    if i >= Int(n):
+        return
+    aft_row_body[False](i, Int(kind), z, Int(p), y, d, wt, b, Int(big_p), Int(width), dst, za, Int(ic), Int(q), Int(sc))
+
+
+def k_survx_aft_uncentred(mean: WP64, std: WP64, p: Int32):
+    var j = _tid()
+    if j < Int(p):
+        aft_uncentred_body(j, mean, std)
 
 
 def k_survx_aft_standardize(x: WP64, mean: WP64, std: WP64, z: WP64, p: Int32, n: Int32):
@@ -302,9 +340,9 @@ def k_survx_aft_start_first(y: WP64, wt: WP64, wk: WP64, n: Int32):
     aft_start_first_body(i, y, wt, wk)
 
 
-def k_survx_aft_start_mid(sums: WP64, st: WP64):
+def k_survx_aft_start_mid(sums: WP64, st: WP64, intercept: Int32):
     if _tid() == 0:
-        aft_start_mid_body(sums, st)
+        aft_start_mid_body(sums, st, intercept != Int32(0))
 
 
 def k_survx_aft_start_second(y: WP64, wt: WP64, st: WP64, wk: WP64, n: Int32):
@@ -353,7 +391,9 @@ struct DeviceAftFit(Movable):
     var p: Int
     var big_p: Int
     var width: Int
+    var lay: AftLayout
     var z: DeviceBuffer[DType.uint64]
+    var za: DeviceBuffer[DType.uint64]
     var y: DeviceBuffer[DType.uint64]
     var d: DeviceBuffer[DType.uint64]
     var wt: DeviceBuffer[DType.uint64]
@@ -361,13 +401,16 @@ struct DeviceAftFit(Movable):
     var ns: DeviceBuffer[DType.uint64]
     var scratch: Scratch
 
-    def __init__(out self, ctx: DeviceContext, kind: Int, n: Int, p: Int, d: F64P, wt: F64P) raises:
+    def __init__(out self, ctx: DeviceContext, kind: Int, n: Int, lay: AftLayout, d: F64P, wt: F64P) raises:
+        var p = lay.p
         self.ctx = ctx
         self.kind = kind
         self.n = n
         self.p = p
-        self.big_p = aft_param_count(kind, p)
+        self.big_p = lay.total
         self.width = aft_width(self.big_p)
+        self.lay = lay
+        self.za = ctx.enqueue_create_buffer[DType.uint64](max(n * lay.q, 1))
         self.z = ctx.enqueue_create_buffer[DType.uint64](max(n * p, 1))
         self.y = ctx.enqueue_create_buffer[DType.uint64](max(n, 1))
         self.d = _up(ctx, Int(d), n)
@@ -376,37 +419,36 @@ struct DeviceAftFit(Movable):
         self.ns = ctx.enqueue_create_buffer[DType.uint64](ns_len(self.big_p, self.width))
         self.scratch = Scratch(ctx, chunk_count(n) * max(self.width, max(p, 2)), chunk_count(n))
 
-    def prepare(mut self, x: F64P, t: F64P, who: String) raises -> AftPrepared:
-        """survx/aft.mojo `aft_prepare` on the device: the moments (the survival family's kernels and fixed-order
-        sums), the standardized rows and log times (kept here), the start's two passes, and the timeline (a device
-        sort and its unique values). Downloads: the p moments (the constant-column check, as the survival Cox fit),
-        the three start words, the unique-value count (one word) and the timeline."""
+    def design(mut self, x: F64P, ancillary: Bool, who: String, mut mean: List[Float64],
+               mut std: List[Float64]) raises:
+        """One parameter's covariates standardized on the device (survx/aft.mojo `_aft_design`): the location's rows
+        into `z`, the ancillary parameter's into `za`, their moments into `mean` and `std`."""
         var ctx = self.ctx
         var n = self.n
-        var p = self.p
-        var mean = List[Float64](length=max(p, 1), fill=0.0)
-        var std = List[Float64](length=max(p, 1), fill=1.0)
+        var p = self.lay.q if ancillary else self.lay.p
+        var centred = (self.lay.sc if ancillary else self.lay.ic) == 1
         if p > 0:
             var xb = _up(ctx, Int(x), n * p)
             var mb = ctx.enqueue_create_buffer[DType.uint64](p)
             var sb = ctx.enqueue_create_buffer[DType.uint64](p)
-            dev_colsum(ctx, xb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, p,
-                       mb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), self.scratch)
+            dev_colsum(ctx, _dp(xb), n, p, _dp(mb), self.scratch)
             ctx.enqueue_function[k_cox_moment](
-                mb.unsafe_ptr(), Int32(p), Int32(n), Int32(0), grid_dim=(_grid(p), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+                _dp(mb), Int32(p), Int32(n), Int32(0), grid_dim=(_grid(p), 1, 1), block_dim=(SURVX_TPB, 1, 1),
             )
             var dev = ctx.enqueue_create_buffer[DType.uint64](n * p)
             ctx.enqueue_function[k_cox_square](
-                xb.unsafe_ptr(), mb.unsafe_ptr(), dev.unsafe_ptr(), Int32(n), Int32(p),
-                grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+                _dp(xb), _dp(mb), _dp(dev), Int32(n), Int32(p), grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
             )
-            dev_colsum(ctx, dev.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, p,
-                       sb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), self.scratch)
+            dev_colsum(ctx, _dp(dev), n, p, _dp(sb), self.scratch)
             ctx.enqueue_function[k_cox_moment](
-                sb.unsafe_ptr(), Int32(p), Int32(n), Int32(1), grid_dim=(_grid(p), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+                _dp(sb), Int32(p), Int32(n), Int32(1), grid_dim=(_grid(p), 1, 1), block_dim=(SURVX_TPB, 1, 1),
             )
+            if not centred:
+                ctx.enqueue_function[k_survx_aft_uncentred](
+                    _dp(mb), _dp(sb), Int32(p), grid_dim=(_grid(p), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+                )
             ctx.enqueue_function[k_survx_aft_standardize](
-                xb.unsafe_ptr(), mb.unsafe_ptr(), sb.unsafe_ptr(), self.z.unsafe_ptr(), Int32(p), Int32(n),
+                _dp(xb), _dp(mb), _dp(sb), _dp(self.za) if ancillary else _dp(self.z), Int32(p), Int32(n),
                 grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
             )
             _down(ctx, mb, p, Int(mean.unsafe_ptr()))
@@ -415,47 +457,54 @@ struct DeviceAftFit(Movable):
             _ = mb^
             _ = sb^
             _ = dev^
-            for j in range(p):  # small-loop(p: covariates)
-                if not (std[j] > 0.0):
-                    raise Error("ValueError: " + who + ": column " + String(j) + " of X is constant; remove it (the "
-                                + "intercept is fitted separately)")
+            if centred:
+                aft_constant_column(std, p, who, String("ancillary") if ancillary else String("X"))
+
+    def prepare(mut self, x: F64P, xa: F64P, t: F64P, who: String) raises -> AftPrepared:
+        """survx/aft.mojo `aft_prepare` on the device: the moments (the survival family's kernels and fixed-order
+        sums), the standardized rows and log times (kept here), the start's two passes, and the timeline (a device
+        sort and its unique values). Downloads: the moments (the constant-column check, as the survival Cox fit),
+        the three start words, the unique-value count (one word) and the timeline."""
+        var ctx = self.ctx
+        var n = self.n
+        var p = self.p
+        var lay = self.lay
+        var mean = List[Float64](length=max(p, 1), fill=0.0)
+        var std = List[Float64](length=max(p, 1), fill=1.0)
+        self.design(x, False, who, mean, std)
+        var amean = List[Float64](length=max(lay.q, 1), fill=0.0)
+        var astd = List[Float64](length=max(lay.q, 1), fill=1.0)
+        self.design(xa, True, who, amean, astd)
         var tb = _up(ctx, Int(t), n)
         ctx.enqueue_function[k_survx_aft_log](
-            tb.unsafe_ptr(), self.y.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+            _dp(tb), _dp(self.y), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
         )
         # the start: (w y, w) rows and their sums, ybar, then w (y - ybar)^2 and its sum, then s0 (all on the device)
         var wk = ctx.enqueue_create_buffer[DType.uint64](max(n, 1) * 2)
         var sums = ctx.enqueue_create_buffer[DType.uint64](2)
         var st = ctx.enqueue_create_buffer[DType.uint64](3)
         ctx.enqueue_function[k_survx_aft_start_first](
-            self.y.unsafe_ptr(), self.wt.unsafe_ptr(), wk.unsafe_ptr(), Int32(n),
-            grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+            _dp(self.y), _dp(self.wt), _dp(wk), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
         )
-        dev_colsum(ctx, wk.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, 2,
-                   sums.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), self.scratch)
+        dev_colsum(ctx, _dp(wk), n, 2, _dp(sums), self.scratch)
         ctx.enqueue_function[k_survx_aft_start_mid](
-            sums.unsafe_ptr(), st.unsafe_ptr(), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
+            _dp(sums), _dp(st), Int32(lay.ic), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
         )
         ctx.enqueue_function[k_survx_aft_start_second](
-            self.y.unsafe_ptr(), self.wt.unsafe_ptr(), st.unsafe_ptr(), wk.unsafe_ptr(), Int32(n),
-            grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+            _dp(self.y), _dp(self.wt), _dp(st), _dp(wk), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
         )
-        dev_colsum(ctx, wk.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, 1,
-                   sums.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), self.scratch)
+        dev_colsum(ctx, _dp(wk), n, 1, _dp(sums), self.scratch)
         ctx.enqueue_function[k_survx_aft_start_finish](
-            sums.unsafe_ptr(), st.unsafe_ptr(), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
+            _dp(sums), _dp(st), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
         )
         var start = List[Float64](length=3, fill=0.0)
-        _down(ctx, st, 3, Int(start.unsafe_ptr()))
+        surv_down_list(ctx, st, start)
         # the timeline: the durations' order by (value, index) and their unique values
         var sorter = Sorter(ctx, n)
-        sorter.by_words(ctx, tb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False)
+        sorter.by_words(ctx, _dp(tb), False)
         var bounds = ctx.enqueue_create_buffer[DType.int32](n + 1)
         var dummy = ctx.enqueue_create_buffer[DType.int32](1)
-        var count = _unique_segments(ctx, sorter.vals.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                                     tb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, sorter.bsum,
-                                     bounds.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                                     dummy.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
+        var count = _unique_segments(ctx, _dp(sorter.vals), _dp(tb), n, sorter.bsum, _dp(bounds), _dp(dummy))
         var times = ctx.enqueue_create_buffer[DType.uint64](max(count, 1))
         if count > 0:
             ctx.enqueue_function[k_take_times](
@@ -472,17 +521,26 @@ struct DeviceAftFit(Movable):
         _ = bounds^
         _ = dummy^
         _ = times^
-        return AftPrepared(mean^, std^, List[Float64](), List[Float64](), start[0], start[1], start[2], timeline^)
+        return AftPrepared(mean^, std^, List[Float64](), List[Float64](), start[0], start[1], start[2], timeline^,
+                           lay, amean^, astd^, List[Float64]())
 
     def sums(mut self, at_b: Int) raises:
         """The rows at the state's parameters ns[at_b ..] and their fixed-order sums into the state's sums."""
         var ctx = self.ctx
-        ctx.enqueue_function[k_survx_aft_rows](
-            Int32(self.kind), self.z.unsafe_ptr(), Int32(self.p), self.y.unsafe_ptr(), self.d.unsafe_ptr(),
-            self.wt.unsafe_ptr(), _dptr(self.ns, at_b), Int32(self.big_p), Int32(self.width), self.rows.unsafe_ptr(),
-            Int32(self.n), grid_dim=(_grid(self.n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
-        )
-        dev_colsum(ctx, self.rows.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), self.n, self.width,
+        if self.lay.plain(self.kind):
+            ctx.enqueue_function[k_survx_aft_rows](
+                Int32(self.kind), _dp(self.z), Int32(self.p), _dp(self.y), _dp(self.d), _dp(self.wt),
+                _dptr(self.ns, at_b), Int32(self.big_p), Int32(self.width), _dp(self.rows), Int32(self.n),
+                grid_dim=(_grid(self.n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[k_survx_aft_rows_covariates](
+                Int32(self.kind), _dp(self.z), Int32(self.p), _dp(self.y), _dp(self.d), _dp(self.wt),
+                _dptr(self.ns, at_b), Int32(self.big_p), Int32(self.width), _dp(self.rows), Int32(self.n), _dp(self.za),
+                Int32(self.lay.ic), Int32(self.lay.q), Int32(self.lay.sc),
+                grid_dim=(_grid(self.n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+            )
+        dev_colsum(ctx, _dp(self.rows), self.n, self.width,
                    _dptr(self.ns, ns_sums(self.big_p)), self.scratch)
 
     def flags(mut self) raises -> Tuple[Int, Int]:
@@ -549,11 +607,12 @@ def aft_fit_device_run(address: Int, count: Int) raises:
     var precision = bitcast[DType.float64](Int64(r[unsafe_offset=FW_PREC]))
     var r_precision = bitcast[DType.float64](Int64(r[unsafe_offset=FW_RPREC]))
     var ctx = process_ctx[_SURVX_DEVCTX_SLOT]()
-    var f = DeviceAftFit(ctx, kind, n, p, F64P(unsafe_from_address=r[unsafe_offset=FW_D]), F64P(unsafe_from_address=r[unsafe_offset=FW_WT]))
-    var prep = f.prepare(F64P(unsafe_from_address=r[unsafe_offset=FW_X]), F64P(unsafe_from_address=r[unsafe_offset=FW_T]), who)
+    var lay = aft_layout(kind, p, r[unsafe_offset=FW_Q], r[unsafe_offset=FW_IC] != 0)
+    var f = DeviceAftFit(ctx, kind, n, lay, fp(r[unsafe_offset=FW_D]), fp(r[unsafe_offset=FW_WT]))
+    var prep = f.prepare(fp(r[unsafe_offset=FW_X]), fp(r[unsafe_offset=FW_XA]), fp(r[unsafe_offset=FW_T]), who)
     var fit = aft_newton_device(f, prep, mul(penalizer, prep.total), precision, r_precision, r[unsafe_offset=FW_MAXSTEPS], who,
                                 r[unsafe_offset=FW_INIT])
-    aft_publish(fit, r, aft_param_count(kind, p), p)
+    aft_publish(fit, r, lay.total, p)
     _ = f^
     _ = prep^
 

@@ -15,7 +15,7 @@ TestSuite entry is bayes/checks/bayes_check.mojo. No external oracle: closed for
 """
 from std.math import log, sqrt
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require
-from bayes.common import F32P, fp
+from bayes.common import F32P, fp, i64p
 from bayes.stream import bayes_unit, bayes_normal, BAYES_P_MOMENTUM, BAYES_P_ACCEPT
 from bayes.models import (
     ModelView, model_logp_grad, model_dim, model_sites, model_ptr, MODEL_MVN, MODEL_LINREG, MODEL_LOGREG, MODEL_HIER,
@@ -25,8 +25,8 @@ from bayes.schedule import window_ends
 from bayes.samplers import (
     ALGO_RWM, ALGO_HMC, ALGO_NUTS, PL_ALGO, PL_KIND, PL_N, PL_P, PL_D, PL_INTERCEPT, PL_S0, PL_S1, PL_S2, PL_CHAINS,
     PL_WARMUP, PL_SAMPLES, PL_THIN, PL_KEPT, PL_SEED_LO, PL_SEED_HI, PL_EPS0, PL_ADAPT_STEP, PL_ADAPT_MASS,
-    PL_TARGET, PL_DEPTH, PL_NSTEPS, PL_TRAJ, PL_SCALE, PL_HAS_INIT, PL_STRIDE, EF_COUNT, EI_COUNT,
-    workspace_stride, word_of,
+    PL_TARGET, PL_DEPTH, PL_NSTEPS, PL_TRAJ, PL_SCALE, PL_HAS_INIT, PL_STRIDE, PL_DENSE, EF_COUNT, EI_COUNT,
+    PL_COUNT, workspace_stride, word_of, plan_read, kinetic, leapfrog, persists, draw_momentum,
 )
 from bayes.run import McmcRequest, run_host
 from bayes.device import run_device
@@ -138,9 +138,9 @@ struct Outputs(Movable):
 
 def run_case(algo: Int, kind: Int, a: List[Float32], b: List[Float32], n: Int, p: Int, intercept: Bool,
              chains: Int, warmup: Int, samples: Int, seed: Int, device: Bool, eps0: Float32 = 1.0,
-             adapt: Bool = True) raises -> Outputs:
+             adapt: Bool = True, dense: Bool = False) raises -> Outputs:
     """One request as the door writes it (bindings/bayes_mcmc_door.mojo), run on the host or device column. `eps0`
-    is step_size; `adapt` False turns off both the step-size and the mass-matrix adaptation."""
+    is step_size; `adapt` False turns off both the step-size and the mass-matrix adaptation; `dense` is dense_mass."""
     var d = model_dim(kind, n, p, intercept)
     var depth = 8 if algo == ALGO_NUTS else 0
     var q = McmcRequest()
@@ -169,7 +169,8 @@ def run_case(algo: Int, kind: Int, a: List[Float32], b: List[Float32], n: Int, p
     q.plan[PL_TRAJ] = word_of(Float32(6.283185307179586))
     q.plan[PL_SCALE] = word_of(Float32(0.8))
     q.plan[PL_HAS_INIT] = Int64(0)
-    q.plan[PL_STRIDE] = Int64(workspace_stride(d, depth))
+    q.plan[PL_DENSE] = Int64(1) if dense else Int64(0)
+    q.plan[PL_STRIDE] = Int64(workspace_stride(d, depth, dense))
     q.a = Int(a.unsafe_ptr())
     q.b = Int(b.unsafe_ptr())
     var res = Outputs()
@@ -187,7 +188,7 @@ def run_case(algo: Int, kind: Int, a: List[Float32], b: List[Float32], n: Int, p
         q.ei[f] = Int(res.ei[f].unsafe_ptr())
     res.pos = List[Float32](length=chains * d, fill=Float32(0.0))
     res.step = List[Float32](length=chains, fill=Float32(0.0))
-    res.invm = List[Float32](length=chains * d, fill=Float32(0.0))
+    res.invm = List[Float32](length=chains * d * (d if dense else 1), fill=Float32(0.0))
     q.out_pos = Int(res.pos.unsafe_ptr())
     q.out_step = Int(res.step.unsafe_ptr())
     q.out_invm = Int(res.invm.unsafe_ptr())
@@ -220,7 +221,9 @@ def same_outputs(dev: Outputs, host: Outputs, what: String) raises:
         for i in range(len(host.ei[f])):
             require(dev.ei[f][i] == host.ei[f][i], what + ": integer extra field " + String(f) + " word " + String(i))
     for i in range(len(host.pos)):
-        require(dev.pos[i] == host.pos[i] and dev.invm[i] == host.invm[i], what + ": last state word " + String(i))
+        require(dev.pos[i] == host.pos[i], what + ": last position word " + String(i))
+    for i in range(len(host.invm)):
+        require(dev.invm[i] == host.invm[i], what + ": inverse mass word " + String(i))
     for c in range(len(host.step)):
         require(dev.step[c] == host.step[c], what + ": step size of chain " + String(c))
 
@@ -259,6 +262,15 @@ def check_samplers() raises:
     var cov: List[Float32] = [1.0, 0.5, 0.5, 2.0]
     var nuts = run_case(ALGO_NUTS, MODEL_MVN, loc, cov, 0, 2, False, 8, 300, 500, 11, False)
     _gauss_moments(nuts, "nuts", 0.15, 0.2)
+    # a dense mass matrix leaves the target's moments as they are and holds each chain's window covariance: symmetric,
+    # with the target's off-diagonal sign (0.5) in the mean over the chains
+    var dense = run_case(ALGO_NUTS, MODEL_MVN, loc, cov, 0, 2, False, 8, 300, 500, 14, False, 1.0, True, True)
+    _gauss_moments(dense, "nuts (dense mass)", 0.15, 0.2)
+    var off = 0.0
+    for c in range(8):
+        require(dense.invm[4 * c + 1] == dense.invm[4 * c + 2], "nuts (dense mass): the inverse mass is symmetric")
+        off += Float64(dense.invm[4 * c + 1]) / 8.0
+    require(off > 0.25 and off < 0.75, "nuts (dense mass): mean covariance of the windows " + String(off) + " for 0.5")
     # HMC with a fixed leapfrog count is not ergodic when the count turns an eigen-direction of the (whitened)
     # target by a multiple of pi: x' = +-x whatever the momentum (fix-native-rest, 2026-12-04). NumPyro's HMC, the
     # reference, draws no jitter, so neither does the product. The adapted run below reached such a step (its
@@ -291,6 +303,8 @@ def check_samplers() raises:
     comptime if not CPU_COLUMN_BUILD:
         same_outputs(run_case(ALGO_NUTS, MODEL_MVN, loc, cov, 0, 2, False, 8, 300, 500, 11, True), nuts,
                      "nuts mvn: device vs host")
+        same_outputs(run_case(ALGO_NUTS, MODEL_MVN, loc, cov, 0, 2, False, 8, 300, 500, 14, True, 1.0, True, True),
+                     dense, "nuts mvn (dense mass): device vs host")
         same_outputs(run_case(ALGO_HMC, MODEL_MVN, loc, cov, 0, 2, False, 8, 300, 500, 12, True), hmc,
                      "hmc mvn: device vs host")
         same_outputs(run_case(ALGO_RWM, MODEL_MVN, loc, cov, 0, 2, False, 8, 300, 2000, 13, True), rwm,
@@ -328,9 +342,64 @@ def check_models_run() raises:
                      "nuts hier: device vs host")
 
 
+def check_dense_step() raises:
+    """One leapfrog step, the energies, the U-turn test and the momentum draw under a mass matrix with off-diagonal
+    elements, by hand. The target is N(0, S) with S = [[1, 0.6], [0.6, 1]] and M^-1 = S, so P S = I and the step is one
+    rotation in every direction: from the mode with the momentum r, one step of size e = sqrt 3 takes the position to
+    e S r and the momentum to (1 - e^2 / 2) r = -r / 2. With r = (1, -2): S r = (-0.2, -1.4) and r . S r = 2.6, so the
+    log density falls by 3/2 x 2.6 = 3.9, the kinetic energy goes from 1.3 to 2.6 / 8 = 0.325, and with rho = r / 2 the
+    start's end gives 1.3 > 0 and the new end -0.65 < 0: a U-turn, whichever end is the left one. The factor of S is
+    L = [[1, 0], [0.6, 0.8]], and a draw r = L^-T z is z_1 / 0.8 and z_0 - 0.6 r_1."""
+    var loc: List[Float32] = [0.0, 0.0]
+    var precision: List[Float32] = [1.5625, -0.9375, -0.9375, 1.5625]
+    var m = _model(MODEL_MVN, loc, precision, 0, 2, False, 1.0, 1.0, 1.0)
+    var invm: List[Float32] = [1.0, 0.6, 0.6, 1.0]
+    var im = fp(Int(invm.unsafe_ptr()))
+    var start: List[Float32] = [1.0, -2.0]
+    var r: List[Float32] = [1.0, -2.0]
+    var th: List[Float32] = [0.0, 0.0]
+    var g: List[Float32] = [0.0, 0.0]
+    var rho: List[Float32] = [0.5, -1.0]
+    var sp = fp(Int(start.unsafe_ptr()))
+    var rp = fp(Int(r.unsafe_ptr()))
+    var hp = fp(Int(rho.unsafe_ptr()))
+    require(_near(Float64(kinetic[True](rp, im, 2)), 1.3, 1e-6), "dense: the kinetic energy at the start")
+    var lp = leapfrog[True](m, fp(Int(th.unsafe_ptr())), rp, fp(Int(g.unsafe_ptr())), im, Float32(1.7320508075688772))
+    require(_near(Float64(th[0]), -0.34641016151, 1e-6) and _near(Float64(th[1]), -2.42487113060, 1e-6),
+            "dense: the position after a step (" + String(th[0]) + ", " + String(th[1]) + ")")
+    require(_near(Float64(r[0]), -0.5, 1e-6) and _near(Float64(r[1]), 1.0, 1e-6),
+            "dense: the momentum after a step (" + String(r[0]) + ", " + String(r[1]) + ")")
+    require(_near(Float64(lp), -3.9, 1e-6), "dense: the log density after a step " + String(lp))
+    require(_near(Float64(kinetic[True](rp, im, 2)), 0.325, 1e-6), "dense: the kinetic energy after a step")
+    require(not persists[True](sp, rp, hp, im, 2), "dense: the new end on the right has turned")
+    require(not persists[True](rp, sp, hp, im, 2), "dense: the new end on the left has turned")
+    require(persists[True](sp, sp, hp, im, 2), "dense: the start's end has not")
+    var words = List[Int64](length=PL_COUNT, fill=Int64(0))
+    words[PL_D] = Int64(2)
+    words[PL_SEED_LO] = Int64(5)
+    var root: List[Float32] = [1.0, 0.0, 0.6, 0.8]
+    draw_momentum[True](plan_read(i64p(Int(words.unsafe_ptr()))), 3, 11, BAYES_P_MOMENTUM, 0, rp, fp(Int(root.unsafe_ptr())))
+    var z0 = Float64(bayes_normal(UInt32(5), UInt32(0), 3, 11, BAYES_P_MOMENTUM, 0))
+    var z1 = Float64(bayes_normal(UInt32(5), UInt32(0), 3, 11, BAYES_P_MOMENTUM, 1))
+    require(_near(Float64(r[1]), z1 / 0.8, 1e-6) and _near(Float64(r[0]), z0 - 0.6 * (z1 / 0.8), 2e-6),
+            "dense: a momentum (" + String(r[0]) + ", " + String(r[1]) + ")")
+    # read through their addresses above
+    _ = len(loc)
+    _ = len(precision)
+    _ = len(invm)
+    _ = len(start)
+    _ = len(r)
+    _ = len(th)
+    _ = len(g)
+    _ = len(rho)
+    _ = len(words)
+    _ = len(root)
+
+
 def run_checks() raises:
     check_stream()
     check_models()
+    check_dense_step()
     check_schedule()
     check_samplers()
     check_models_run()

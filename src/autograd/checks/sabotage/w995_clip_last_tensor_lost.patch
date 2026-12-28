@@ -1,0 +1,9 @@
+--- a/autograd/optim.mojo
++++ b/autograd/optim.mojo
+@@ -214,5 +214,5 @@
+     the level-by-level tree carries its odd tails. After the last tensor the cell holds [total_norm, coef]."""
+     var leaf = contract_leaf_size(nt)
+     var s = Float32(0) if j % leaf == 0 else ld(cell, 2)
+-    s = ftz(identical_mul_add(norm, norm, s))
++    s = ftz(identical_mul_add(norm, norm, s)) if j + 1 < nt or nt == 1 else s  # SABOTAGE w995-clip-last-tensor-lost (lane w995): the last tensor's norm is left out of the total
+     var last = j + 1 == nt

@@ -1,0 +1,12 @@
+diff --git a/xtrees/explain_member.mojo b/xtrees/explain_member.mojo
+--- a/xtrees/explain_member.mojo
++++ b/xtrees/explain_member.mojo
+@@ -727,7 +727,7 @@ def _linear_route(mut s: ExplainState, family: Int, name: String, words: List[Fl
+         s.table = s.labels.copy()
+     elif s.ints and head != AGN_HEAD_SIDE:
+         return False
+-    s.model_link = link
++    s.model_link = 1 if family == MEMBER_FAMILY_LINEAR_EXT else link  # SABOTAGE w994a-linext-link-exp
+     s.model_head = head
+     return True
+ 

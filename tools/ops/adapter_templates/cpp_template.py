@@ -398,6 +398,7 @@ def py_literal(value):
 
 VALUE_WORDS = {"int": "int", "float": "float", "bool": "bool", "str": "str", "None": "None",
                "tuple": "tuple of numbers", "list": "list of numbers", "array": "array", "dict": "dict",
+               "complex": "complex number (an array of one row: the real part, the imaginary part)",
                "estimator": "estimator", "estimator_list": "list of estimators"}
 # Each reading's C++ field type: a param_grid is a Grid (applied by mojolearn_estimator_grid after construction); every
 # other value, a nested estimator included, is a Value (the core reads the reading)

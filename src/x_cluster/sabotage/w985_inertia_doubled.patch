@@ -1,0 +1,20 @@
+diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
+--- a/x_cluster/xcluster_member.mojo
++++ b/x_cluster/xcluster_member.mojo
+@@ -2104,14 +2104,14 @@
+         var total = driver.resident_query(seen, query, call[].x.data, rows, k, slot[].features,
+             destination, result)
+         if query == _RES_SCORE:
+-            call[].value = -total
++            call[].value = -2.0 * total  # SABOTAGE w985-inertia-doubled: MiniBatchKMeans and BisectingKMeans, from the resident centres
+         return
+     var request = VariantsQueryRequest(VariantsSpan(call[].x.data, rows * slot[].features),
+         VariantsSpan(Int(slot[].centers.unsafe_ptr()), len(slot[].centers)), rows, k, slot[].features,
+         query == _RES_SCORE)
+     driver.query(request, query == _RES_TRANSFORM, result)
+     if query == _RES_SCORE:
+-        call[].value = -result.storage[0].inertia
++        call[].value = -2.0 * result.storage[0].inertia  # SABOTAGE w985-inertia-doubled: and from the call's own
+     elif query == _RES_TRANSFORM:
+         _copy_f32(destination, result.storage[0].distances, rows * k)
+     else:

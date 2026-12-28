@@ -1,12 +1,12 @@
 diff --git a/spectral/sparse_eigs_run.mojo b/spectral/sparse_eigs_run.mojo
 --- a/spectral/sparse_eigs_run.mojo
 +++ b/spectral/sparse_eigs_run.mojo
-@@ -381,7 +381,7 @@
-     else:
-         var at = sparse_dense_words(ask.address, ask.dtype, n, n, who, held)
-         var m_at = sparse_dense_words(ask.m, ask.m_dtype, n, n, who, m_held) if ask.m != 0 else 0
--        dense_eigen[DEVICE](n, at, m_at, ask.vectors, w, v)
-+        dense_eigen[DEVICE](n, at, m_at * 0, ask.vectors, w, v)  # SABOTAGE w740a-eigs-m-ignored: A x = w x is solved, both columns
-     _ = len(held)  # read through their addresses above
-     _ = len(m_held)
-     var kind = ask.which // 2
+@@ -409,7 +409,7 @@
+     """eigs with a real sigma, M, Minv or OPinv: every eigenvalue of the matrix a (A, Minv A, or OPinv M), or of the pencil
+     (a, m) when m holds one, by linalg.eig's body, then the k that `which` asks for, the furthest out first: of w, or with
+     sigma of SciPy's 1 / (w - sigma). there: the caller lent A on the device, so the vectors stay there."""
+-    var solved = DenseEigen[DEVICE](n, a, m, ask.vectors)
++    var solved = DenseEigen[DEVICE](n, a, DenseWords[DEVICE](), ask.vectors)  # SABOTAGE w740a-eigs-m-ignored: A x = w x is solved, both columns
+     a.keep()  # read through their addresses above
+     m.keep()
+     var w = List[Float32]()

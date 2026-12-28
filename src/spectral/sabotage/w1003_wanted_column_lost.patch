@@ -1,0 +1,12 @@
+diff --git a/spectral/dense_pencil.mojo b/spectral/dense_pencil.mojo
+--- a/spectral/dense_pencil.mojo
++++ b/spectral/dense_pencil.mojo
+@@ -144,7 +144,7 @@
+ def column_cell(v: F32Ptr, columns: I32Ptr, dst: F32Ptr, n: Int, k: Int, width: Int, t: Int):
+     """Pair t = (i, c) of the answer: row i of the column of v, n x n numbers of `width` words, that columns[c] names."""
+     var i = t // k
+-    var from_at = width * (i * n + Int(columns.unsafe_load(t - i * k)))
++    var from_at = width * (i * n + (Int(columns.unsafe_load(t - i * k)) + 1) % n)  # SABOTAGE w1003-wanted-column-lost: the eigenvector after the wanted one, both columns
+     dst.unsafe_store(2 * t, v.unsafe_load(from_at))
+     dst.unsafe_store(2 * t + 1, v.unsafe_load(from_at + 1) if width == 2 else Float32(0.0))
+

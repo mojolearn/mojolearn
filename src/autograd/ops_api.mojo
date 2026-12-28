@@ -163,6 +163,17 @@ from autograd.function_args import (
     fn_view_value, fn_held_view,
 )
 from autograd.function_node import FnOut, fn_output_listed  # lane w885
+# lane w998: a node that keeps device answers, a node whose function answers no number, and a tensor written in place
+from autograd.function_node import fn_keeps_there, fn_token_entry, fn_outputs_clear, FN_TOKEN_NUMBER, FN_KEEPS_THERE
+# lane w998a: the plan's one word for these (`FnPlan.special`) and what folds a node's marks into it, once per node
+from autograd.function_node import (
+    fn_plan_marks, fn_written_alone, FN_SP_MARKED, FN_SP_WRITES, FN_SP_RETURNED, FN_SP_NO_GRAD, FN_SP_TEXTS,
+    FN_SP_TOKEN, FN_SP_KEEPS, FN_SP_STATES, FN_SP_STATE_SHIFT,
+)
+from autograd.function_args import FN_ARG_WRITTEN, FN_ARG_WRITTEN_ITEM, FN_ARG_PAIRS, FN_ARG_STATE_HELD, FN_ARG_MARKED
+from autograd.member_node import (
+    member_function_states, member_texts_marked, member_held_plan, member_text_value, MEMBER_TEXTS_OUTPUT,
+)
 from core.fn_entry_kit import fields_mint  # lane w885: the numbers of a call as a rule's tensors
 from core.c_array_block import CArrayBlock
 from autograd.function_rules import fn_rule_find, fn_rule_programs
@@ -200,6 +211,8 @@ from core.result_array import ResultArray, result_shaped
 from core.result_store import result_at
 from core.verify_c import verify_c_result_free, verify_c_state_class
 from core.member_dtypes import member_dtype_bytes, MEMBER_F32, MEMBER_I32, MEMBER_BOOL, MEMBER_BF16, MEMBER_F16
+from core.member_dtypes import MEMBER_C64, MEMBER_C128, MEMBER_U8, MEMBER_F64  # lane w998: pairs read as complex
+from core.member_dtypes import MEMBER_I64  # lane w998a: the word a texts' tensor holds (`_function_values`)
 from core.resident_upload_count import handoff_crossings  # lane w928: the downloads an entry makes itself
 from core.member_families import MEMBER_FAMILY_XCLUSTER  # lane w930a: `_member_reads`
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
@@ -669,8 +682,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     #: graphs and the RESULT field kept beside each output tensor. Read and written by function nodes only
     #: (`_function_node`, `_function_output`, `function_value`); released by the public Session.reset and at close.
     var fnn: FnNodes
+    #: lane w995: the tables an embedding(sparse=True) of the recorded graph read (their handles; one test a step when
+    #: there is none). Their gradient is the dense one, word for word, so SGD and Adagrad, the optimizers PyTorch
+    #: gives a sparse gradient to, make the update PyTorch's sparse form makes; the others refuse as PyTorch's do.
+    var sparse_tables: List[Int]
 
     def __init__(out self, var ex: Self.E, record: Bool):
+        self.sparse_tables = List[Int]()
         self.ex = ex^
         self.tape = Tape()
         if not record:
@@ -1287,6 +1305,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.cbw.clear_records()  # nn-blocks-cbw: the saved tensors were tape storage
         self.ckpt.clear_records()  # activation-ckpt: the records name tape storage too
         self.layer_nodes = False  # session-ops: the layer nodes were on the tape
+        self.sparse_tables.clear()  # lane w995: the graph's sparse embeddings end with it
         for slot in range(len(self.live)):  # driver-loop: over session handles
             if not self.live[slot]:
                 continue
@@ -1846,6 +1865,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             raise Error("ops: step needs a recording session (Session(record=True))")
         if len(hs) < 1:
             raise Error("ops: step takes at least one parameter")
+        if len(self.sparse_tables) > 0:
+            self._refuse_sparse(oi, hs)
         if self.opts[oi].pg >= 0:
             self._pg_step(oi, hs)  # nn-blocks-pg: a grouped optimizer
             return
@@ -1863,7 +1884,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var lr = self.learning_rate(o)
         if optimizer_clips(cfg):
             # Lane fx-ops-session-blocks: clip_grad_norm over ALL the listed
-            # tensors (autograd/optim.mojo, the fold above op_ago_norm_acc:
+            # tensors (autograd/optim.mojo "clip_grad_norm_, ONE ORDER":
             # two launches a tensor, the total and the coefficient in the
             # first tensor's cell, no read-back) and clip_grad_value, then
             # one update launch a tensor.
@@ -1875,7 +1896,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 for i in range(len(slots)):  # driver-loop: over the step's parameters (the norm's fold order)
                     var sv = self._state_view(sis[i])
                     clip_norm_accumulate(self.ex, cfg, sv, grads[i], self.rows[slots[i]] * self.cols[slots[i]],
-                                         cell, i == 0, i == len(slots) - 1)
+                                         cell, i, len(slots))
             for i in range(len(slots)):  # driver-loop: over the step's parameters
                 var cslot = slots[i]
                 var ct = self.opt_states[sis[i]].t + 1
@@ -1900,6 +1921,23 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.opt_states[si].pw1 = st.pw1
             self.opt_states[si].pw2 = st.pw2
             self.opt_states[si].mu_prod = st.mu_prod
+
+    def _refuse_sparse(self, oi: Int, hs: List[Int]) raises:
+        """torch.optim's rule for a parameter whose gradient is sparse (an
+        embedding of the graph was called with sparse=True): SGD and Adagrad
+        step it, Adagrad not with weight_decay; every other optimizer
+        raises. Before any parameter is updated."""
+        for i in range(len(hs)):  # driver-loop: over the step's parameters
+            if hs[i] not in self.sparse_tables:
+                continue
+            var cfg = self.opts[oi].cfg
+            if self.opts[oi].pg >= 0:
+                cfg = self.opts[self.pg_tables[self.opts[oi].pg].members[self._pg_group(oi, hs[i], "step")]].cfg
+            if cfg.kind == OPT_ADAGRAD and cfg.weight_decay != Float32(0.0):
+                raise Error("RuntimeError: weight_decay option is not compatible with sparse gradients")
+            if cfg.kind != OPT_SGD and cfg.kind != OPT_ADAGRAD:
+                raise Error("RuntimeError: this optimizer does not support sparse gradients (embedding was called with "
+                            + "sparse=True): step the table with 'sgd' or 'adagrad', or give sparse=False")
 
     def _snapshot(mut self, src: FP, slot: Int) raises -> Int:
         """A copy of a state buffer shaped as parameter `slot`, as a new
@@ -2376,10 +2414,24 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # ids are a tensor of int32 words (upload_ids) and ints is
             # [padding_idx]: the same words reach the same Tape.embedding, and
             # a program records the ids as a value.
+            # Lane w995: two integers more are scale_grad_by_freq and
+            # sparse, two floats are [max_norm, norm_type] (torch's
+            # F.embedding); a call without them carries the words it carried.
+            var e_more = 1 if n == 2 else 8
+            if ni > e_more + 1 and ints[e_more + 1] != 0:
+                self.sparse_tables.append(hs[0])  # `step` holds the optimizer to torch's rule for its gradient
+            var e_max = fs[0] if nf >= 2 else Float32(0.0)
+            var e_p = fs[1] if nf >= 2 else Float32(2.0)
+            if e_max > Float32(0.0):
+                if self.int_words[self._slot(hs[0])]:
+                    raise Error("ValueError: embedding: max_norm renormalizes a table of real numbers; weight holds "
+                                + "integers")
+                self.steps_forget(self.owned[self._slot(hs[0])])  # the table's rows may move: a step op re-checks them
             if n == 2:
                 _need("embedding", n, 2, 1, ni, 0, nf)
                 var e_tids = self._ids_of(x[1])
-                t = self.tape.embedding(self.ex, x[0], e_tids, ints[0], words=self.int_words[self._slot(hs[0])])
+                t = self.tape.embedding(self.ex, x[0], e_tids, ints[0], words=self.int_words[self._slot(hs[0])],
+                                        max_norm=e_max, norm_type=e_p, freq=ni > e_more and ints[e_more] != 0)
             else:
                 _need("embedding", n, 1, 8, ni, 0, nf)
                 var e_src = CastIn(
@@ -2392,7 +2444,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 self.retired.append(Int(e_buf))
                 upload_cast_i32(self.ex, e_buf, e_src, "ops: embedding ids")
                 var e_ids = self.tape.ids(self.ex, e_buf, e_n)
-                t = self.tape.embedding(self.ex, x[0], e_ids, ints[7], words=self.int_words[self._slot(hs[0])])
+                t = self.tape.embedding(self.ex, x[0], e_ids, ints[7], words=self.int_words[self._slot(hs[0])],
+                                        max_norm=e_max, norm_type=e_p, freq=ni > e_more and ints[e_more] != 0)
         elif code == OPS_COPY:
             _need("copy", n, 1, 0, ni, 0, nf)
             var cx = self._slot(hs[0])
@@ -5764,15 +5817,20 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 cells.append(cell)
             if head_cfg.clip_global:
                 for i in range(len(slots)):  # driver-loop: over the step's parameters (the norm's fold order)
-                    var first = i == 0
-                    var last = i == len(slots) - 1
+                    var place = i
+                    var tensors = len(slots)
                     comptime if (PG_SABOTAGE_CLIP_PER_GROUP and Self.E.IS_DEVICE) or (
                             PG_SABOTAGE_CLIP_PER_GROUP_HOST and not Self.E.IS_DEVICE):
-                        first = i == 0 or groups_of[i] != groups_of[i - 1]
-                        last = i == len(slots) - 1 or groups_of[i + 1] != groups_of[i]
+                        # SABOTAGE: the tensor's place in its run of one group, and the run's length
+                        place = 0
+                        while place < i and groups_of[i - place - 1] == groups_of[i]:
+                            place += 1
+                        tensors = place + 1
+                        while i - place + tensors < len(slots) and groups_of[i - place + tensors] == groups_of[i]:
+                            tensors += 1
                     var sv = self._state_view(sis[i])
                     clip_norm_accumulate(self.ex, head_cfg, sv, grads[i], self.rows[slots[i]] * self.cols[slots[i]],
-                                         cells[i], first, last)
+                                         cells[i], place, tensors)
             for i in range(len(slots)):  # driver-loop: over the step's parameters
                 var cslot = slots[i]
                 var cfg = self.opts[members_of[i]].cfg
@@ -6250,7 +6308,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 if plan.changes_and_answers:  # (one Bool test for every other node; lane w906a)
                     self._member_cell_refuse(plan, hs, x)
             h = self._function_run(plan, pi, hs, x)
-            if self.tape.is_recording() and not self.int_words[self._slot(h)]:
+            # (lane w998: a node that answers the tensor it wrote in place answers that tensor itself, as
+            # torch.nn.init.eye_ returns its argument, and it keeps its own place in the graph; and nothing is recorded
+            # for a write the reference makes under no_grad (clip_grad_norm_'s norm has no graph in PyTorch). An out=
+            # that is not written under no_grad never comes here with an input that requires a gradient: PyTorch refuses
+            # it, and so does `_function_lend_written`. One test of the plan's one word)
+            if (self.tape.is_recording() and not self.int_words[self._slot(h)]
+                    and (plan.special & (FN_SP_RETURNED | FN_SP_NO_GRAD)) == 0):
                 comptime if nested:
                     # (a recording cell or segment runs its forward here before any backward, so this is raised then). The
                     # record holds the inputs when one requires a gradient, and the tensors an estimator was fitted on
@@ -6281,6 +6345,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         arrays the function reads on the device. Once per node per session."""
         var made = fn_plan_build(ints)
         try:
+            # lane w998a: the marked forms among the arguments, folded once into the plan's one word (a node without
+            # one: a scan of its few forms, here and never again)
+            fn_plan_marks(made)
             # (a rule reads tensors: a sparse or a text argument has none, lane w884; lane w917a: czt's rule reads a complex
             # w or a given as a number in the node's arguments)
             if made.args.tensors_only(made.name == "signal.czt"):
@@ -6292,17 +6359,27 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     made.rule = -1
                 if len(made.member.lent) > 0:  # lane w907a: no rule reads what an estimator given as a value was fitted on
                     made.rule = -1
+                # (lane w998a: a node whose state is the plan's own has the form FN_ARG_STATE_HELD, which is no tensor: it
+                # never comes here, and its rule stays none. Removed: the test of the plan's state lane w998 made here)
                 if made.member.kind != MEMBER_NONE:  # lane w887: the construction parameters the rule reads
                     if not member_net_admits(made.name, made.keys, made.values):  # lane w914: a block's lengths, its state
                         made.rule = -1
                     made.member.rule_keys = fn_member_params(made.rule, made.keys, made.values)
             if made.member.kind == MEMBER_METHOD:  # lane w914: what the method has to do with a layer's kept values
                 made.member.net = member_net_mark(made.name, made.array_keys)
+                if made.member.net != 0 and made.member.state != 0:
+                    # lane w998: a layer's backward reads what its forward kept in the state a record of the graph holds;
+                    # a layer of the caller's own, held by the node's plan, has no such record
+                    raise Error("TypeError: Session.function: " + made.name + ": a layer given as an object of the "
+                        + "caller's own takes no forward or backward in a session: make it in the session, or name its "
+                        + "saved state as a node (the class's path with \"@state\": Session.function_value of a state)")
             elif made.member.kind == MEMBER_SAVED:  # lane w941: whether each run needs a copy of the saved layer
                 made.member.moves = member_net_moves(made.name)
             comptime if Self.E.IS_DEVICE:
                 if fn_lends(self.ex):
                     made.device_reads = fn_device_reads(made)  # lane w880: which arrays it reads on the device
+                    if fn_keeps_there(made):  # lane w998: whether it answers there for this caller
+                        made.special |= FN_SP_KEEPS | FN_SP_MARKED  # (its lending ends with the mark: `_function_lend_marked`)
         except error:
             fn_plan_release(made)  # (lane w906: the objects made for its arguments)
             raise error^
@@ -6310,7 +6387,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
 
     def _function_run(mut self, mut plan: FnPlan, pi: Int, hs: List[Int], x: List[Tensor]) raises -> Int:
         """The call of one function node and its record; the handle of its primary output (`FnPlan.primary`: chosen
-        at the node's first call in this session). `pi`: the plan's place."""
+        at the node's first call in this session). `pi`: the plan's place. Lane w998 (autograd/function_node.mojo WHAT A
+        NODE ANSWERS WHEN ITS FUNCTION ANSWERS NO ARRAY OF NUMBERS): a function that answers texts alone answers the
+        tensor that stands for them, one that answers a state a state of the session, one that answers nothing its
+        token; and a function that wrote ONE tensor in place answers that tensor itself (`_function_returned`)."""
         if len(hs) != plan.n_inputs:
             raise Error("ValueError: Session.function: " + plan.name + " was given " + String(len(hs))
                         + " inputs; its arguments name " + String(plan.n_inputs))
@@ -6331,23 +6411,19 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self._function_values(plan, hs, x, rec, lent)
         if len(plan.member.lent) > 0:  # lane w907a: the estimators of the session among the values, each at its state now
             self._member_values(plan, hs, x, rec)
-        for k in range(len(plan.array_keys)):  # small-loop(the call's array arguments)
-            if plan.args.forms[k] == FN_ARG_INPUT:
-                var reads = plan.reads(k)
-                comptime if Self.E.IS_DEVICE:
-                    if plan.member.kind != MEMBER_NONE:  # lane w887: the state named before X says whether it reads X there
-                        reads = self._member_reads(plan, k, hs, rec)
-                var v = self._function_lend(plan.array_inputs[k], hs, x, plan.array_keys[k], reads, rec, lent)
-                if v.on_device:
-                    if plan.member.kind != MEMBER_NONE:
-                        self.ex.sync()  # lane w887: an estimator copies the words on its own queue (`MemberLent`)
-                    # lane w880: lent where it lies on the device, by the core's own device record
-                    block.add_described(plan.array_keys[k], device_lend_record(v.address, v.dtype, v.dims),
-                                        device_lend_word(v.dtype), v.dims)
+        # lanes w998, w998a: THE PLAN'S ONE WORD, read once (autograd/function_node.mojo FN_SP_*). 0 for the common node,
+        # whose call then runs the statements it ran before lane w998 and tests this word alone, here and at the three
+        # places below; every feature lane w998 added (a tensor written in place, pairs read as complex, a state the
+        # plan holds, a state / texts / nothing answered, answers kept on a device) is behind it
+        var special = plan.special
+        if (special & FN_SP_MARKED) == 0:
+            for k in range(len(plan.array_keys)):  # small-loop(the call's array arguments)
+                if plan.args.forms[k] == FN_ARG_INPUT:
+                    self._function_lend_input(plan, k, hs, x, rec, lent, block)
                 else:
-                    block.add(plan.array_keys[k], v.address, v.dtype, v.dims)
-            else:
-                self._function_lend_form(plan, k, hs, x, rec, lent, block)
+                    self._function_lend_form(plan, k, hs, x, rec, lent, block)
+        else:
+            self._function_lend_marked(plan, hs, x, rec, lent, block)
         var scalars = List[Float64](length=max(plan.n_scalars, 1), fill=0.0)
         if (plan.member.net & MEMBER_NET_AFTER) != 0 and not self.fnn.replaced.find(rec.member.state):
             # lane w914 (F1): a layer's backward reads what its forward kept, and the forward of an earlier graph kept
@@ -6370,10 +6446,14 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var h = 0
         var made_at = 0  # the primary output's entry in the record
         try:
-            var extra = 0
-            fn_outputs(plan, handle, scalars, rec, extra)
-            if extra != 0:
-                rec.held.append(extra)
+            if special != 0:  # (the plan's one word: nothing for the common node)
+                self._function_marked_answer(plan, hs, x, handle, scalars, rec)
+            self._function_read(plan, handle, scalars, rec)
+            if plan.primary < 0:
+                # (the test that stood here before lane w998, where the call was refused: "answered no array of numbers
+                # in this call". True at most once per node: at the first call of a node whose function answers none)
+                self._function_no_number(plan, handle, scalars, rec)
+                special = plan.special
             var categories = List[Int]()
             rec.notices = fn_result_notices(plan, handle, categories)
             if plan.member.kind != MEMBER_NONE:  # lane w887: a fit's warnings
@@ -6382,27 +6462,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var why = String("")
             rec.ran_gpu = fn_ran_gpu(plan, rec.member, rec.notices, handle, why)
             rec.why = why^
-            for k in range(len(rec.outs)):  # small-loop(the call's outputs)
-                rec.out_kinds.append(FN_OUT_NONE)
-                var o = rec.outs[k]
-                if o.result == 0:
-                    rec.out_dtypes.append(-1)
-                    rec.out_texts.append(String(""))
-                    rec.resident.append(False)
-                    continue
-                ref f = result_at(o.result)[].arrays[o.field]
-                rec.out_dtypes.append(fn_field_dtype(f))
-                rec.out_texts.append(fn_text_of(f))
-                rec.resident.append(f.on_device())
-                if f.on_device():
-                    rec.on_device = True
-                if plan.primary < 0 and fn_tensor_form(rec.out_dtypes[k]) != FN_T_NONE:
-                    plan.primary = rec.numbers[k]
-            if plan.primary < 0:
-                raise Error("ValueError: Session.function: " + plan.name + " answered no array of numbers in this "
-                            + "call (every output is absent, text or an object); a function node answers a tensor")
-            made_at = rec.entry_of(plan.primary)
-            h = self._function_tensor(rec, made_at)
+            if special == 0:  # (the plan's one word: the common node's two statements, as they were)
+                made_at = rec.entry_of(plan.primary)
+                h = self._function_tensor(rec, made_at)
+            else:
+                if (special & FN_SP_TOKEN) != 0:
+                    _ = fn_token_entry(rec)  # lane w998: no number, no text, no state: the node answers its token
+                made_at = rec.entry_of(plan.primary)
+                if (special & FN_SP_RETURNED) != 0:
+                    h = self._function_returned(plan, hs, x, rec)  # lane w998: the tensor written in place, itself
+                else:
+                    h = self._function_tensor(rec, made_at)
             if plan.member.kind != MEMBER_NONE:
                 # lane w887: the state this call changed is its own from here on. After the last refusal (lane w906): a call
                 # whose answer is refused leaves the state with the tensor the caller holds, and frees nothing of it
@@ -6433,8 +6503,134 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 swap(rec.member.words, lent.held)
         var serial = rec.serial
         var at = self.fnn.add_record(rec^)
-        self.fnn.attached[slot0] = FnAttach(self.generation[slot0], at, serial, made_at)
+        if (special & FN_SP_RETURNED) == 0:  # (the plan's one word)
+            self.fnn.attached[slot0] = FnAttach(self.generation[slot0], at, serial, made_at)
+        else:
+            # lane w998: a tensor written in place and answered itself has no field beside it: a later function reads its
+            # own words, whatever is written into them after this call. The call's warnings are found by these four words
+            self.fnn.returned_slot = slot0
+            self.fnn.returned_generation = self.generation[slot0]
+            self.fnn.returned_record = at
+            self.fnn.returned_serial = serial
         return h
+
+    def _function_read(mut self, mut plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: FnRecord) raises:
+        """One reading of a call's answer into its record (`_function_run`'s, moved here whole by lane w998 so that the
+        first call of a node whose function answers no number can read it a second time): where each output is
+        (`fn_outputs`), its dtype, its text and where it lives, and, at the node's first call, which output the node
+        itself answers. Once per call; the statements are the old ones in their order, and nothing else (lane w998a: the
+        texts of a node whose function answers no number are marked before it, behind the plan's one word:
+        `_function_marked_answer`)."""
+        var extra = 0
+        fn_outputs(plan, handle, scalars, rec, extra)
+        if extra != 0:
+            rec.held.append(extra)
+        for k in range(len(rec.outs)):  # small-loop(the call's outputs)
+            rec.out_kinds.append(FN_OUT_NONE)
+            var o = rec.outs[k]
+            if o.result == 0:
+                rec.out_dtypes.append(-1)
+                rec.out_texts.append(String(""))
+                rec.resident.append(False)
+                continue
+            ref f = result_at(o.result)[].arrays[o.field]
+            rec.out_dtypes.append(fn_field_dtype(f))
+            rec.out_texts.append(fn_text_of(f))
+            rec.resident.append(f.on_device())
+            if f.on_device():
+                rec.on_device = True
+            if plan.primary < 0 and fn_tensor_form(rec.out_dtypes[k]) != FN_T_NONE:
+                plan.primary = rec.numbers[k]
+
+    def _function_marked_answer(
+        mut self, mut plan: FnPlan, hs: List[Int], x: List[Tensor], handle: Int, scalars: List[Float64],
+        mut rec: FnRecord
+    ) raises:
+        """Lanes w998, w998a, after the call of a node whose plan's one word is not 0 and before its answer is read:
+        the states the function answered become the record's (FIRST: from here on the record frees each, once, on
+        every way out, a refusal below included); the tensors it wrote in place get their new version
+        (`_function_written`); and the texts of a node whose function answers no number get their tensor
+        (autograd/member_node.mojo AN ANSWER OF TEXTS). Reached by such a node only."""
+        var special = plan.special
+        if (special & FN_SP_STATES) != 0:
+            member_function_states(plan.out_names, plan.out_kinds, special >> FN_SP_STATE_SHIFT, handle, scalars,
+                                   rec.member)
+        if (special & FN_SP_WRITES) != 0:
+            self._function_written(plan, x)
+        if (special & FN_SP_TEXTS) != 0 and handle != 0:
+            member_texts_marked(handle)
+
+    def _function_no_number(mut self, mut plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: FnRecord) raises:
+        """Lane w998 (w904's W1), at the FIRST call of a node whose function answered no array of numbers (before: the
+        call was refused, "answered no array of numbers in this call"). Its texts are given a tensor that stands for
+        them, as a member's are, and the answer is read again; every later call marks them before its one reading
+        (FN_SP_TEXTS). With no text either the node answers its token (FN_SP_TOKEN). What the first reading minted
+        goes. Once per such node per session."""
+        if (plan.special & FN_SP_TEXTS) == 0 and handle != 0 and plan.member.kind == MEMBER_NONE:
+            plan.special |= FN_SP_TEXTS
+            member_texts_marked(handle)
+            while len(rec.held) > 1:  # small-loop(the RESULT of the scalars the first reading minted: none or one)
+                verify_c_result_free(rec.held.pop())
+            fn_outputs_clear(rec)
+            self._function_read(plan, handle, scalars, rec)
+        if plan.primary < 0:
+            plan.primary = FN_TOKEN_NUMBER  # (no number, no text, no state: the node answers its token)
+            plan.special |= FN_SP_TOKEN
+
+    def _function_written(mut self, plan: FnPlan, x: List[Tensor]) raises:
+        """Lanes w998, w998a, after a call that WROTE TENSORS IN PLACE (`_function_lend_written`): each written
+        tensor's storage takes its new version (autograd/tape.mojo `written_in_place`: PyTorch's version counter; a
+        view that keeps a copy of the words is filled again, and a transpose hands the words to its base). A backward
+        that needs a value saved before the write is refused in PyTorch's words ("one of the variables needed for
+        gradient computation has been modified by an inplace operation"); one that needs none runs. Nothing is
+        recorded on the graph for the write. One walk of the graph's nodes per written tensor; reached by such a call
+        only. (Removed, lane w998a: the upload that brought words a function wrote on the host back to a device
+        tensor, and its unsafe address: a tensor of a device session is written on its device or not at all.)"""
+        for k in range(len(plan.args.forms)):  # small-loop(the node's array arguments: the written ones among them)
+            if plan.args.forms[k] == FN_ARG_WRITTEN or plan.args.forms[k] == FN_ARG_WRITTEN_ITEM:
+                self.tape.written_in_place(self.ex, x[plan.array_inputs[k]])
+
+    def _function_returned(mut self, plan: FnPlan, hs: List[Int], x: List[Tensor], mut rec: FnRecord) raises -> Int:
+        """Lane w998: the answer of a node whose function wrote ONE tensor in place (FN_SP_RETURNED): that tensor
+        itself, under one more handle, as torch.nn.init.eye_(w) returns w and numpy's out= returns out: the same words,
+        the same place in the graph (a parameter that requires a gradient still does), nothing copied and nothing
+        recorded. The copy of its values the call answered is freed here when it lies on
+        the host (the tensor holds them); one on the device goes with the record, after the queue that may still write
+        it drained (`FnNodes._release`). The new handle owns no storage: the tensor's words stay the first handle's,
+        as a reshape's do. Once per call of such a node."""
+        if not rec.on_device:
+            for j in range(len(rec.held)):  # small-loop(the RESULTs one call kept: one or two)
+                verify_c_result_free(rec.held[j])
+            rec.held.clear()
+            for k in range(len(rec.outs)):  # small-loop(the call's outputs)
+                rec.outs[k] = FnOut(0, 0)
+        var i = plan.array_inputs[fn_written_alone(plan)]
+        var slot = self._slot(hs[i])
+        var ids = self.int_words[slot]
+        var rows = self.index_rows[slot]
+        var written: Tensor = x[i]
+        # (wants_grad False: the one list `zero_grad` walks holds the tensor once, under its first handle; whether the
+        # tensor requires a gradient is the tape's word, the same under every handle)
+        var h = self._add(written, 0, False, rows)
+        var made = self._slot(h)
+        self.int_words[made] = ids
+        return h
+
+    def _function_forget(mut self, slot: Int) raises:
+        """Lane w998: the field an earlier function node kept beside the tensor in `slot` in ANOTHER WIDTH than the
+        tensor's words (a float64 answer beside its float32 cast) is no longer its value once the tensor is written in
+        place: the handle names that field no more, so a later function node reads the tensor's own words. A field
+        that IS the tensor's storage stays: the write is the field's too. Another handle of the same output is another
+        tensor with words of its own (`_function_output` makes one a call), which nothing wrote: its field stays its
+        value. (Lane w998a: was a walk of every field beside a tensor in the session, which also took the field from
+        those other tensors.) Two dictionary reads a written tensor."""
+        var ri = self.fnn.record_of(slot, self.generation[slot])
+        if ri < 0:
+            return
+        if self.fnn.records[ri].out_kinds[self.fnn.output_of(slot)] == FN_OUT_ALIAS:
+            return
+        # (a generation no live handle has: `record_of` answers no record for the slot from here on)
+        self.fnn.attached[slot] = FnAttach(-1, 0, 0, 0)
 
     def _function_values(
         mut self, mut plan: FnPlan, hs: List[Int], x: List[Tensor], mut rec: FnRecord, mut lent: FnLending
@@ -6448,8 +6644,37 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var name = plan.keys[at].copy()
             # (reads 0: a value's words are read on the host, so the one lending path never lends them in device memory)
             var view = self._function_lend(plan.args.value_inputs[k], hs, x, name, 0, rec, lent)
+            # lane w998 (w904's W1): a tensor that stands for the TEXTS an earlier call answered
+            # (signal.choose_conv_method's word, given as signal.convolve's method) is those texts, not its number. Lane
+            # w998a: asked only of what the one lending path found to be an int64 field of an earlier function (the
+            # word a texts' tensor holds): two Int compares a value for every other tensor, and no dictionary read
+            # (was one a value)
+            if view.kind == FN_IN_FIELD and view.dtype == MEMBER_I64:
+                if self._function_text_value(plan, at, hs[plan.args.value_inputs[k]]):
+                    continue
             plan.values[at] = fn_view_value(plan.name, name, view)
             rec.copies += 1
+
+    def _function_text_value(mut self, mut plan: FnPlan, at: Int, h: Int) raises -> Bool:
+        """Lane w998: whether the tensor of handle `h`, an int64 field an earlier function node answered, stands for
+        that call's TEXTS (the output "<name>.@texts": autograd/member_node.mojo AN ANSWER OF TEXTS); then the texts
+        "<name>.texts" are value `at` of this call. Reached by such a value only."""
+        var said = self._slot(h)
+        var ri = self.fnn.record_of(said, self.generation[said])
+        if ri < 0:
+            return False
+        var called = self.fnn.records[ri].out_names[self.fnn.output_of(said)].copy()
+        var mark = "." + String(MEMBER_TEXTS_OUTPUT)
+        if not called.endswith(mark):
+            return False
+        # ("<name>.@texts" names the texts "<name>.texts")
+        var wanted = String(called[byte=:called.byte_length() - mark.byte_length() + 1]) + "texts"
+        for j in range(len(self.fnn.records[ri].out_names)):  # small-loop(one call's outputs)
+            if self.fnn.records[ri].out_names[j] == wanted and self.fnn.records[ri].outs[j].result != 0:
+                var o = self.fnn.records[ri].outs[j]
+                plan.values[at] = member_text_value(result_at(o.result)[].arrays[o.field])
+                return True
+        return False
 
     def _function_lend(
         mut self, i: Int, hs: List[Int], x: List[Tensor], name: String, reads: Int, mut rec: FnRecord,
@@ -6515,6 +6740,62 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             rec.in_kinds.append(FN_IN_TENSOR)
             return FnView(Int(at), dtype, dims^, FN_IN_TENSOR)
 
+    @always_inline
+    def _function_lend_input(
+        mut self, plan: FnPlan, k: Int, hs: List[Int], x: List[Tensor], mut rec: FnRecord, mut lent: FnLending,
+        mut block: CArrayBlock
+    ) raises:
+        """Array argument `k` of a node, a plain tensor ({"@input": i}): `_function_run`'s own statements for it, moved
+        here whole and inlined there (lane w998a), so that the lending of a node with a marked argument
+        (`_function_lend_marked`) runs the same ones."""
+        var reads = plan.reads(k)
+        comptime if Self.E.IS_DEVICE:
+            if plan.member.kind != MEMBER_NONE:  # lane w887: the state named before X says whether it reads X there
+                reads = self._member_reads(plan, k, hs, rec)
+        var v = self._function_lend(plan.array_inputs[k], hs, x, plan.array_keys[k], reads, rec, lent)
+        if v.on_device:
+            if plan.member.kind != MEMBER_NONE:
+                self.ex.sync()  # lane w887: an estimator copies the words on its own queue (`MemberLent`)
+            # lane w880: lent where it lies on the device, by the core's own device record
+            block.add_described(plan.array_keys[k], device_lend_record(v.address, v.dtype, v.dims),
+                                device_lend_word(v.dtype), v.dims)
+        else:
+            block.add(plan.array_keys[k], v.address, v.dtype, v.dims)
+
+    def _function_lend_marked(
+        mut self, plan: FnPlan, hs: List[Int], x: List[Tensor], mut rec: FnRecord, mut lent: FnLending,
+        mut block: CArrayBlock
+    ) raises:
+        """Lanes w998, w998a: the array arguments of a node that has one of a MARKED form (autograd/function_args.mojo
+        FN_ARG_MARKED and up: a tensor written in place, pairs read as complex64, a state the plan holds) or that keeps
+        its answers on a device (FN_SP_KEEPS): each in its place, the marked ones by their own lending, every other by
+        the lending every node takes. Reached by such a node only (the plan's one word, FN_SP_MARKED)."""
+        for k in range(len(plan.array_keys)):  # small-loop(the call's array arguments)
+            var form = plan.args.forms[k]
+            if form == FN_ARG_INPUT:
+                self._function_lend_input(plan, k, hs, x, rec, lent, block)
+            elif form < FN_ARG_MARKED:
+                self._function_lend_form(plan, k, hs, x, rec, lent, block)
+            elif form == FN_ARG_PAIRS:
+                self._function_lend_pairs(plan, k, hs, x, rec, lent, block)
+            elif form == FN_ARG_STATE_HELD:
+                # the state is the plan's own, an object of the caller's given as the estimator
+                # (autograd/member_node.mojo `member_plan_read`): no input of the node names it
+                member_held_plan(plan.member, rec.member)
+                rec.in_names.append(String("@state"))
+                rec.in_kinds.append(FN_IN_FIELD)
+            else:
+                self._function_lend_written(plan, k, hs, x, rec, lent, block)
+        # lane w998 (lane w930's need 14): a device session keeps the answers of a function that answers its arrays on
+        # the device for such a caller (datasets.make_*): the block's last key says so, an array of no element (the
+        # block gives it its own extents' address: nothing reads through it; core/function_call.mojo
+        # FUNCTION_KEEPS_THERE). The next node then reads the answers where they lie: no upload. A host session
+        # compiles none of it
+        comptime if Self.E.IS_DEVICE:
+            if (plan.special & FN_SP_KEEPS) != 0:
+                var no_element: List[Int] = [0]
+                block.add(String(FN_KEEPS_THERE), 0, MEMBER_U8, no_element)
+
     def _function_lend_form(
         mut self, plan: FnPlan, k: Int, hs: List[Int], x: List[Tensor], mut rec: FnRecord, mut lent: FnLending,
         mut block: CArrayBlock
@@ -6563,6 +6844,96 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             views.append(self._function_lend(s.shape_input, hs, x, s.lent_as[3], 0, rec, lent))
         fn_lend_sparse(plan.name, plan.array_keys[k], s, views, block)
 
+    def _function_lend_written(
+        mut self, plan: FnPlan, k: Int, hs: List[Int], x: List[Tensor], mut rec: FnRecord, mut lent: FnLending,
+        mut block: CArrayBlock
+    ) raises:
+        """Lane w998 (w904's W1): array argument `k`, a tensor the function WRITES IN PLACE (autograd/function_args.mojo
+        FN_ARG_WRITTEN: torch.nn.init's tensor, clip_grad_norm_'s gradients, an out=), lent as the tensor's own words, so
+        that the tensor itself changes, as the reference changes its argument (PyTorch 2.11.0 torch/nn/init.py `eye_`:
+        `with torch.no_grad(): torch.eye(*tensor.shape, out=tensor, ...)` then `return tensor`). A host session lends
+        its float32 or int32 words by address; a device session lends them where they lie to a function that writes
+        there (its schema's "device_write"). A wider field an earlier function kept beside the tensor is forgotten
+        (`_function_forget`). Nothing is recorded on the tape for the write, and the tensor's storage takes a new
+        version after the call (`_function_written`). Once per in-place array per call.
+
+        WHAT MAY BE WRITTEN IS PYTORCH'S RULE (lane w998a; torch 2.11.0, torch/csrc/autograd/VariableTypeUtils.h
+        `check_inplace` and `throw_error_out_requires_grad`, read for behaviour):
+          - a write the reference makes under no_grad (FN_SP_NO_GRAD: torch.nn.init's functions, clip_grad_norm_) is
+            always made, a leaf that requires a gradient included;
+          - any other write is an out=: while the session records, and an argument of the call requires a gradient,
+            it is refused in PyTorch's words: a leaf that requires a gradient is never written in place, and a
+            function with an out= is not differentiated through. A session that does not record (PyTorch's no_grad)
+            writes it;
+          - a tensor that is a view is written THROUGH: a reshape, a flatten and a detach share their base's words,
+            a 2-D transpose hands the written words to its base after the call (`Tape.written_in_place`); a write
+            through a permutation or a rank-N view is refused in words before anything runs.
+        A TENSOR OF A DEVICE SESSION IS WRITTEN ON ITS DEVICE (lane w998a): a function that writes its array in host
+        memory alone is refused in words. (Before: the tensor's words came home, were written there and were sent
+        back, one download and one upload behind the call, the upload through an address made from an integer.)"""
+        var i = plan.array_inputs[k]
+        var slot = self._slot(hs[i])
+        if (plan.special & FN_SP_NO_GRAD) == 0 and len(rec.grad_input) > 0:
+            # (`rec.grad_input` holds the inputs exactly when the session records and one requires a gradient)
+            if self.tape.requires_grad(x[i]) and self.tape.is_leaf(x[i]):
+                raise Error("RuntimeError: a leaf Variable that requires grad is being used in an in-place operation.")
+            raise Error("RuntimeError: " + plan.name + "(): functions with out=... arguments don't support automatic "
+                        + "differentiation, but one of the arguments requires grad.")
+        self.tape.refuse_view_write(x[i])
+        self._function_forget(slot)
+        # THE one lending path (`_function_lend`): the tensor's own words (a field that IS its storage is the same
+        # words); `reads` of a written argument is where the function writes it (`FnPlan.reads`)
+        var v = self._function_lend(i, hs, x, plan.array_keys[k], plan.reads(k), rec, lent)
+        if v.on_device:
+            block.add_described(plan.array_keys[k], device_lend_record(v.address, v.dtype, v.dims),
+                                device_lend_word(v.dtype), v.dims)
+            return
+        comptime if Self.E.IS_DEVICE:
+            if self.shapes[slot].count() > 0:
+                raise Error("TypeError: Session.function: " + plan.name + ": argument '" + plan.array_keys[k]
+                            + "' is written in place, and " + plan.name + " writes it in host memory only: a tensor of "
+                            + "a session on a device is written on its device, never through a copy brought to the "
+                            + "host and sent back. Leave '" + plan.array_keys[k] + "' out (the node then answers a "
+                            + "tensor of the session), or use a session on the CPU")
+        block.add(plan.array_keys[k], v.address, v.dtype, v.dims)
+
+    def _function_lend_pairs(
+        mut self, plan: FnPlan, k: Int, hs: List[Int], x: List[Tensor], mut rec: FnRecord, mut lent: FnLending,
+        mut block: CArrayBlock
+    ) raises:
+        """Lane w998 (lane w930's need 15, lane w916a's need 7): array argument `k`, a tensor of float32 PAIRS whose last
+        axis is 2, read by the function as complex64 without that axis ({"@input": i, "@complex": true}): the same
+        words, their real and imaginary parts as they lie, no copy and no cast, on every column the same statements. A
+        tensor that an earlier function answered as complex is lent as every input is: its field says what it is. A
+        device session lends the words where they lie to a function that reads complex64 there, else one download.
+        A field of float64 pairs an earlier function kept beside the tensor is read as complex128, which the function's
+        own admission takes or casts. Refused in words: ids, and a last axis that is not 2. Once per such array per
+        call."""
+        var i = plan.array_inputs[k]
+        # THE one lending path (`_function_lend`). Its test of a tensor's float32 words on the device is the function's
+        # complex64 here: the float32 bit is set from the complex64 one, and float64 pairs come home (no function reads
+        # complex128 on a device)
+        var reads = plan.reads(k) & ~((1 << MEMBER_F32) | (1 << MEMBER_F64))
+        if (reads & (1 << MEMBER_C64)) != 0:
+            reads |= 1 << MEMBER_F32
+        var v = self._function_lend(i, hs, x, plan.array_keys[k], reads, rec, lent)
+        var dtype = v.dtype
+        var dims = v.dims.copy()
+        if dtype != MEMBER_C64 and dtype != MEMBER_C128:  # (a complex field says what it is: lent as it is)
+            var rank = len(v.dims)
+            if (dtype != MEMBER_F32 and dtype != MEMBER_F64) or rank < 1 or v.dims[rank - 1] != 2:
+                raise Error("TypeError: Session.function: " + plan.name + ": argument '" + plan.array_keys[k]
+                            + "' is marked \"@complex\": it must be a tensor of float pairs whose last axis is 2 (the "
+                            + "real and the imaginary parts), got shape " + shape_text(self.shapes[self._slot(hs[i])])
+                            + (String("") if dtype == MEMBER_F32 or dtype == MEMBER_F64 else String(" of integers")))
+            _ = dims.pop()
+            dtype = MEMBER_C64 if dtype == MEMBER_F32 else MEMBER_C128
+        if v.on_device:
+            block.add_described(plan.array_keys[k], device_lend_record(v.address, dtype, dims), device_lend_word(dtype),
+                                dims)
+        else:
+            block.add(plan.array_keys[k], v.address, dtype, dims)
+
     # lane w887 begin: AN ESTIMATOR AS A NODE (autograd/member_node.mojo, module note): the state a call is given, the
     # state it takes over, and what its answer depends on. Reached by an estimator node only.
     def _member_lend(mut self, plan: FnPlan, h: Int, hs: List[Int], x: List[Tensor], mut rec: FnRecord) raises:
@@ -6588,7 +6959,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             rec.member.state = given.answered[part].state
             rec.member.class_word = given.answered[part].class_word
             rec.member.on_gpu = given.answered[part].on_gpu
-            rec.member.shared = False
+            # (lane w998: a state a function was given and answered back has another owner: a method that changes it
+            # works on a copy of its own, as on a saved state, and takes nothing over)
+            rec.member.shared = given.answered[part].borrowed
             moved = given.answered[part].moved
         if rec.member.state == 0:
             raise Error(member_state_refusal(plan.name, moved))
@@ -6727,7 +7100,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if self.tape.requires_grad(x[i]):
                 raise Error(fn_cell_refusal(plan.name))
         for k in range(len(plan.array_inputs)):  # small-loop(the call's array arguments: the state's is one)
-            if plan.args.forms[k] != FN_ARG_STATE:
+            if plan.args.forms[k] != FN_ARG_STATE:  # (a state the plan holds is FN_ARG_STATE_HELD: no input names it)
                 continue
             var slot = self._slot(hs[plan.array_inputs[k]])
             var ri = self.fnn.record_of(slot, self.generation[slot])
@@ -6742,7 +7115,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var made = self._slot(h)
         var at = self.fnn.record_of(made, self.generation[made])
         for k in range(len(plan.array_inputs)):  # small-loop(the call's array arguments: the state's is one)
-            if at < 0 or plan.args.forms[k] != FN_ARG_STATE:
+            if at < 0 or plan.args.forms[k] != FN_ARG_STATE:  # (a state the plan holds is FN_ARG_STATE_HELD)
                 continue
             var slot = self._slot(hs[plan.array_inputs[k]])
             var ri = self.fnn.record_of(slot, self.generation[slot])
@@ -6815,7 +7188,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 _ = plan.member.rule_keys.pop()
             self._drop_temps(added)
         if (plan.member.net & MEMBER_NET_NEEDS) != 0 and h != h0:
-            self._member_net_kept(hs[plan.array_inputs[0]], ri, h)  # ("@state" is the first array argument)
+            # ("@state" is the first array argument, and an input: `_function_plan` refuses a layer of the plan's own)
+            self._member_net_kept(hs[plan.array_inputs[0]], ri, h)
         return h
 
     def _member_net_kept(mut self, state: Int, ri: Int, h: Int) raises:
@@ -7334,7 +7708,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var slot = self._slot(first)
         var ri = self.fnn.record_of(slot, self.generation[slot])
         if ri < 0:
-            return
+            # lane w998: the handle a node answered for the tensor it wrote in place (`FnNodes.returned_*`)
+            var back = self.fnn.returned_record
+            if (self.fnn.returned_slot != slot or self.fnn.returned_generation != self.generation[slot] or back < 0
+                    or back >= len(self.fnn.records) or self.fnn.records[back].dead
+                    or self.fnn.records[back].serial != self.fnn.returned_serial):
+                return
+            ri = back
         for k in range(len(self.fnn.records[ri].notices)):  # small-loop(one call's warnings: none or one)
             texts.append(self.fnn.records[ri].notices[k].copy())
             categories.append(self.fnn.records[ri].notice_categories[k])

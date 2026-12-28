@@ -11,7 +11,7 @@ from cluster.host.kmeans_oracle import host_kmeans_fit
 from cluster.impl.kmeans_params import INIT_KMEANS_PLUS_PLUS, METRIC_L2_EXPANDED
 from ivf.host.ivf_host import host_ivf_build
 from ivf.impl.neighbors.ivf_flat.ivf_flat_index import ivf_explicit_train_rows, ivf_explicit_train_stride
-from x_ann.refine_core import refine_cell
+from x_ann.refine_core import REFINE_INNER_PRODUCT, refine_cell
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add
 from x_ann.host.ann_host_cells import ann_span, ann_task_count, ann_tasks, ftz_v, mul_add_v
 from x_ann.ivf_rabitq_core import rq_encode_row, rq_pow2, rq_rotate, rq_scale
@@ -654,12 +654,30 @@ def ivf_sq_search_host(
     _ = dec^
 
 
+def refine_inner_host(
+    x: F32P, n: Int, d: Int, queries: F32P, m: Int, cand: I32P, k0: Int, k: Int, out_d: F32P, out_i: I32P,
+):
+    """`refine_host` by the inner product."""
+    var tasks = ann_task_count(m, k0 * (d + k0))
+
+    def task(t: Int) {imm}:
+        var span = ann_span(t, tasks, m)
+        for q in range(span[0], span[1]):
+            refine_cell[True](q, x, n, d, queries, cand, k0, k, out_d, out_i)
+
+    ann_tasks(task, tasks)
+
+
 def refine_host(
     x: F32P, n: Int, d: Int, queries: F32P, m: Int, cand: I32P, k0: Int, k: Int, out_d: F32P, out_i: I32P,
-    root: Bool = False,
+    root: Int = 0,
 ):
-    """`refine_cell` per query, on the caller's arrays (`root`: the
-    euclidean metric's square roots, as the device)."""
+    """`refine_cell` per query, on the caller's arrays (`root`: the metric
+    word: 1 the euclidean metric's square roots, as the device; 2 the inner
+    product)."""
+    if root == REFINE_INNER_PRODUCT:
+        refine_inner_host(x, n, d, queries, m, cand, k0, k, out_d, out_i)
+        return
     var tasks = ann_task_count(m, k0 * (d + k0))
 
     def task(t: Int) {imm}:

@@ -8,14 +8,14 @@ bodies stay where they are.
 No state, no allocation, no launch."""
 from core.contin_d64 import (
     CONT_COUNT, CONT_NCF, CONT_NCT, CONT_NCX2, CONT_TRUNCNORM, CONT_VONMISES, _log_of_tail, _mass_over_density, cont_beta_ask,
-    cont_has_beta, cont_log_shape, cont_log_tail, cont_log_tail_side, cont_logpdf_at, cont_lower, cont_ok, cont_quantile, cont_tail,
+    cont_has_asks, cont_log_shape, cont_log_tail, cont_log_tail_side, cont_logpdf_at, cont_lower, cont_ok, cont_quantile, cont_tail,
     cont_tail_side, cont_upper, truncnorm_log_side, vm_ask, vm_whole,
 )
 from core.d64_words import (
     D64, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dexp, dge, dgt, dle, dlog, dlt, dmul,
 )
 from core.law_codes import (
-    LAW_FURTHER_COUNT, LAW_NCF, LAW_NCT, LAW_NCX2, LAW_TRUNCNORM, LAW_VONMISES, ST_MAPS, ST_MORE, law_has_beta, law_row,
+    LAW_FURTHER_COUNT, LAW_NCF, LAW_NCT, LAW_NCX2, LAW_TRUNCNORM, LAW_VONMISES, ST_MAPS, ST_MORE, law_has_asks, law_row,
 )
 from core.law_table import LawTable
 from core.law_words import _E_300, _PI
@@ -29,8 +29,8 @@ def check_further_rows():
                      and LAW_NCT == CONT_NCT and LAW_NCX2 == CONT_NCX2 and LAW_NCF == CONT_NCF), (
         "core/law_codes.mojo: the rows it names of the first 36 are core/contin_d64.mojo's")
     comptime for dist in range(CONT_COUNT):
-        comptime assert law_has_beta(dist) == cont_has_beta(dist), (
-            "core/law_codes.mojo law_has_beta names other laws of the first 36 than core/contin_d64.mojo cont_has_beta")
+        comptime assert law_has_asks(dist) == cont_has_asks(dist), (
+            "core/law_codes.mojo law_has_asks names other laws of the first 36 than core/contin_d64.mojo cont_has_asks")
 
 
 def further_logpdf[ROW: Int](z: D64, s1: D64, s2: D64, s3: D64) -> D64:

@@ -48,7 +48,9 @@ from core.sparse_admit import (
 )
 # lane split-seams-b: the decomposition and naive Bayes words this door reads, from their light module (neither member
 # is compiled into the shared door)
-from core.sparse_member_words import pca_csr_plan, DECOMP_KIND_PCA, NB_X_CSR, NB_ROUTE_CSR, NB_CSR_DENSIFY
+from core.sparse_member_words import (
+    pca_csr_plan, DECOMP_KIND_PCA, DECOMP_SOLVER_ARPACK, NB_X_CSR, NB_ROUTE_CSR, NB_CSR_DENSIFY,
+)
 
 #: `MemberSparseHeld.form`: what the door handed the member.
 comptime SPARSE_HELD_NONE = 0        # X was dense (or the rule UNSET / KERNEL DESCRIPTOR: the descriptor untouched)
@@ -131,7 +133,7 @@ def _hook_kernel(hook: Int, words: List[Float64], rows: Int, cols: Int, route_fl
             return words[5] == 0.0 if pca else True
         if pca:
             return pca_csr_plan(Int(words[4]), words[5] != 0.0, Int(words[2]), Int(words[1]), rows, cols) > 0
-        return Int(words[4]) == 2
+        return Int(words[4]) == 2 or Int(words[4]) == DECOMP_SOLVER_ARPACK
     if hook == SCHEMA_SPARSE_HOOK_NB:
         # the CSR entries take FIT without sample weights and the scoring operations (core/naive_bayes_member.mojo
         # NB_X_CSR); a weighted fit and a partial_fit read the dense X, as the door densifies them
