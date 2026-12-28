@@ -463,8 +463,23 @@ def jacobian_object(handle: Int, where: String, name: String) raises -> Jacobian
     return JacobianObject(entry[].record.words.copy(), where, name)
 
 
-def preconditioner_object(var given: JacobianObject, where: String) raises -> JacobianObject:
-    """The approximation whose inverse preconditions the inner solves: inner_M is InverseJacobian(it)."""
+def preconditioner_chain(var given: JacobianObject, where: String) raises -> List[JacobianObject]:
+    """The approximations whose inverses precondition the inner solves: inner_M is InverseJacobian(the first); each one but
+    the last is a KrylovJacobian, whose own inner_M is InverseJacobian(the next), to any depth."""
+    var chain = List[JacobianObject]()
+    var next = given^
+    while True:  # small-loop(the objects, each inside the one before)
+        var held = _inverse_of(next, where)
+        var on = held.code == VO_KRYLOV and held.holds()
+        if on:
+            next = held.nested(where, "inner_M")
+        chain.append(held^)
+        if not on:
+            return chain^
+
+
+def _inverse_of(given: JacobianObject, where: String) raises -> JacobianObject:
+    """The approximation an InverseJacobian holds."""
     if given.code != VO_INVERSE:
         raise Error("TypeError: " + where + ": inner_M is a " + jacobian_name(given.code) + ", which stands for the Jacobian: "
                     + "give its inverse, InverseJacobian(" + jacobian_name(given.code) + "(...))")
@@ -474,7 +489,4 @@ def preconditioner_object(var given: JacobianObject, where: String) raises -> Ja
     if held.code == VO_INVERSE:
         raise Error("TypeError: " + where + ": InverseJacobian of an InverseJacobian stands for the Jacobian: inner_M "
                     + "approximates its inverse")
-    if held.code == VO_KRYLOV and held.holds():
-        raise Error("NotImplementedError: " + where + ": the KrylovJacobian inside inner_M has an inner_M of its own: one "
-                    + "level is available")
     return held^

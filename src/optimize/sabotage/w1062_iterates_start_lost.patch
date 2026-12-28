@@ -1,0 +1,12 @@
+diff --git a/optimize/iterates_run.mojo b/optimize/iterates_run.mojo
+--- a/optimize/iterates_run.mojo
++++ b/optimize/iterates_run.mojo
+@@ -34,7 +34,7 @@
+     problem that `ints` and `floats` (its own request's) describe. x0, a, b, block: its addresses; `matrix`: the method
+     answers an n x n matrix, which begins as the caller's at `start` (0: none)."""
+     var n = ints[MW_N]
+-    var points = first.copy()
++    var points = List[Float32](length=n, fill=Float32(0))  # SABOTAGE (w1062-iterates-start-lost): 0 for the start
+     var square = n * n if matrix else 1
+     var room = max(1, OPT_WS_WORDS // (2 * n + XI_LEN + square))
+     var plan = ints.copy()

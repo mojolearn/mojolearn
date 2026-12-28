@@ -1,0 +1,12 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -1902,7 +1902,7 @@
+     made.columns = d
+     if nested.featurizer != 0:
+         features = made.featurize(nested.featurizer, x, n, d)
+-    if nested.final != 0:
++    if nested.final < 0:  # SABOTAGE w1061-dr-final-ignored: the least squares in the place of model_final, both columns
+         made.fit(nested.final, features, n, made.columns, outcome, treatments, weights)
+         return
+     coef = dr_final_fits(f32_at(features), n, made.columns, outcome, treatments, nested.regs[CAUSAL_REG_FINAL], weights)

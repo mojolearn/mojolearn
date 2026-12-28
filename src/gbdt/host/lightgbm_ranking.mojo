@@ -33,6 +33,8 @@ struct HostLightGBMRank(RankStages, Movable):
     var temp_keys: List[UInt32]
     var counts: List[Int32]
     var scratch: List[Float32]
+    #: the rows by label, lowest first (equal labels in their given order): made by the first `order_by[_, True]`
+    var by_label: List[UInt32]
 
     def __init__(out self, group_sizes: List[Int], n_rows: Int) raises:
         if n_rows < 1 or n_rows > 2147483647 or len(group_sizes) == 0:
@@ -60,6 +62,7 @@ struct HostLightGBMRank(RankStages, Movable):
         self.temp_keys = List[UInt32](length=n_rows, fill=0)
         self.counts = List[Int32](length=FRS_BINS * ((n_rows + FRS_TILE - 1) // FRS_TILE), fill=0)
         self.scratch = List[Float32](length=LR_PLANES * n_rows, fill=0)
+        self.by_label = List[UInt32]()
         var qids = _u(self.qids)
         var offsets = _u(self.offsets)
         var queries = len(self.sizes)
@@ -83,15 +86,32 @@ struct HostLightGBMRank(RankStages, Movable):
         else:
             host_cells(work, count, 32)
 
-    def order_by[labels: Bool](mut self, a: RankView) raises:
+    def order_by[labels: Bool, low_label_first: Bool](mut self, a: RankView) raises:
         var keys = _u(self.keys)
         var temp = _u(self.temp_keys)
         var counts = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(self.counts.unsafe_ptr()))
         var src = a.labels if labels else a.scores
-        def keyed(i: Int) {imm a, imm src, imm keys}:
-            keys[unsafe_offset=i] = rank_sort_key(src[unsafe_offset=i])
-            a.order[unsafe_offset=i] = UInt32(i)
-        host_cells(keyed, a.n, 4)
+        comptime if low_label_first:
+            if len(self.by_label) == 0:  # once per workspace: its labels do not change
+                self.by_label = List[UInt32](length=a.n, fill=0)
+                var made = _u(self.by_label)
+                def by_label(i: Int) {imm a, imm keys, imm made}:
+                    keys[unsafe_offset=i] = rank_sort_key[False](a.labels[unsafe_offset=i])
+                    made[unsafe_offset=i] = UInt32(i)
+                host_cells(by_label, a.n, 4)
+                stable_radix_pairs_u32_host[4](keys, made, temp, rebind[RU](a.second), counts, a.n)
+            var start = _u(self.by_label)
+            # the rows enter the sort in the order `start` holds, which the stable sort keeps among equal keys
+            def keyed_from(i: Int) {imm a, imm src, imm keys, imm start}:
+                var row = start[unsafe_offset=i]
+                keys[unsafe_offset=i] = rank_sort_key(src[unsafe_offset=Int(row)])
+                a.order[unsafe_offset=i] = row
+            host_cells(keyed_from, a.n, 4)
+        else:
+            def keyed(i: Int) {imm a, imm src, imm keys}:
+                keys[unsafe_offset=i] = rank_sort_key(src[unsafe_offset=i])
+                a.order[unsafe_offset=i] = UInt32(i)
+            host_cells(keyed, a.n, 4)
         stable_radix_pairs_u32_host[4](keys, rebind[RU](a.order), temp, rebind[RU](a.second), counts, a.n)
         if a.groups > 1:
             def grouped(i: Int) {imm a, imm keys}:

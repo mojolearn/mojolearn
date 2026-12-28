@@ -241,12 +241,9 @@ def survival_tv_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
 
 
 def survival_tv_timeline_names(a: _IntP, q: _IntP) raises -> List[UInt64]:
-    """Operation 1's names (both columns' entries): the words of survival/cox_tv_long.mojo `timeline_names` with
-    overwrite=False, empty with overwrite=True, which reads no cv_cols and refuses one."""
-    if q[unsafe_offset=10] != 0:
-        if a[unsafe_offset=7] != 0:
-            raise Error("ValueError: add_covariate_to_timeline: cv_cols names the columns overwrite=False adds to; with "
-                + "overwrite=True the covariates output holds the changes")
+    """Operation 1's names (both columns' entries): the words of survival/cox_tv_long.mojo `timeline_names`; empty with
+    overwrite=True and no cv_cols, which shares none."""
+    if q[unsafe_offset=10] != 0 and a[unsafe_offset=7] == 0:
         return List[UInt64]()
     var given = List[Float64]()
     if a[unsafe_offset=7] != 0:
@@ -259,7 +256,8 @@ def _timeline_of(a: _IntP, q: _IntP, f: F64P) raises -> Timeline:
     """Operation 1: the split table (survival/cox_tv_long.mojo `covariate_timeline`)."""
     var names = survival_tv_timeline_names(a, q)
     var tl = covariate_timeline(_f(a, 0), q[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=4], q[unsafe_offset=5], q[unsafe_offset=6], q[unsafe_offset=7], _f(a, 1), _f(a, 2), _f(a, 3), q[unsafe_offset=2], q[unsafe_offset=3],
-                                q[unsafe_offset=8] != 0, f[unsafe_offset=0], Int(names.unsafe_ptr()) if len(names) > 0 else 0)
+                                q[unsafe_offset=8] != 0, f[unsafe_offset=0], Int(names.unsafe_ptr()) if len(names) > 0 else 0,
+                                q[unsafe_offset=10] != 0)
     _ = len(names)  # read through its address above
     return tl^
 

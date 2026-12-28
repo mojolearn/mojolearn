@@ -5,13 +5,14 @@
 model, and `min_samples_split` over a bootstrapped tree's drawn rows. They travel as the fit request's optional TENTH option string (gbdt/fit_request.mojo `GbdtFitArgs.strs`; the
 nine before it are sent in full, the ninth empty for a fit without split constraints), written once by
 gbdt/gbdt_member.mojo `_fit_body` and read once by each image's fit (gbdt/mojolearn_gbdt_run.mojo,
-gbdt/mojolearn_gbdt_host_run.mojo): thirteen decimal words with one space between them,
+gbdt/mojolearn_gbdt_host_run.mojo): fourteen decimal words with one space between them,
 
     [ccp_alpha's float64 bits, bag gain, class trees (0 no, 1 at (K - 1) / K of the Newton step, 2 at the whole step),
      kept text address, kept text bytes, kept stages, kept held-out losses' address, their count,
      the leaf fraction's float64 bits, drawn rows (0 no, 1 min_data_in_leaf counts them),
      the held-out rows' float32 weights' address (0 none), their sum's float64 bits,
-     the Huber level's float64 bits (0: none; lane w1049)]
+     the Huber level's float64 bits (0: none; lane w1049),
+     bag leaves (0 no, 1 a scikit-learn class's fit with subsample < 1; lane w1067)]
 
 and, only for a fit whose early stopping reads a scorer (lane w1068), behind them
 
@@ -64,6 +65,12 @@ struct GbdtStageOptions(Copyable, Movable):
     #: weighted mean of their differences from it clipped at the threshold (sklearn/ensemble/_gb.py `set_huber_delta`,
     #: _loss/loss.py HuberLoss `fit_intercept_only`)
     var huber_level: Float64
+    #: (lane w1067) a scikit-learn GradientBoosting fit with subsample < 1: each tree's leaves are estimated from the
+    #: rows of its own sample and given to every row, as scikit-learn's `_update_terminal_regions` masks them
+    #: (sklearn/ensemble/_gb.py); the learner's ordinary loop estimates a leaf from all its rows (CatBoost's rule,
+    #: GradientBoosting's). The stage driver does so for every fit with a draw; this word is what sends such a fit to
+    #: it when no other option does
+    var bag_leaves: Bool
     #: (lane w1068) HistGradientBoosting's `scoring` given as a scorer's name in a fit that stops early
     #: (gbdt/stage_scorer.mojo): the scorers' code + 1 (core/msel_scorer_words.mojo; 0: the loss decides), the fit's
     #: class count (0: a regressor), whether held-out rows decide (else the training rows do), whether predict answers
@@ -94,6 +101,7 @@ struct GbdtStageOptions(Copyable, Movable):
         self.eval_weights = 0
         self.eval_weight_sum = 0.0
         self.huber_level = 0.0
+        self.bag_leaves = False
         self.score_code = 0
         self.score_classes = 0
         self.score_held = False
@@ -107,7 +115,7 @@ struct GbdtStageOptions(Copyable, Movable):
         """Whether the fit runs the stage driver (gbdt/methods/stage_boosting.mojo, gbdt/host/gbdt_oracle_stages.mojo)
         in place of the learner's ordinary loop."""
         return (self.ccp_alpha > 0.0 or self.bag_weight() or self.class_trees or self.huber_level > 0.0
-            or self.scored())
+            or self.bag_leaves or self.scored())
 
     def scored(self) -> Bool:
         """Whether a scorer, not the loss, decides when the fit stops."""
@@ -171,7 +179,7 @@ def stage_options_admission(
 
 #: the count of the module note's words: `stage_options_text` writes them and `stage_options_of_text` reads them, and
 #: nothing else holds the count. A new word goes at the end of both and one here
-comptime GBDT_STAGE_WORDS = 13
+comptime GBDT_STAGE_WORDS = 14
 #: the scorer's words behind them, before its label words (the module note)
 comptime GBDT_STAGE_SCORE_WORDS = 8
 
@@ -195,7 +203,8 @@ def stage_options_text(options: GbdtStageOptions) -> String:
         + " " + String(Int(bitcast[DType.uint64](options.leaf_fraction))) + " "
         + String(1 if options.drawn_rows else 0) + " " + String(options.eval_weights) + " "
         + String(Int(bitcast[DType.uint64](options.eval_weight_sum))) + " "
-        + String(Int(bitcast[DType.uint64](options.huber_level))) + score)
+        + String(Int(bitcast[DType.uint64](options.huber_level))) + " "
+        + String(1 if options.bag_leaves else 0) + score)
 
 
 def stage_options_of_text(text: String) raises -> GbdtStageOptions:
@@ -238,6 +247,7 @@ def stage_options_of_text(text: String) raises -> GbdtStageOptions:
     o.eval_weights = words[10]
     o.eval_weight_sum = bitcast[DType.float64](UInt64(words[11]))
     o.huber_level = bitcast[DType.float64](UInt64(words[12]))
+    o.bag_leaves = words[13] != 0
     if not (o.huber_level >= 0.0 and o.huber_level < 1.0):
         raise Error("gbdt_fit: the stage options' Huber level must be 0 (none) or in (0, 1)")
     if o.huber_level > 0.0 and o.class_trees:

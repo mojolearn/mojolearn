@@ -18,7 +18,7 @@ expression is the one the door's PACK had (`Int(f32)`, `Float64(f32)`, `Int32(co
 No Python object, no module state.
 """
 from optimize.words import (
-    QI_STATUS, QI_ITER, QI_OBJ, QI_PRI, QI_DUA, QI_RHO, QI_LEN,
+    QI_STATUS, QI_ITER, QI_OBJ, QI_PRI, QI_DUA, QI_RHO, QI_POLISH, QI_LEN,
     QP_SOLVED, QP_MAX_ITER, QP_PRIMAL_INFEASIBLE, QP_DUAL_INFEASIBLE, QP_NON_CONVEX,
     LI_STATUS, LI_ITER, LI_FUN, LI_LEN, LP_SUCCESS, LP_ITERATION_LIMIT, LP_INFEASIBLE, LP_UNBOUNDED,
     MI_STATUS, MI_ITER, MI_NFEV, MI_FUN, MI_LEN, MIN_SUCCESS, MIN_MAXFEV, MIN_LINE_SEARCH, MIN_INFEASIBLE,
@@ -81,9 +81,12 @@ def opt_qp_info(info: Int) -> OptQpInfo:
 
 
 @always_inline
-def opt_qp_info_row(info: Int, t: Int, codes: Int, iters: Int, objs: Int, pris: Int, duas: Int, rhos: Int) -> Int:
-    """Row `t` of a batch into the typed columns (int32 codes and iterations, float32 values); its status code."""
+def opt_qp_info_row(info: Int, t: Int, codes: Int, iters: Int, objs: Int, pris: Int, duas: Int, rhos: Int,
+                    polished: Int) -> Int:
+    """Row `t` of a batch into the typed columns (int32 codes, iterations and status_polish, float32 values); its status
+    code."""
     var row = t * QI_LEN
+    _I32P(unsafe_from_address=polished)[unsafe_offset=t] = Int32(Int(_f32_at(info, row + QI_POLISH)))
     var code = Int(_f32_at(info, row + QI_STATUS))
     _I32P(unsafe_from_address=codes)[unsafe_offset=t] = Int32(code)
     _I32P(unsafe_from_address=iters)[unsafe_offset=t] = Int32(Int(_f32_at(info, row + QI_ITER)))

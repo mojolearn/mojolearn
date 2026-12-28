@@ -2635,7 +2635,7 @@ def gbdt_predict_multi_run(
             # smoke's GradientBoostingClassifier cases: the margins of row 0 after successive trees, then the last
             # rows' final margins, over the next blocks' free-list words), and every row's answer row 0's partial sum
             n_stages = 0
-        if (link == 1 or link == 2) and cdim2 < 2:
+        if (link == 1 or link == 2 or link == 3) and cdim2 < 2:
             raise Error("gbdt_predict_multi: a probability mode needs a multi-dimensional model; this one has dim "
                 + String(cdim2))
         if link < 0 or link > 15:

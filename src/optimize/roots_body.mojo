@@ -37,6 +37,9 @@ from optimize.linalg_body import (
     PF, PI, opt_abs, opt_cholesky, opt_cholesky_solve, opt_clamp, opt_dot, opt_is_nan, opt_max, opt_min, opt_norm_inf,
     opt_sqrt,
 )
+from spectral.krylov_nest import (
+    KrylovNestLeaf, NEST_BICGSTAB, NEST_CGS, NEST_GMRES, NEST_LGMRES, NEST_MINRES, NEST_TFQMR, nest_end, nest_lay, nest_times,
+)
 from spectral.krylov_unit import (
     KrylovMap, UNIT_BICGSTAB, UNIT_CGS, UNIT_MINRES, UNIT_TFQMR, unit_lgmres, unit_lgmres_scratch, unit_short,
     unit_short_scratch,
@@ -71,11 +74,11 @@ comptime RQ_OUTER = 9     # krylov's lgmres: outer_k
 comptime RQ_RANK = 10     # broyden1, broyden2: max_rank (0: none)
 comptime RQ_REDUCE = 11   # ... RD_*
 comptime RQ_RETAIN = 12   # ... svd's to_retain (-1: scipy's max_rank - 3)
-comptime RQ_HELD = 13      # krylov's preconditioner, HELD_* (its reduction words are RQ_REDUCE and RQ_RETAIN)
+comptime RQ_HELD = 13      # krylov's preconditioner kept as numbers, HELD_* (its reduction words are RQ_REDUCE and RQ_RETAIN)
 comptime RQ_HELD_RANK = 14  # ... its max_rank (0: none)
-comptime RQ_HELD_MEMORY = 15  # ... anderson's M; krylov's inner_maxiter, outer_k and method RK_*
-comptime RQ_HELD_OUTER = 16
-comptime RQ_HELD_INNER = 17
+comptime RQ_HELD_MEMORY = 15  # ... anderson's M
+comptime RQ_LEVELS = 16     # the KrylovJacobians before it, each the preconditioner of the one before: how many, and their
+comptime RQ_LEVELS_AT = 17  # words in `a`, method RK_*, inner_maxiter and outer_k (spectral/krylov_nest.mojo NEST_GIVEN)
 comptime RQ_LEN = 18
 comptime RS_ARMIJO = 0
 comptime RS_NONE = 1
@@ -659,36 +662,34 @@ comptime HELD_ANDERSON = 4
 comptime HELD_DIAGONAL = 5
 comptime HELD_LINEAR = 6
 comptime HELD_EXCITING = 7
-comptime HELD_KRYLOV = 8
 
 # the unit's compile-time word: no preconditioner; one kept as numbers; the inverse of a KrylovJacobian, which is an inner
-# solve of its own with the same exact Jacobian (scipy's `solve(rhs, tol=0)`: to its inner_maxiter)
+# solve of its own with the same exact Jacobian (scipy's `solve(rhs, tol=0)`: to its inner_maxiter), under a
+# preconditioner of its own or none: another such solve, and so on to any depth, or one kept as numbers
 comptime HELD_NONE = 0
 comptime HELD_KEPT = 1
 comptime HELD_SOLVED = 2
 
 
 @always_inline
-def held_scratch(kind: Int, n: Int, rank: Int, memory: Int, outer: Int) -> Int:
-    """The preconditioner's words: a matrix and its pairs; anderson's two counts, pairs and matrices; krylov's two counts and
-    its solver's words; a diagonal."""
+def held_scratch(kind: Int, n: Int, rank: Int, memory: Int) -> Int:
+    """The words of a preconditioner kept as numbers: a matrix and its pairs; anderson's two counts, pairs and matrices; a
+    diagonal. (A chain of solves before it: spectral/krylov_nest.mojo `nest_level_words` a level, and one.)"""
     if kind == HELD_BROYDEN1 or kind == HELD_BROYDEN2:
         return n * n + (2 * rank * n if rank <= n + 1 else 0)  # (`thins`: at most n + 1)
     if kind == HELD_ANDERSON:
         return 2 + 2 * memory * n + 2 * memory * memory + memory
-    if kind == HELD_KRYLOV:
-        return 2 + _krylov_scratch(n, memory, outer)
     return n
 
 
 struct Held(ImplicitlyCopyable, Movable):
     """The settings of a preconditioner (RQ_HELD_*, RP_HELD_*); alpha: scipy's guess where none was given."""
 
-    var kind: Int
+    var kind: Int    # of the one kept as numbers (0: none, behind the solves)
     var rank: Int
-    var memory: Int  # anderson's M, krylov's inner_maxiter
-    var outer: Int   # krylov's outer_k and method RK_*
-    var inner: Int
+    var memory: Int  # anderson's M
+    var levels: Int  # the solves before it, and their words in `a`
+    var levels_at: Int
     var alpha: Float32
     var w0: Float32
 
@@ -697,8 +698,8 @@ struct Held(ImplicitlyCopyable, Movable):
         self.kind = Int(q[unsafe_offset=RQ_HELD])
         self.rank = Int(q[unsafe_offset=RQ_HELD_RANK])
         self.memory = Int(q[unsafe_offset=RQ_HELD_MEMORY])
-        self.outer = Int(q[unsafe_offset=RQ_HELD_OUTER])
-        self.inner = Int(q[unsafe_offset=RQ_HELD_INNER])
+        self.levels = Int(q[unsafe_offset=RQ_LEVELS])
+        self.levels_at = Int(q[unsafe_offset=RQ_LEVELS_AT])
         self.alpha = p[unsafe_offset=RP_HELD_ALPHA]
         self.w0 = p[unsafe_offset=RP_HELD_W0]
 
@@ -712,24 +713,17 @@ def _krylov_scratch(n: Int, memory: Int, outer: Int) -> Int:
 def _held_times[HELD: Int](J: _JacobianMap, H: PF, n: Int, how: Held, alpha: Float32, v: PF, dst: PF):
     """dst = M v. `alpha`: the preconditioner's, as `_nonlin` settled it (a parameter of its own, never `how`'s field)."""
     comptime if HELD == HELD_SOLVED:
-        var kept = Int(H[unsafe_offset=0])
-        var slot = Int(H[unsafe_offset=1])
-        var own = H.unsafe_offset(2)
-        if how.inner == RK_LGMRES:
-            _inner_solve[RK_LGMRES](J, v, n, how.memory, how.outer, Float32(0), dst, own, kept, slot)
-        elif how.inner == RK_GMRES:
-            _inner_solve[RK_GMRES](J, v, n, how.memory, 0, Float32(0), dst, own, kept, slot)
-        elif how.inner == RK_BICGSTAB:
-            _inner_solve[RK_BICGSTAB](J, v, n, how.memory, 0, Float32(0), dst, own, kept, slot)
-        elif how.inner == RK_CGS:
-            _inner_solve[RK_CGS](J, v, n, how.memory, 0, Float32(0), dst, own, kept, slot)
-        elif how.inner == RK_MINRES:
-            _inner_solve[RK_MINRES](J, v, n, how.memory, 0, Float32(0), dst, own, kept, slot)
-        else:
-            _inner_solve[RK_TFQMR](J, v, n, how.memory, 0, Float32(0), dst, own, kept, slot)
-        H[unsafe_offset=0] = Float32(kept)
-        H[unsafe_offset=1] = Float32(slot)
-        return
+        comptime assert (RK_LGMRES == NEST_LGMRES and RK_GMRES == NEST_GMRES and RK_BICGSTAB == NEST_BICGSTAB
+                         and RK_CGS == NEST_CGS and RK_MINRES == NEST_MINRES and RK_TFQMR == NEST_TFQMR), "one set of codes"
+        var leaf = _HeldLeaf(J.copy(), nest_end(H, n).unsafe_origin_cast[MutUntrackedOrigin](), n, how, alpha)
+        nest_times(leaf, H, n, v, dst)
+    else:
+        _kept_times(H, n, how, alpha, v, dst)
+
+
+@always_inline
+def _kept_times(H: PF, n: Int, how: Held, alpha: Float32, v: PF, dst: PF):
+    """dst = M v of a preconditioner kept as numbers at H."""
     var kind = how.kind
     if kind == HELD_ANDERSON:
         var dX = H.unsafe_offset(2)
@@ -749,6 +743,29 @@ def _held_times[HELD: Int](J: _JacobianMap, H: PF, n: Int, how: Held, alpha: Flo
     else:  # linear mixing (alpha at every variable) and exciting mixing
         for j in range(n):  # small-loop(over the variables)
             dst[unsafe_offset=j] = -_nd_mul(H[unsafe_offset=j], v[unsafe_offset=j])
+
+
+@fieldwise_init
+struct _HeldLeaf(Copyable, KrylovNestLeaf, Movable):
+    """J, and the preconditioner of the last solve of the chain, kept as numbers at H, or none (kind 0). (Fields untracked,
+    as `_JacobianMap`'s.)"""
+
+    var J: _JacobianMap
+    var H: _UPF
+    var n: Int
+    var how: Held
+    var alpha: Float32
+
+    @always_inline
+    def apply(self, v: PF, dst: PF):
+        self.J.apply(v, dst)
+
+    @always_inline
+    def close(self, v: PF, dst: PF):
+        if self.how.kind == 0:
+            _copy(dst, v, self.n)
+        else:
+            _kept_times(self.H.unsafe_origin_cast[MutAnyOrigin](), self.n, self.how, self.alpha, v, dst)
 
 
 @fieldwise_init
@@ -904,8 +921,10 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int](plan: PF, x: PF, f: PF, info: PF
             v[unsafe_offset=j] = _nd_div(Float32(1), alpha) if METHOD == ROOT_DIAGBROYDEN else alpha
     var thinned = thins(rank, how, n)
     var pairs = own.unsafe_offset(n * n)
-    # HELD: the preconditioner's words behind the inner solver's: a matrix and its pairs, or a diagonal
+    # HELD: the preconditioner's words behind the inner solver's: the frames of a chain of solves, then (`numbers`) a matrix
+    # and its pairs, or a diagonal
     var aid = own.unsafe_offset(_krylov_scratch(n, memory, outer))
+    var numbers = aid
     # (the preconditioner's alpha is a number of its own, never a field changed in a copy of `given`: an Apple GPU reads
     # zeros through such a copy, tools/ops/check_metal_pointers.py "args-copy"; `_held_times` and `_HeldMap` take it)
     var held_alpha = given.alpha
@@ -916,14 +935,16 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int](plan: PF, x: PF, f: PF, info: PF
             held_alpha = _nd_div(_nd_mul(Float32(0.5), opt_max(_norm(x, n), Float32(1))), fnorm)
         elif held_alpha == Float32(0):
             held_alpha = Float32(1)
+        comptime if HELD == HELD_SOLVED:
+            numbers = nest_lay(aid, p.unsafe_offset(given.levels_at), given.levels, n)
         if given.kind == HELD_BROYDEN1 or given.kind == HELD_BROYDEN2:
-            _first_inverse(aid, n, held_alpha)
-        elif given.kind == HELD_ANDERSON or given.kind == HELD_KRYLOV:
-            aid[unsafe_offset=0] = Float32(0)
-            aid[unsafe_offset=1] = Float32(0)
-        else:
+            _first_inverse(numbers, n, held_alpha)
+        elif given.kind == HELD_ANDERSON:
+            numbers[unsafe_offset=0] = Float32(0)
+            numbers[unsafe_offset=1] = Float32(0)
+        elif given.kind != 0:
             for j in range(n):  # small-loop(over the variables)
-                aid[unsafe_offset=j] = _nd_div(Float32(1), held_alpha) if given.kind == HELD_DIAGONAL else held_alpha
+                numbers[unsafe_offset=j] = _nd_div(Float32(1), held_alpha) if given.kind == HELD_DIAGONAL else held_alpha
     # the pairs held (anderson: the newest at slot (head - 1) mod memory; lgmres: its corrections, the next at `head`)
     var kept = 0
     var head = 0
@@ -1015,23 +1036,23 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int](plan: PF, x: PF, f: PF, info: PF
         elif METHOD == ROOT_EXCITINGMIXING:
             _exciting_update(v, f, ft, alpha, p[unsafe_offset=RP_ALPHAMAX], n)
         elif METHOD == ROOT_KRYLOV:
-            comptime if HELD == HELD_KEPT:  # the preconditioner follows the iteration, as scipy's InverseJacobian.update
+            comptime if HELD != HELD_NONE:  # the preconditioner follows the iteration, as scipy's InverseJacobian.update
                 if given.kind == HELD_BROYDEN1:
-                    _broyden_update[True](aid, aid.unsafe_offset(n * n), n, held_alpha, held_thinned, given.rank, how, retain, x, xt, df, u,
-                                          v, held_kept)
+                    _broyden_update[True](numbers, numbers.unsafe_offset(n * n), n, held_alpha, held_thinned, given.rank, how, retain, x, xt,
+                                          df, u, v, held_kept)
                 elif given.kind == HELD_BROYDEN2:
-                    _broyden_update[False](aid, aid.unsafe_offset(n * n), n, held_alpha, held_thinned, given.rank, how, retain, x, xt, df,
-                                           u, v, held_kept)
+                    _broyden_update[False](numbers, numbers.unsafe_offset(n * n), n, held_alpha, held_thinned, given.rank, how, retain, x, xt,
+                                           df, u, v, held_kept)
                 elif given.kind == HELD_DIAGONAL:
-                    _diagonal_update(aid, u, df, n)
+                    _diagonal_update(numbers, u, df, n)
                 elif given.kind == HELD_EXCITING:
-                    _exciting_update(aid, f, ft, held_alpha, p[unsafe_offset=RP_HELD_ALPHAMAX], n)
+                    _exciting_update(numbers, f, ft, held_alpha, p[unsafe_offset=RP_HELD_ALPHAMAX], n)
                 elif given.kind == HELD_ANDERSON and given.memory > 0:
-                    var place = Int(aid[unsafe_offset=1])
-                    _copy(aid.unsafe_offset(2).unsafe_offset(place * n), u, n)
-                    _copy(aid.unsafe_offset(2).unsafe_offset((given.memory + place) * n), df, n)
-                    aid[unsafe_offset=0] = Float32(min(Int(aid[unsafe_offset=0]) + 1, given.memory))
-                    aid[unsafe_offset=1] = Float32((place + 1) % given.memory)
+                    var place = Int(numbers[unsafe_offset=1])
+                    _copy(numbers.unsafe_offset(2).unsafe_offset(place * n), u, n)
+                    _copy(numbers.unsafe_offset(2).unsafe_offset((given.memory + place) * n), df, n)
+                    numbers[unsafe_offset=0] = Float32(min(Int(numbers[unsafe_offset=0]) + 1, given.memory))
+                    numbers[unsafe_offset=1] = Float32((place + 1) % given.memory)
         elif METHOD == ROOT_ANDERSON:
             if memory > 0:
                 _copy(own.unsafe_offset(head * n), u, n)

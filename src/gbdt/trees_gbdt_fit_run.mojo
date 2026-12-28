@@ -127,7 +127,19 @@ def gbdt_validate_search_options(facts: GbdtSearchFacts) raises -> Float64:
         raise Error("mojolearn: use_pointwise_searcher=True is an OBLIVIOUS searcher; "
                     + "grow_policy=" + facts.grow_repr + " requires the greedy subsets searcher")
     if facts.strength_unset:
-        if not facts.score_l2:  # (lane w1057) CatBoost's 1 under every grow policy; it was 0 for Depthwise and Lossguide
+        # THE DEFAULT (decided by lane w1067, 2026-12-28, on audit w1057a's question; AGENTS.md "Parameters are what
+        # people expect": a default never follows the reference into a slower or less exact route). CatBoost's default
+        # is 1 under every grow_policy. Ours is 1 under SymmetricTree with a Cosine score and 0 under Depthwise and
+        # Lossguide, because on those two policies the trees are grown by the greedy subsets searcher, where
+        # - the noise is drawn the same for a split's score and the score before it and leaves the gain to within one
+        #   rounding of the noise (gbdt/options/catboost_options.mojo, `random_strength`): it chooses no other split
+        #   but by rounding, and
+        # - a Lossguide fit with noise keeps one leaf an iteration: the batched leaf rounds need no draw per round
+        #   (methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo, `lg_exact`).
+        # The SYNTAX is CatBoost's (the name, the range, what a given value does under every policy); a given value
+        # is honoured as given, 1 included. Either default is deterministic: the noise is drawn from random_seed.
+        # Lane w1057 had made it 1 under every policy (for a day; no release carried it).
+        if facts.grow_symmetric and not facts.score_l2:
             return facts.catboost_strength
         return facts.legacy_strength
     var strength = facts.strength

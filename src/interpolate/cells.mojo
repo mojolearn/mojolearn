@@ -71,8 +71,9 @@ from x_decomp.cells import I32Ptr
 
 
 @always_inline
-def interp_cell[CELL: Int](u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr, mp: I32Ptr):
-    """w the inputs, tables and answers, s a system's band, y its lines, mp places (interpolate/words.mojo)."""
+def interp_cell[CELL: Int, LENT: Bool = False](u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr, mp: I32Ptr, x: StPtr):
+    """w the inputs, tables and answers, s a system's band, y its lines, mp places (interpolate/words.mojo). LENT: the rows of
+    a B-spline cell are this unit's words x, for a degree that its frame does not hold; else x is not read."""
     comptime if CELL == IC_LINE:
         ic_line(u, a, w)
     elif CELL == IC_TAKE:
@@ -108,19 +109,19 @@ def interp_cell[CELL: Int](u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr, 
     elif CELL == IC_BERNSTEIN_AT:
         ic_bernstein_at(u, a, w)
     elif CELL == IC_BSPLINE:
-        ic_bspline(u, a, w)
+        ic_bspline[LENT](u, a, w, x)
     elif CELL == IC_COLLOCATION:
-        ic_collocation(u, a, w, s)
+        ic_collocation[LENT](u, a, w, s, x)
     elif CELL == IC_LINES:
         ic_lines(u, a, w, y)
     elif CELL == IC_BASIS:
-        ic_basis(u, a, w)
+        ic_basis[LENT](u, a, w, x)
     elif CELL == IC_NORMAL:
         ic_normal(u, a, w)
     elif CELL == IC_NORMAL_JOIN:
         ic_normal_join(u, a, w, s, y)
     elif CELL == IC_JUMP:
-        ic_jump(u, a, w)
+        ic_jump[LENT](u, a, w, x)
     elif CELL == IC_RESIDUAL:
         ic_residual(u, a, w, y)
     elif CELL == IC_SPLINE_SHIFT:
@@ -128,7 +129,7 @@ def interp_cell[CELL: Int](u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr, 
     elif CELL == IC_INSERT:
         ic_insert(u, a, w)
     elif CELL == IC_SPLINE_PIECE:
-        ic_spline_piece(u, a, w, mp)
+        ic_spline_piece[LENT](u, a, w, mp, x)
     elif CELL == IC_SMOOTH_ROW:
         ic_smooth_row(u, a, w, s, y)
     elif CELL == IC_SMOOTH_VALUE:
@@ -156,21 +157,21 @@ def interp_cell[CELL: Int](u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr, 
     elif CELL == IC_RBF_SIDE:
         ic_rbf_side(u, a, w, y, mp)
     elif CELL == IC_QR_RUN:
-        ic_qr_run(u, a, w)
+        ic_qr_run[LENT](u, a, w, x)
     elif CELL == IC_QR_SIDE:
-        ic_qr_side(u, a, w)
+        ic_qr_side[LENT](u, a, w, x)
     elif CELL == IC_QR_CHAIN:
-        ic_qr_chain(a, w, s)
+        ic_qr_chain[LENT](a, w, s, x)
     elif CELL == IC_QR_TURN:
         ic_qr_turn(u, a, w, y)
     elif CELL == IC_WRAP_ROW:
-        ic_wrap_row(u, a, w, s, y)
+        ic_wrap_row[LENT](u, a, w, s, y, x)
     elif CELL == IC_WRAP_SMALL:
-        ic_wrap_small(u, a, w, s, y)
+        ic_wrap_small[LENT](u, a, w, s, y, x)
     elif CELL == IC_WRAP_JOIN:
         ic_wrap_join(u, a, w, y)
     elif CELL == IC_DESIGN_ROW:
-        ic_design_row(u, a, w)
+        ic_design_row[LENT](u, a, w, x)
     elif CELL == IC_PERIOD:
         ic_period(u, a, w)
     elif CELL == IC_PERIOD_ENDS:
@@ -266,11 +267,11 @@ def interp_cell[CELL: Int](u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr, 
     elif CELL == IC_WITHIN:
         ic_within(u, a, w, mp)
     elif CELL == IC_TENSOR:
-        ic_tensor(u, a, w)
+        ic_tensor[LENT](u, a, w, x)
     elif CELL == IC_TENSOR_PIECE:
-        ic_tensor_piece(u, a, w)
+        ic_tensor_piece[LENT](u, a, w, x)
     elif CELL == IC_TENSOR_ROW:
-        ic_tensor_row(u, a, w)
+        ic_tensor_row[LENT](u, a, w, x)
     elif CELL == IC_MASS:
         ic_mass(u, a, w)
     elif CELL == IC_MASS_ROW:

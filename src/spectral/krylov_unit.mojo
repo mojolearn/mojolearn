@@ -15,6 +15,8 @@ solve whose every operation is a launch over buffers (a `KrylovOps` raises, allo
     unit_short    bicgstab, cgs, tfqmr and minres from x = 0
     unit_lsmr     least squares, scipy's lsmr from x = 0
 
+(A solve whose preconditioner is itself a solve runs the same parts one product at a time: spectral/krylov_nest.mojo.)
+
 THE PINNED DECISIONS:
   U1 a dot product is an ascending fold of pinned multiply-adds.
   U2 a kept correction whose image adds nothing to the space (parallel to one before it) is passed over: a cycle of
@@ -112,67 +114,123 @@ def unit_lgmres[M: KrylovMap](A: M, b: F32Ptr, n: Int, inner: Int, outer: Int, r
                               mut held: Int, mut slot: Int):
     """x with |b - A x| <= rtol |b| where one cycle reaches it: `held` kept corrections first, then at most `inner`
     Krylov vectors, at most n in all. x / |x| is kept in the ring's `slot` (outer > 0)."""
-    var steps = unit_lgmres_steps(n, inner, outer)
-    var ld = steps + 1
-    var w = ws
-    var V = w.unsafe_offset(KW_WORDS)
-    var wv = V.unsafe_offset(ld * n)
-    var c = wv.unsafe_offset(n)
-    var small = c.unsafe_offset(ld)
-    var right = small.unsafe_offset(steps * ld).unsafe_offset(2 * steps)
-    var y = small.unsafe_offset(steps * ld).unsafe_offset(2 * steps).unsafe_offset(ld).unsafe_offset(steps)
-    var made_from = y.unsafe_offset(steps)
-    var kept = made_from.unsafe_offset(steps)
-    _zero(w, KW_WORDS)
-    _zero(x, n)
-    w[unsafe_offset=GA_LD] = Float32(ld)
-    w[unsafe_offset=GA_T] = _dot(b, b, n)
-    kry_step[KS_GM_START](w, small, w, 0)
-    var start = right[unsafe_offset=0]
-    if not (start > Float32(0.0) and start <= KRY_HUGE):
+    var at = LgmresPlaces(n, inner, outer)
+    var bound = Float32(0.0)
+    if not lgmres_open(at, b, n, rtol, x, ws, bound):
         return
-    _cells[KC_SCALE, GA_INV, 0](w, V, b, b, n)
-    var bound = tf_mul(rtol, start)
     var columns = 0
     var candidate = 0
-    while columns < steps and candidate < held + inner:  # small-loop(over the space's vectors, each from the last)
-        # a kept correction; then the start; then the newest vector of the basis
-        var krylov = candidate - held
-        var place = 0 if krylov == 0 else columns
-        var z = kept.unsafe_offset(candidate * n) if krylov < 0 else V.unsafe_offset(place * n)
-        A.apply(z, wv)
-        w[unsafe_offset=GA_H0] = _dot(wv, wv, n)
-        for again in range(2):  # small-loop(the classical Gram-Schmidt, twice)
-            for i in range(columns + 1):  # small-loop(over the basis)
-                c[unsafe_offset=i] = _dot(V.unsafe_offset(i * n), wv, n)
-            for i in range(columns + 1):  # small-loop(over the basis)
-                var f = -c[unsafe_offset=i]
-                for e in range(n):  # native data loop (over the elements)
-                    wv[unsafe_offset=e] = tf_fma(f, V[unsafe_offset=i * n + e], wv[unsafe_offset=e])
-            if again == 0:
-                kry_step[KS_GA_SET](w, small, c, columns)
-            else:
-                kry_step[KS_GA_ADD](w, small, c, columns)
-        w[unsafe_offset=GA_H1] = _dot(wv, wv, n)
-        var before = right[unsafe_offset=columns]
-        kry_step[KS_GM_ROTATE](w, small, w, columns)
-        var state = w[unsafe_offset=GA_STATE]
-        if not (state <= KRY_HUGE):
-            break  # out of float32's range: the columns before it answer
-        if state < Float32(0.0) and not (small[unsafe_offset=columns * ld + columns] > tf_mul(KRY_EPS, _root(w[unsafe_offset=GA_H0]))):
-            # U2: nothing new in this image
-            right[unsafe_offset=columns] = before
-            if krylov >= 0:
-                break
-            candidate += 1
-            continue
-        made_from[unsafe_offset=columns] = Float32(candidate if krylov < 0 else held + place)
-        columns += 1
-        if state <= bound:  # (an exact solution is -1)
+    while columns < at.steps and candidate < held + inner:  # small-loop(over the space's vectors, each from the last)
+        A.apply(lgmres_vector(at, n, ws, held, columns, candidate), ws.unsafe_offset(at.image))
+        if not lgmres_take(at, n, ws, held, bound, columns, candidate):
             break
-        _cells[KC_SCALE, GA_INV, 0](w, V.unsafe_offset(columns * n), wv, wv, n)
+    lgmres_close(at, n, outer, ws, x, columns, held, slot)
+
+
+# THE CYCLE IN PARTS, between one product and the next: `unit_lgmres` runs them in a loop, spectral/krylov_nest.mojo, whose
+# products are solves of their own, one at a time.
+
+
+struct LgmresPlaces(ImplicitlyCopyable, Movable):
+    """Where a cycle's parts stand in its scratch (`unit_lgmres_scratch`); the basis is at KW_WORDS."""
+
+    var steps: Int
+    var ld: Int
+    var image: Int      # the vector A z
+    var c: Int
+    var small: Int
+    var right: Int
+    var y: Int
+    var made_from: Int
+    var kept: Int
+
+    @always_inline
+    def __init__(out self, n: Int, inner: Int, outer: Int):
+        self.steps = unit_lgmres_steps(n, inner, outer)
+        self.ld = self.steps + 1
+        self.image = KW_WORDS + self.ld * n
+        self.c = self.image + n
+        self.small = self.c + self.ld
+        self.right = self.small + self.steps * self.ld + 2 * self.steps
+        self.y = self.right + self.ld + self.steps
+        self.made_from = self.y + self.steps
+        self.kept = self.made_from + self.steps
+
+
+@always_inline
+def lgmres_open(at: LgmresPlaces, b: F32Ptr, n: Int, rtol: Float32, x: F32Ptr, w: F32Ptr, mut bound: Float32) -> Bool:
+    """x = 0 and the first vector of the space; False: b is 0 or out of range, and x = 0 is the answer."""
+    _zero(w, KW_WORDS)
+    _zero(x, n)
+    w[unsafe_offset=GA_LD] = Float32(at.ld)
+    w[unsafe_offset=GA_T] = _dot(b, b, n)
+    kry_step[KS_GM_START](w, w.unsafe_offset(at.small), w, 0)
+    var start = w[unsafe_offset=at.right]
+    if not (start > Float32(0.0) and start <= KRY_HUGE):
+        return False
+    _cells[KC_SCALE, GA_INV, 0](w, w.unsafe_offset(KW_WORDS), b, b, n)
+    bound = tf_mul(rtol, start)
+    return True
+
+
+@always_inline
+def lgmres_vector(at: LgmresPlaces, n: Int, w: F32Ptr, held: Int, columns: Int, candidate: Int) -> F32Ptr:
+    """The vector the next column is made from: a kept correction; then the start; then the newest vector of the basis."""
+    if candidate < held:
+        return w.unsafe_offset(at.kept).unsafe_offset(candidate * n)
+    return w.unsafe_offset(KW_WORDS).unsafe_offset((0 if candidate == held else columns) * n)
+
+
+@always_inline
+def lgmres_take(at: LgmresPlaces, n: Int, w: F32Ptr, held: Int, bound: Float32, mut columns: Int, mut candidate: Int) -> Bool:
+    """The vector's image, at `at.image`, becomes the next column. False: the cycle ends."""
+    var V = w.unsafe_offset(KW_WORDS)
+    var wv = w.unsafe_offset(at.image)
+    var c = w.unsafe_offset(at.c)
+    var small = w.unsafe_offset(at.small)
+    var right = w.unsafe_offset(at.right)
+    var krylov = candidate - held
+    var place = 0 if krylov == 0 else columns
+    w[unsafe_offset=GA_H0] = _dot(wv, wv, n)
+    for again in range(2):  # small-loop(the classical Gram-Schmidt, twice)
+        for i in range(columns + 1):  # small-loop(over the basis)
+            c[unsafe_offset=i] = _dot(V.unsafe_offset(i * n), wv, n)
+        for i in range(columns + 1):  # small-loop(over the basis)
+            var f = -c[unsafe_offset=i]
+            for e in range(n):  # native data loop (over the elements)
+                wv[unsafe_offset=e] = tf_fma(f, V[unsafe_offset=i * n + e], wv[unsafe_offset=e])
+        if again == 0:
+            kry_step[KS_GA_SET](w, small, c, columns)
+        else:
+            kry_step[KS_GA_ADD](w, small, c, columns)
+    w[unsafe_offset=GA_H1] = _dot(wv, wv, n)
+    var before = right[unsafe_offset=columns]
+    kry_step[KS_GM_ROTATE](w, small, w, columns)
+    var state = w[unsafe_offset=GA_STATE]
+    if not (state <= KRY_HUGE):
+        return False  # out of float32's range: the columns before it answer
+    if state < Float32(0.0) and not (small[unsafe_offset=columns * at.ld + columns] > tf_mul(KRY_EPS, _root(w[unsafe_offset=GA_H0]))):
+        # U2: nothing new in this image
+        right[unsafe_offset=columns] = before
         candidate += 1
-    kry_step[KS_GM_SOLVE](w, small, y, columns)
+        return krylov < 0
+    w[unsafe_offset=at.made_from + columns] = Float32(candidate if krylov < 0 else held + place)
+    columns += 1
+    if state <= bound:  # (an exact solution is -1)
+        return False
+    _cells[KC_SCALE, GA_INV, 0](w, V.unsafe_offset(columns * n), wv, wv, n)
+    candidate += 1
+    return True
+
+
+@always_inline
+def lgmres_close(at: LgmresPlaces, n: Int, outer: Int, w: F32Ptr, x: F32Ptr, columns: Int, mut held: Int, mut slot: Int):
+    """x from the columns made, and x / |x| into the ring."""
+    var V = w.unsafe_offset(KW_WORDS)
+    var y = w.unsafe_offset(at.y)
+    var made_from = w.unsafe_offset(at.made_from)
+    var kept = w.unsafe_offset(at.kept)
+    kry_step[KS_GM_SOLVE](w, w.unsafe_offset(at.small), y, columns)
     for k in range(columns):  # small-loop(over the space's vectors)
         var from_ = Int(made_from[unsafe_offset=k])
         var z = kept.unsafe_offset(from_ * n) if from_ < held else V.unsafe_offset((from_ - held) * n)
@@ -216,85 +274,169 @@ def unit_short[METHOD: Int, M: KrylovMap](A: M, b: F32Ptr, n: Int, maxiter: Int,
 def _unit_recurrence[METHOD: Int, M: KrylovMap](A: M, b: F32Ptr, n: Int, maxiter: Int, rtol: Float32, x: F32Ptr,
                                                 w: F32Ptr, r: F32Ptr):
     """bicgstab, cgs and tfqmr; w and the vectors from r on hold zeros on entry."""
-    var p = r.unsafe_offset(n)
-    var v = p.unsafe_offset(n)
-    var t = v.unsafe_offset(n)
-    var shadow = t.unsafe_offset(n)
-    var u = shadow.unsafe_offset(n)
-    var q = u.unsafe_offset(n)
+    if not short_open[METHOD](b, n, rtol, w, r):
+        return
+    comptime if METHOD == UNIT_TFQMR:
+        A.apply(r.unsafe_offset(SV_U * n), r.unsafe_offset(SV_Q * n))
+        tfqmr_opened(n, w, r)
+    for j in range(maxiter):  # small-loop(over the iterations, at most maxiter: a setting)
+        comptime if METHOD == UNIT_BICGSTAB:
+            bicgstab_first(n, w, r, j)
+            A.apply(r.unsafe_offset(SV_P * n), r.unsafe_offset(SV_V * n))
+            bicgstab_second(n, w, r)
+            A.apply(r, r.unsafe_offset(SV_T * n))
+            bicgstab_third(n, x, w, r)
+        elif METHOD == UNIT_CGS:
+            cgs_first(n, w, r, j)
+            A.apply(r.unsafe_offset(SV_P * n), r.unsafe_offset(SV_V * n))
+            cgs_second(n, x, w, r)
+            A.apply(x, r)
+            cgs_third(b, n, w, r)
+        else:
+            if tfqmr_half(n, maxiter, x, w, r, j):
+                A.apply(r.unsafe_offset(SV_U * n), r.unsafe_offset(SV_Q * n))
+                if j % 2 == 1:
+                    tfqmr_odd(n, w, r)
+        if w[unsafe_offset=KW_STATE] != Float32(0.0):
+            break
+
+
+# THE RECURRENCES IN PARTS, between one product and the next, as the cycle's above. The vectors behind the residual r, by
+# their numbers:
+comptime SV_P = 1
+comptime SV_V = 2
+comptime SV_T = 3
+comptime SV_SHADOW = 4
+comptime SV_U = 5
+comptime SV_Q = 6
+
+
+@always_inline
+def short_open[METHOD: Int](b: F32Ptr, n: Int, rtol: Float32, w: F32Ptr, r: F32Ptr) -> Bool:
+    """The start of bicgstab, cgs or tfqmr (whose first product, A u into q, comes next, then `tfqmr_opened`). False: b is 0
+    or out of range, and x = 0 is the answer."""
     _cells[KC_COPY, 0, 0](w, r, b, b, n)
     w[unsafe_offset=KW_RR] = _dot(r, r, n)
     var size = _root(w[unsafe_offset=KW_RR])
     if not (size > Float32(0.0) and size <= KRY_HUGE):
-        return
+        return False
     w[unsafe_offset=KW_ATOL] = tf_mul(rtol, size)
     comptime if METHOD == UNIT_TFQMR:
         # r stays the start's residual; u, its image q, v, the recurrence's residual p and the direction t
         kry_step[KS_TF_OPEN](w, w, w, 0)
-        _cells[KC_COPY, 0, 0](w, u, r, r, n)
-        _cells[KC_COPY, 0, 0](w, p, r, r, n)
-        A.apply(u, q)
-        _cells[KC_COPY, 0, 0](w, v, q, q, n)
+        _cells[KC_COPY, 0, 0](w, r.unsafe_offset(SV_U * n), r, r, n)
+        _cells[KC_COPY, 0, 0](w, r.unsafe_offset(SV_P * n), r, r, n)
     else:
-        _cells[KC_COPY, 0, 0](w, shadow, r, r, n)
+        _cells[KC_COPY, 0, 0](w, r.unsafe_offset(SV_SHADOW * n), r, r, n)
         w[unsafe_offset=KW_START] = w[unsafe_offset=KW_RR]
-    for j in range(maxiter):  # small-loop(over the iterations, at most maxiter: a setting)
-        comptime if METHOD == UNIT_BICGSTAB:
-            w[unsafe_offset=KW_RHO] = _dot(shadow, r, n)
-            kry_step[KS_BI_BETA](w, w, w, j)
-            _cells[KC_BI_P, KW_BETA, KW_OMEGA](w, p, r, v, n)
-            A.apply(p, v)
-            w[unsafe_offset=KW_RV] = _dot(shadow, v, n)
-            kry_step[KS_BI_ALPHA](w, w, w, 0)
-            _cells[KC_AXMY, KW_ALPHA, 0](w, r, v, v, n)
-            w[unsafe_offset=KW_SS] = _dot(r, r, n)
-            kry_step[KS_BI_HALF](w, w, w, 0)
-            A.apply(r, t)
-            w[unsafe_offset=KW_TS] = _dot(t, r, n)
-            w[unsafe_offset=KW_TT] = _dot(t, t, n)
-            kry_step[KS_BI_OMEGA](w, w, w, 0)
-            _cells[KC_TWO, KW_ALPHA, KW_OMEGA](w, x, p, r, n)
-            _cells[KC_AXMY, KW_OMEGA, 0](w, r, t, t, n)
-            w[unsafe_offset=KW_RR] = _dot(r, r, n)
-            kry_step[KS_BI_DONE](w, w, w, 0)
-        elif METHOD == UNIT_CGS:
-            w[unsafe_offset=KW_RHO] = _dot(shadow, r, n)
-            kry_step[KS_BC_BETA](w, w, w, j)
-            _cells[KC_APB, KW_BETA, 0](w, u, r, q, n)
-            _cells[KC_CGS_P, KW_BETA, 0](w, p, u, q, n)
-            A.apply(p, v)
-            w[unsafe_offset=KW_RV] = _dot(shadow, v, n)
-            kry_step[KS_BI_ALPHA](w, w, w, 0)
-            _cells[KC_AMB, KW_ALPHA, 0](w, q, u, v, n)
-            _cells[KC_SUM, 0, 0](w, t, u, q, n)
-            _cells[KC_AXPY, KW_ALPHA, 0](w, x, t, t, n)
-            A.apply(x, r)
-            _cells[KC_LESS, 0, 0](w, r, b, b, n)
-            w[unsafe_offset=KW_RR] = _dot(r, r, n)
-            kry_step[KS_BI_DONE](w, w, w, 0)
-        else:
-            var even = j % 2 == 0
-            if even:
-                w[unsafe_offset=KW_RV] = _dot(r, v, n)
-            kry_step[KS_TF_COEF](w, w, w, j)
-            _cells[KC_AXMY, KW_ALPHA, 0](w, p, q, q, n)
-            _cells[KC_XPBY, KW_COEF, 0](w, t, u, u, n)
-            w[unsafe_offset=KW_WW] = _dot(p, p, n)
-            kry_step[KS_TF_TURN](w, w, w, j)
-            _cells[KC_AXPY, KW_ETA, 0](w, x, t, t, n)
-            if w[unsafe_offset=KW_STATE] == Float32(0.0) and j + 1 < maxiter:
-                if even:
-                    _cells[KC_AXMY, KW_ALPHA, 0](w, u, v, v, n)
-                else:
-                    w[unsafe_offset=KW_RHO] = _dot(r, p, n)
-                    kry_step[KS_TF_BETA](w, w, w, 0)
-                    _cells[KC_XPBY, KW_BETA, 0](w, u, p, p, n)
-                    _cells[KC_TF_V, KW_BETA, 0](w, v, q, q, n)
-                A.apply(u, q)
-                if not even:
-                    _cells[KC_ADD, 0, 0](w, v, q, q, n)
-        if w[unsafe_offset=KW_STATE] != Float32(0.0):
-            break
+    return True
+
+
+@always_inline
+def bicgstab_first(n: Int, w: F32Ptr, r: F32Ptr, j: Int):
+    """Step j up to its first product, A p into v."""
+    w[unsafe_offset=KW_RHO] = _dot(r.unsafe_offset(SV_SHADOW * n), r, n)
+    kry_step[KS_BI_BETA](w, w, w, j)
+    _cells[KC_BI_P, KW_BETA, KW_OMEGA](w, r.unsafe_offset(SV_P * n), r, r.unsafe_offset(SV_V * n), n)
+
+
+@always_inline
+def bicgstab_second(n: Int, w: F32Ptr, r: F32Ptr):
+    """Up to its second product, A r into t."""
+    var v = r.unsafe_offset(SV_V * n)
+    w[unsafe_offset=KW_RV] = _dot(r.unsafe_offset(SV_SHADOW * n), v, n)
+    kry_step[KS_BI_ALPHA](w, w, w, 0)
+    _cells[KC_AXMY, KW_ALPHA, 0](w, r, v, v, n)
+    w[unsafe_offset=KW_SS] = _dot(r, r, n)
+    kry_step[KS_BI_HALF](w, w, w, 0)
+
+
+@always_inline
+def bicgstab_third(n: Int, x: F32Ptr, w: F32Ptr, r: F32Ptr):
+    """The rest of the step; KW_STATE says whether another follows."""
+    var t = r.unsafe_offset(SV_T * n)
+    w[unsafe_offset=KW_TS] = _dot(t, r, n)
+    w[unsafe_offset=KW_TT] = _dot(t, t, n)
+    kry_step[KS_BI_OMEGA](w, w, w, 0)
+    _cells[KC_TWO, KW_ALPHA, KW_OMEGA](w, x, r.unsafe_offset(SV_P * n), r, n)
+    _cells[KC_AXMY, KW_OMEGA, 0](w, r, t, t, n)
+    w[unsafe_offset=KW_RR] = _dot(r, r, n)
+    kry_step[KS_BI_DONE](w, w, w, 0)
+
+
+@always_inline
+def cgs_first(n: Int, w: F32Ptr, r: F32Ptr, j: Int):
+    """Step j up to its first product, A p into v."""
+    var u = r.unsafe_offset(SV_U * n)
+    var q = r.unsafe_offset(SV_Q * n)
+    w[unsafe_offset=KW_RHO] = _dot(r.unsafe_offset(SV_SHADOW * n), r, n)
+    kry_step[KS_BC_BETA](w, w, w, j)
+    _cells[KC_APB, KW_BETA, 0](w, u, r, q, n)
+    _cells[KC_CGS_P, KW_BETA, 0](w, r.unsafe_offset(SV_P * n), u, q, n)
+
+
+@always_inline
+def cgs_second(n: Int, x: F32Ptr, w: F32Ptr, r: F32Ptr):
+    """Up to its second product, A x into r."""
+    var v = r.unsafe_offset(SV_V * n)
+    var t = r.unsafe_offset(SV_T * n)
+    var u = r.unsafe_offset(SV_U * n)
+    var q = r.unsafe_offset(SV_Q * n)
+    w[unsafe_offset=KW_RV] = _dot(r.unsafe_offset(SV_SHADOW * n), v, n)
+    kry_step[KS_BI_ALPHA](w, w, w, 0)
+    _cells[KC_AMB, KW_ALPHA, 0](w, q, u, v, n)
+    _cells[KC_SUM, 0, 0](w, t, u, q, n)
+    _cells[KC_AXPY, KW_ALPHA, 0](w, x, t, t, n)
+
+
+@always_inline
+def cgs_third(b: F32Ptr, n: Int, w: F32Ptr, r: F32Ptr):
+    """The rest of the step; KW_STATE says whether another follows."""
+    _cells[KC_LESS, 0, 0](w, r, b, b, n)
+    w[unsafe_offset=KW_RR] = _dot(r, r, n)
+    kry_step[KS_BI_DONE](w, w, w, 0)
+
+
+@always_inline
+def tfqmr_opened(n: Int, w: F32Ptr, r: F32Ptr):
+    """After the first product."""
+    var q = r.unsafe_offset(SV_Q * n)
+    _cells[KC_COPY, 0, 0](w, r.unsafe_offset(SV_V * n), q, q, n)
+
+
+@always_inline
+def tfqmr_half(n: Int, maxiter: Int, x: F32Ptr, w: F32Ptr, r: F32Ptr, j: Int) -> Bool:
+    """Half step j. True: a product follows, A u into q, and after an odd half step `tfqmr_odd`; False: the solve ends."""
+    var p = r.unsafe_offset(SV_P * n)
+    var v = r.unsafe_offset(SV_V * n)
+    var t = r.unsafe_offset(SV_T * n)
+    var u = r.unsafe_offset(SV_U * n)
+    var q = r.unsafe_offset(SV_Q * n)
+    var even = j % 2 == 0
+    if even:
+        w[unsafe_offset=KW_RV] = _dot(r, v, n)
+    kry_step[KS_TF_COEF](w, w, w, j)
+    _cells[KC_AXMY, KW_ALPHA, 0](w, p, q, q, n)
+    _cells[KC_XPBY, KW_COEF, 0](w, t, u, u, n)
+    w[unsafe_offset=KW_WW] = _dot(p, p, n)
+    kry_step[KS_TF_TURN](w, w, w, j)
+    _cells[KC_AXPY, KW_ETA, 0](w, x, t, t, n)
+    if w[unsafe_offset=KW_STATE] != Float32(0.0) or j + 1 >= maxiter:
+        return False
+    if even:
+        _cells[KC_AXMY, KW_ALPHA, 0](w, u, v, v, n)
+    else:
+        w[unsafe_offset=KW_RHO] = _dot(r, p, n)
+        kry_step[KS_TF_BETA](w, w, w, 0)
+        _cells[KC_XPBY, KW_BETA, 0](w, u, p, p, n)
+        _cells[KC_TF_V, KW_BETA, 0](w, v, q, q, n)
+    return True
+
+
+@always_inline
+def tfqmr_odd(n: Int, w: F32Ptr, r: F32Ptr):
+    var q = r.unsafe_offset(SV_Q * n)
+    _cells[KC_ADD, 0, 0](w, r.unsafe_offset(SV_V * n), q, q, n)
 
 
 @always_inline
@@ -307,35 +449,55 @@ def _unit_minres[M: KrylovMap](A: M, b: F32Ptr, n: Int, maxiter: Int, rtol: Floa
     var v = room.unsafe_offset(3 * n)
     var last = room.unsafe_offset(4 * n)
     var before = room.unsafe_offset(5 * n)
-    w[unsafe_offset=MR_RTOL] = rtol
-    w[unsafe_offset=MR_LIMIT] = Float32(maxiter)
-    _cells[KC_COPY, 0, 0](w, r2, b, b, n)
-    w[unsafe_offset=MR_BETA2] = _dot(r2, r2, n)
-    if not (w[unsafe_offset=MR_BETA2] > Float32(0.0) and w[unsafe_offset=MR_BETA2] <= KRY_HUGE):
+    if not minres_open(b, n, maxiter, rtol, w, r2):
         return
     for itn in range(1, maxiter + 1):  # small-loop(over the iterations, at most maxiter: a setting)
-        kry_step[KS_MR_BEGIN](w, w, w, itn)
-        _cells[KC_SCALE, MR_S, 0](w, v, r2, r2, n)
+        minres_first(n, w, r2, v, itn)
         A.apply(v, spare)
-        _cells[KC_MR_Y, MR_SHIFT, MR_RATIO](w, spare, v, r1, n)
-        w[unsafe_offset=MR_ALFA] = _dot(v, spare, n)
-        kry_step[KS_MR_ALFA](w, w, w, itn)
-        _cells[KC_AXMY, MR_RATIO, 0](w, spare, r2, r2, n)
+        minres_second(n, x, w, r1, r2, spare, v, last, before, itn)
         var freed = r1
         r1 = r2
         r2 = spare
         spare = freed
-        w[unsafe_offset=MR_BETA2] = _dot(r2, r2, n)
-        kry_step[KS_MR_ROTATE](w, w, w, itn)
-        _cells[KC_MR_W, MR_OLDEPS, MR_DELTA](w, before, v, last, n)
         var newest = before
         before = last
         last = newest
-        _cells[KC_AXPY, MR_PHI, 0](w, x, last, last, n)
-        w[unsafe_offset=MR_XX] = _dot(x, x, n)
-        kry_step[KS_MR_TEST](w, w, w, itn)
         if w[unsafe_offset=MR_STATE] != Float32(0.0):
             break
+
+
+@always_inline
+def minres_open(b: F32Ptr, n: Int, maxiter: Int, rtol: Float32, w: F32Ptr, r2: F32Ptr) -> Bool:
+    """False: b is 0 or out of range, and x = 0 is the answer."""
+    w[unsafe_offset=MR_RTOL] = rtol
+    w[unsafe_offset=MR_LIMIT] = Float32(maxiter)
+    _cells[KC_COPY, 0, 0](w, r2, b, b, n)
+    w[unsafe_offset=MR_BETA2] = _dot(r2, r2, n)
+    return w[unsafe_offset=MR_BETA2] > Float32(0.0) and w[unsafe_offset=MR_BETA2] <= KRY_HUGE
+
+
+@always_inline
+def minres_first(n: Int, w: F32Ptr, r2: F32Ptr, v: F32Ptr, itn: Int):
+    """Step itn (from 1) up to its product, A v into `spare`."""
+    kry_step[KS_MR_BEGIN](w, w, w, itn)
+    _cells[KC_SCALE, MR_S, 0](w, v, r2, r2, n)
+
+
+@always_inline
+def minres_second(n: Int, x: F32Ptr, w: F32Ptr, r1: F32Ptr, r2: F32Ptr, spare: F32Ptr, v: F32Ptr, last: F32Ptr,
+                  before: F32Ptr, itn: Int):
+    """The rest of the step; MR_STATE says whether another follows. Then r1, r2, spare are the old r2, spare, r1, and last
+    and before change places."""
+    _cells[KC_MR_Y, MR_SHIFT, MR_RATIO](w, spare, v, r1, n)
+    w[unsafe_offset=MR_ALFA] = _dot(v, spare, n)
+    kry_step[KS_MR_ALFA](w, w, w, itn)
+    _cells[KC_AXMY, MR_RATIO, 0](w, spare, r2, r2, n)
+    w[unsafe_offset=MR_BETA2] = _dot(spare, spare, n)
+    kry_step[KS_MR_ROTATE](w, w, w, itn)
+    _cells[KC_MR_W, MR_OLDEPS, MR_DELTA](w, before, v, last, n)
+    _cells[KC_AXPY, MR_PHI, 0](w, x, before, before, n)
+    w[unsafe_offset=MR_XX] = _dot(x, x, n)
+    kry_step[KS_MR_TEST](w, w, w, itn)
 
 
 # ---------------------------------------------------------------- lsmr

@@ -33,7 +33,8 @@ from survival.survival_device import (
     _segments_of_i8,
 )
 from survival.cox_tv_long import (
-    IXP, timeline_admit, timeline_clean_body, timeline_range_body, timeline_subject_rows, timeline_subject_fill,
+    IXP, TL_ADDS, TL_APART, TL_REPLACES, timeline_admit, timeline_clean_body, timeline_range_body, timeline_subject_rows,
+    timeline_subject_fill,
 )
 from survival.cox_tv_diag_device import k_sch_codes
 
@@ -116,14 +117,14 @@ def k_tl_total(counts: IP32, excl: IP32, k: Int32, total: IP32):
         total[unsafe_offset=0] = excl[unsafe_offset=Int(k) - 1] + counts[unsafe_offset=Int(k) - 1]
 
 
-def k_tl_fill[ADDS: Bool](offsets: IP32, bop: IXP, cop: IXP, brp: IXP, crp: IXP, ctp: WP64, kep: IXP, base: WP64, c: Int32,
+def k_tl_fill[SHARES: Int](offsets: IP32, bop: IXP, cop: IXP, brp: IXP, crp: IXP, ctp: WP64, kep: IXP, base: WP64, c: Int32,
                           start_col: Int32, stop_col: Int32, event_col: Int32, cv_values: WP64, q: Int32, cumulative: Int32,
                           obp: WP64, ocp: WP64, oep: WP64, current: WP64, names: WP64, k: Int32):
     var s = _tid()
     if s >= Int(k):
         return
     var qq = Int(q)
-    timeline_subject_fill[ADDS](s, Int(offsets[unsafe_offset=s]), bop, cop, brp, crp, ctp, kep, base, Int(c), Int(start_col),
+    timeline_subject_fill[SHARES](s, Int(offsets[unsafe_offset=s]), bop, cop, brp, crp, ctp, kep, base, Int(c), Int(start_col),
                                 Int(stop_col), Int(event_col), cv_values, qq, cumulative != 0, obp, ocp, oep,
                                 current.unsafe_offset(s * qq), names)
 
@@ -163,11 +164,13 @@ comptime TL_THERE_VALUES = 1 << 3
 def covariate_timeline_run(base: Int, n: Int, c: Int, id_col: Int, start_col: Int, stop_col: Int, event_col: Int,
                            cv_id: Int, cv_time: Int, cv_values: Int, m: Int, q: Int, cumulative_sum: Bool,
                            delay: Float64, capacity: Int, there: Int,
-                           mut kept_words: List[DeviceBuffer[DType.uint64]], names: Int = 0) raises -> Int:
+                           mut kept_words: List[DeviceBuffer[DType.uint64]], names: Int = 0, replaces: Bool = False,
+                           ) raises -> Int:
     """`covariate_timeline_device` whose table stays on the device: with at least one row `kept_words` takes the three
     buffers TL_* (the run has waited). An input whose TL_THERE_* bit is in `there` is read where it lies. `capacity`
-    -1: no bound (the caller sizes its answer from the count). `names`: overwrite=False, the host address of
-    survival/cox_tv_long.mojo `timeline_names`' c words; 0 otherwise. The interval count."""
+    -1: no bound (the caller sizes its answer from the count). `names`: the host address of
+    survival/cox_tv_long.mojo `timeline_names`' c words (THE SUM, or with `replaces` THE REPLACEMENT); 0: nothing is shared.
+    The interval count."""
     timeline_admit(c, id_col, start_col, stop_col, event_col, delay)
     if n < 1:
         return 0
@@ -285,14 +288,20 @@ def covariate_timeline_run(base: Int, n: Int, c: Int, id_col: Int, start_col: In
     var oenum = surv_new_w(ctx, rows)
     var current = surv_new_w(ctx, k * q)
     var named = _in_w(ctx, names, c, 0) if names != 0 else surv_new_w(ctx, 1)
-    if names != 0:
-        ctx.enqueue_function[k_tl_fill[True]](
+    if names != 0 and replaces:
+        ctx.enqueue_function[k_tl_fill[TL_REPLACES]](
+            _dp(offsets), _ix(border), _ix(corder), _ix(bran), _ix(cran), _dp(ctimes), _ix(kept_ix), _dp(based), Int32(c),
+            Int32(start_col), Int32(stop_col), Int32(event_col), _dp(valsd), Int32(q), cum, _dp(obase), _dp(ocov), _dp(oenum),
+            _dp(current), _dp(named), Int32(k), grid_dim=(_grid(k), 1, 1), block_dim=(SURV_TPB, 1, 1),
+        )
+    elif names != 0:
+        ctx.enqueue_function[k_tl_fill[TL_ADDS]](
             _dp(offsets), _ix(border), _ix(corder), _ix(bran), _ix(cran), _dp(ctimes), _ix(kept_ix), _dp(based), Int32(c),
             Int32(start_col), Int32(stop_col), Int32(event_col), _dp(valsd), Int32(q), cum, _dp(obase), _dp(ocov), _dp(oenum),
             _dp(current), _dp(named), Int32(k), grid_dim=(_grid(k), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
     else:
-        ctx.enqueue_function[k_tl_fill[False]](
+        ctx.enqueue_function[k_tl_fill[TL_APART]](
             _dp(offsets), _ix(border), _ix(corder), _ix(bran), _ix(cran), _dp(ctimes), _ix(kept_ix), _dp(based), Int32(c),
             Int32(start_col), Int32(stop_col), Int32(event_col), _dp(valsd), Int32(q), cum, _dp(obase), _dp(ocov), _dp(oenum),
             _dp(current), _dp(named), Int32(k), grid_dim=(_grid(k), 1, 1), block_dim=(SURV_TPB, 1, 1),

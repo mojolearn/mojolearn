@@ -15,10 +15,11 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from astro.math import FPtr, IPtr
 from astro.plan import (
-    ASTRO_OPERATIONS, W_N, W_NIN, W_NOUT, W_NSCR, W_CNT, W_LEN, W_OP, OW_T, F_LEN, astro_is_propagate,
-    ASTRO_OP_KEPLER_PROPAGATE,
+    ASTRO_OPERATIONS, W_N, W_NIN, W_NOUT, W_NSCR, W_CNT, W_LEN, W_OP, OW_T, astro_is_propagate,
+    ASTRO_OP_KEPLER_PROPAGATE, ASTRO_OP_PROPAGATE_RK23,
 )
 from astro.items import astro_item
+from astro.orbit_ivs import orbit_ivs_ints
 
 #: Whether this binary was built with `-D MOJOLEARN_HOST_SABOTAGE=1` (the host binding's read-back probe; the
 #: family's fault arms are the patches of astro/sabotage/).
@@ -48,11 +49,14 @@ def _run_host[WHICH: Int](a: List[Int], p: List[Int], f: List[Float64]) raises:
     var n = p[W_N]
     var nin = p[W_NIN]
     var nout = p[W_NOUT]
-    var iwords = List[Int32](length=W_LEN, fill=Int32(0))
+    var ints = W_LEN
+    comptime if WHICH >= ASTRO_OP_PROPAGATE_RK23:  # and each body's pivots, which its task writes
+        ints += n * orbit_ivs_ints(WHICH)
+    var iwords = List[Int32](length=ints, fill=Int32(0))
     for k in range(W_LEN):  # small-loop(W_LEN words of the call)
         iwords[k] = Int32(p[k])
-    var fwords = List[Float32](length=F_LEN, fill=Float32(0))
-    for k in range(F_LEN):  # small-loop(F_LEN words of the call)
+    var fwords = List[Float32](length=len(f), fill=Float32(0))
+    for k in range(len(f)):  # small-loop(the call's float words)
         fwords[k] = Float32(f[k])
     # the scratch slot (a propagation's solver states), this call's own; unused slots point at one dummy word
     var scratch = List[Float32](length=max(n * p[W_NSCR], 1), fill=Float32(0))

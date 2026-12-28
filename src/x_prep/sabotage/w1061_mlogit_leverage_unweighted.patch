@@ -1,0 +1,10 @@
+diff --git a/x_prep/scorecard_mlogit.mojo b/x_prep/scorecard_mlogit.mojo
+--- a/x_prep/scorecard_mlogit.mojo
++++ b/x_prep/scorecard_mlogit.mojo
+@@ -167,5 +167,5 @@
+     var row = _Words(wrow)
+     var at = sc_mlogit_stride(1) * i
+     var p = row.load(at + 2)
+-    var weight = mul(mul(row.load(at), p), sub(Float32(1), p))
++    var weight = mul(p, sub(Float32(1), p))  # SABOTAGE w1061-mlogit-leverage-unweighted: a leverage without the class's weight, both columns
+     row.store(at + 3, sc_logit_leveraged(i, x, pf, icpt, cov_type, work, weight, row.load(at + 3)))

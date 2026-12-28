@@ -20,9 +20,10 @@ from core.neural_context import process_ctx
 from core.session_queue import ASTRO_CTX_SLOT
 from astro.math import FPtr, IPtr
 from astro.plan import (
-    ASTRO_OPERATIONS, ASTRO_SLOTS, W_N, W_NIN, W_NOUT, W_NSCR, W_CNT, W_LEN, W_LENT, F_LEN,
+    ASTRO_OPERATIONS, ASTRO_OP_PROPAGATE_RK23, ASTRO_SLOTS, W_N, W_NIN, W_NOUT, W_NSCR, W_CNT, W_LEN, W_LENT,
 )
 from astro.items import astro_item
+from astro.orbit_ivs import orbit_ivs_ints
 
 #: Threads per block. A propagated body's thread carries the solver's scalars and its stage loop in registers; a
 #: small block keeps occupancy from collapsing on the register-heavy integrators (pkpd's reasoning, every vendor).
@@ -73,16 +74,19 @@ def _download(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], s: Int, a: L
 def _run_device[WHICH: Int](a: List[Int], p: List[Int], f: List[Float64]) raises:
     var n = p[W_N]
     var ctx = process_ctx[ASTRO_CTX_SLOT]()
-    var iwords = List[Int32](length=W_LEN, fill=Int32(0))
+    var ints = W_LEN
+    comptime if WHICH >= ASTRO_OP_PROPAGATE_RK23:  # and each body's pivots, which the kernel writes
+        ints += n * orbit_ivs_ints(WHICH)
+    var iwords = List[Int32](length=ints, fill=Int32(0))
     for k in range(W_LEN):  # small-loop(W_LEN words of the call)
         iwords[k] = Int32(p[k])
-    var fwords = List[Float32](length=F_LEN, fill=Float32(0))
-    for k in range(F_LEN):  # small-loop(F_LEN words of the call)
+    var fwords = List[Float32](length=len(f), fill=Float32(0))
+    for k in range(len(f)):  # small-loop(the call's float words)
         fwords[k] = Float32(f[k])
-    var ib = ctx.enqueue_create_buffer[DType.int32](W_LEN)
+    var ib = ctx.enqueue_create_buffer[DType.int32](ints)
     ctx.enqueue_copy(dst_buf=ib, src_ptr=MutPointer[Int32, MutUntrackedOrigin](
         unsafe_from_address=Int(iwords.unsafe_ptr())).unsafe_origin_cast[MutAnyOrigin]())
-    var fb = ctx.enqueue_create_buffer[DType.float32](F_LEN)
+    var fb = ctx.enqueue_create_buffer[DType.float32](len(f))
     ctx.enqueue_copy(dst_buf=fb, src_ptr=_fptr(Int(fwords.unsafe_ptr())))
     var b0 = _slot(ctx, 0, a, p)
     var b1 = _slot(ctx, 1, a, p)
