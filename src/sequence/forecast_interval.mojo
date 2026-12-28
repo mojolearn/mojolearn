@@ -479,7 +479,11 @@ def op_arima_interval(t: Int, a: Args):
     predictions [B, i1]; p1 / p2 bounds [B, i1] out; p3 scratch [B, i11]; p4 the fitted parameters [B, N] (mu when k,
     then i10 - k regression coefficients, ar, ma, sar, sma, sigma2). i3 p, i4 d, i5 q, i6 P, i7 D, i8 Q, i9 s, i10 the
     parameters before ar; f0 z.
-    A step inside the sample is one step ahead: sd = sigma. Step j past it (from 0) has the variance sigma2 (psi_0^2 +
+    A step inside the sample is one step ahead: sd = sigma, every step alike. Derivation: write the model a(B) y_i =
+    theta(B) e_i as y_i = e_i + (terms of y and e before i); given the observations before i the bracket is known, so the
+    prediction is it, the error is e_i, and its variance is sigma2 = sigma2 psi_0^2, the sum below at j = 0. (The
+    Kalman filter's own variance sigma2 F_i starts above that, while its starting state is still uncertain, and falls to
+    it; statsforecast's predict_in_sample takes sqrt(sigma2) at every step, and so does this.) Step j past it (from 0) has the variance sigma2 (psi_0^2 +
     .. + psi_j^2), psi the moving-average form of the whole model, its differences included: psi_j = theta_j - a_1
     psi_{j-1} - .. with a = phi(B) Phi(B^s) (1 - B)^d (1 - B^s)^D (Box and Jenkins)."""
     var first = a.i0
