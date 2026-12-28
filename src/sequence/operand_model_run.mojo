@@ -39,7 +39,7 @@ def operand_model_refusal(op: Int, format: Int) -> Error:
         + String(op) + " has no '" + name + "' operand form, and it is not run in float32 in its place")
 
 
-def operand_model_execute[E: Exec, //, S: MLPStep & Defaultable, FORMAT: Int](
+def operand_model_execute[E: Exec, //, S: MLPStep & Defaultable & Deinitable, FORMAT: Int](
     mut ex: E, op: Int, r: NeuralModelRequest
 ) raises -> Int:
     """MLP_FIT (the epochs run) or MLP_PREDICT (the words written) of request `r` on executor `ex`, in the form S of the

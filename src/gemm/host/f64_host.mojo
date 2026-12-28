@@ -15,7 +15,7 @@ from gemm.f64_cells import f64_cell, f64_gemm_check, f64_strides
 
 comptime _U64P = MutPointer[UInt64, MutUntrackedOrigin]
 
-#: The scalar operations of one step of a cell (two loads, the multiplication, the addition), for the split's rule.
+#: The scalar operations of one step of a cell (two loads, the fused multiply-add, the strides), for the split's rule.
 comptime _STEP_WORK = 6
 
 

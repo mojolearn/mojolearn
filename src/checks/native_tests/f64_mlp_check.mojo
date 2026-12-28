@@ -7,8 +7,8 @@ sequence/mlp_f64_step.mojo `MLPStepF64` in the family's one loop (sequence/mlp_f
 (sequence/mlp_d64_ops.mojo) and its products (gemm/f64_cells.mojo, linalg.matmul_fp64's cell).
 
   products by hand         a predict whose answer the chain's order decides (a float32 x near 1e16, then 1 and 1: the
-                           ascending chain keeps x, the other order adds 2) and one whose answer a rounded product
-                           decides (x w - x w is 0 when each product is rounded, 2^-75-sized when one is fused)
+                           ascending chain keeps x, the other order adds 2) and one whose answer the fused step
+                           decides (x w - x w is -2^-75, the first product's rounding; 0 when each product is rounded)
   the layer contract       the step's forward and one batch's gradients against a chain written here: the public
                            binary64 product (gemm/host/f64_host.mojo `f64_gemm_native`: linalg.matmul_fp64), then the
                            intercept, the activation, the L2 term, the column mean and the derivative in the host's
@@ -130,10 +130,10 @@ def _products_by_hand[E: Exec](mut ex: E, column: String) raises:
     1e16 is X = 10000000272564224 = 9313226 * 2^30 (float32's last place there is 2^30), between 2^53 and 2^54, where a
     double's last place is 2. The chain from +0.0 in the order of the inputs: 0 + X = X; X + 1 lies exactly between X
     and X + 2 and ties to the even word, X (its last kept bit is 0: X is a multiple of 4); X + 1 again is X. The other
-    order adds 1 + 1 = 2 first and ends at X + 2. (2) A PRODUCT IS ROUNDED, THEN ADDED. x = [a, -a] with a = 1 + 2^-23
-    (a float32), both weights w = 1 + 2^-52. a w = 1 + 2^-23 + 2^-52 + 2^-75 exactly, which a double rounds to
-    r = 1 + 2^-23 + 2^-52. The chain: 0 + r = r; the second product (-a) w rounds to -r; r + (-r) = +0.0. Fused into
-    the sum, the second step would be r - a w exactly, -2^-75."""
+    order adds 1 + 1 = 2 first and ends at X + 2. (2) A PRODUCT IS ADDED EXACTLY, ONE ROUNDING A STEP. x = [a, -a] with
+    a = 1 + 2^-23 (a float32), both weights w = 1 + 2^-52. a w = 1 + 2^-23 + 2^-52 + 2^-75 exactly. The chain: 0 + a w
+    rounds to r = 1 + 2^-23 + 2^-52; the second step is r - a w exactly, -2^-75, a double: the word with the sign bit and
+    the exponent 1023 - 75 = 948 = 0x3B4, 0xBB40000000000000. With each product rounded first it would be r - r = 0."""
     var big: List[Float32] = [1.0e16, 1.0, 1.0]
     var ones: List[Float64] = [1.0, 1.0, 1.0, 0.0]
     var kept = _predict_row(ex, big, ones, 3)
@@ -143,9 +143,9 @@ def _products_by_hand[E: Exec](mut ex: E, column: String) raises:
     var pair: List[Float32] = [a, -a]
     var w = 1.0 + 2.220446049250313e-16
     var weights: List[Float64] = [w, w, 0.0]
-    var zero = _predict_row(ex, pair, weights, 2)
-    require(bitcast[DType.uint64](zero) == UInt64(0),
-            column + ": a w - a w with each product rounded is +0.0, got " + String(zero))
+    var left_over = _predict_row(ex, pair, weights, 2)
+    require(bitcast[DType.uint64](left_over) == UInt64(0xBB40000000000000),
+            column + ": r - a w, r the double nearest a w, is -2^-75, got " + String(left_over))
 
 
 def test_products_by_hand() raises:

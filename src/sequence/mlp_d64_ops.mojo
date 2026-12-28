@@ -15,9 +15,9 @@ integer arithmetic; on the host, NVIDIA and AMD the binary64 unit on the bitcast
 (never fused into the addition that follows) and the square root the integer one in every kernel. IEEE 754 fixes the
 result of each of those operations in round-to-nearest-even, exp and log are one body over them on every column, and
 every sum below has ONE stated order (a thread's ascending chain, or blocks whose extent depends on the summed count
-alone, never on the launch shape or the vendor). A PRODUCT IS ROUNDED, THEN ADDED: nothing here is a fused
-multiply-add, as nothing in the layer product is (gemm/f64_cells.mojo, THE DEFINITION); the float32 fit's bodies fuse
-where these do not, which is one reason a float64 fit is not the float32 fit of the same request in more digits.
+alone, never on the launch shape or the vendor). IN THESE BODIES A PRODUCT IS ROUNDED, THEN ADDED: a loss term, a
+gradient's L2 term, a moment and a step are written with separate operations (the LAYER PRODUCT's step is the library's one
+float64 rule, a fused multiply-add: gemm/f64_cells.mojo, THE DEFINITION).
 Subnormals are kept (binary64 has no flush here). A NaN that is PUBLISHED (a parameter, an optimizer moment, a loss, an
 activation, a probability) is the one canonical quiet word (`dcanon`), so a NaN answer is one word on every column.
 
@@ -50,7 +50,7 @@ bits of a float64 in an integer slot):
   D64_EPOCH_PART / D64_EPOCH_FOLD   the epoch loss: sum over the batches of loss x rows, by blocks, / N
   D64_VAL_PART / D64_VAL_FOLD       early stopping's held-out sums: the hits, or r2_score's sums of each output
   D64_OPT          KIND OPT_SK_ADAM: m = b1 m + (1 - b1) g; v = b2 v + (1 - b2) g g; p += -lr_t m / (sqrt(v) + eps)
-                   (i4 .. i7 the bits of b1, b2, eps, lr_t); KIND OPT_SK_SGD: vel = mu vel - lr g; the step is
+                   (i4 .. i9 the bits of b1, b2, eps, -lr_t, 1 - b1, 1 - b2: the last three computed once a batch); KIND OPT_SK_SGD: vel = mu vel - lr g; the step is
                    mu vel - lr g with the new vel under Nesterov (i2), else vel; p += step (i4, i5 the bits of lr, mu)
   D64_COPY         p1[t] = p0[t]
   D64_PROBA2       p1[r, 0] = 1 - p0[r], p1[r, 1] = p0[r]
@@ -62,8 +62,11 @@ fold adds, in the same blocks and order, in binary64.
 THE APPLE KERNELS' SIZE (AGENTS.md part 6: at most one million inlined instructions a Metal kernel). The activation,
 the epilogue, the loss and the optimizer are COMPILE-TIME parameters (KIND), so a kernel holds one formula: exp, log and
 tanh stand at ONE site each (the two logarithms of the binary loss are one site in a loop of two terms), and every chain
-is a loop. A launch of many long threads is cut into slices on the Apple column, as a product is
-(gemm/launch_slices.mojo; `mlp_d64_enqueue`).
+is a loop. By the counted sizes of the software doubles (a sum 461 instructions, a product 239, a quotient 200, a root 150,
+exp 1,800 and log 2,100 as loops; tanh holds exp in its written-out form, 11,800) the largest is D64_FOLLOW with tanh,
+about 18,000; D64_LB_PART with a log loss is about 10,000, every other one under 6,000. A launch of many long threads is
+cut into slices on the Apple column, as a product is (gemm/launch_slices.mojo; `mlp_d64_enqueue`), each thread counted by
+`d64_step_cost`.
 
 `fast`: nothing here reads the numeric mode and there is no fast-only branch; a `fast` library runs this computation
 with core/d64_words.mojo's pins relaxing as they do for every identical float64 body.
@@ -122,8 +125,12 @@ comptime D64_PROBA2 = 15
 #: threads a block of a launch
 comptime D64_TPB = 256
 
-#: a pointer to binary64 words (a float32 or int32 operand is read through it recast: `_f32`, `_i32`)
-comptime DP = MutPointer[UInt64, MutAnyOrigin]
+#: the scalar operations of one step (a fused multiply-add's worth), for the host split's rule (gemm/host/f64_host.mojo's)
+comptime _STEP_WORK = 6
+
+#: a pointer to binary64 words (a float32 or int32 operand is read through it recast: `_f32`, `_i32`); a struct field
+#: holds it (DArgs), so its origin is the untracked one and never AnyOrigin (AGENTS.md part 6)
+comptime DP = MutPointer[UInt64, MutUntrackedOrigin]
 
 #: float64's epsilon 2^-52 and 1 - 2^-52, the ends of the clipped probability (scikit-learn's `np.finfo(dtype).eps`)
 comptime _EPS = UInt64(0x3CB0000000000000)
@@ -134,6 +141,30 @@ comptime _ONE_LESS_EPS = UInt64(0x3FEFFFFFFFFFFFFE)
 def d64_follow_kind(epilogue: Int, activation: Int) -> Int:
     """D64_FOLLOW's KIND of an epilogue (sequence/mlp.mojo EPI_*) and an activation (sequence/act_values.mojo ACT_*)."""
     return 8 * epilogue + activation
+
+
+def d64_step_cost(op: Int, kind: Int) -> Int:
+    """What one turn of operation `op`'s chain (the whole element, where it has none) costs, in steps of a product: soft
+    fused multiply-adds, by the counted sizes (an exponential about 12 of them, a logarithm about 28). Evaluated at
+    compile time. D64_LB_PART's rows are counted by `d64_loss_term_cost`."""
+    if op == D64_FOLLOW:
+        if kind == d64_follow_kind(EPI_BIAS_ACT, ACT_LOGISTIC):
+            return 15
+        if kind == d64_follow_kind(EPI_BIAS_ACT, ACT_TANH):
+            return 20
+        return 2
+    if op == D64_SOFTMAX:
+        return 15
+    if op == D64_OPT:
+        return 8
+    return 1
+
+
+def d64_loss_term_cost(loss: Int) -> Int:
+    """What one output of a row's loss costs, in the same steps: a square, one logarithm, or the binary loss's two."""
+    if loss == LOSS_SQUARED:
+        return 2
+    return 60 if loss == LOSS_BINARY_LOG else 30
 
 
 @fieldwise_init
@@ -503,19 +534,17 @@ def d64_apply[OP: Int, KIND: Int](t: Int, a: DArgs):
         var total = _fold(a.p0, t * a.i1, a.i1)
         if a.i0 > 0:
             total = ddiv(total, dfrom_int(a.i0))
-        _st(a.p1, t, total)
+        _st(a.p1, t, dcanon(total))
     elif OP == D64_OPT:
         var p = _ld(a.p0, t)
         var g = _ld(a.p1, t)
         comptime if KIND == OPT_SK_ADAM:
-            var b1 = _word(a.i4)
-            var b2 = _word(a.i5)
-            var m = dadd(dmul(b1, _ld(a.p2, t)), dmul(dsub(D64_ONE, b1), g))
-            var v = dadd(dmul(b2, _ld(a.p3, t)), dmul(dsub(D64_ONE, b2), dmul(g, g)))
+            var m = dadd(dmul(_word(a.i4), _ld(a.p2, t)), dmul(_word(a.i8), g))
+            var v = dadd(dmul(_word(a.i5), _ld(a.p3, t)), dmul(_word(a.i9), dmul(g, g)))
             _st(a.p2, t, dcanon(m))
             _st(a.p3, t, dcanon(v))
             var below = dadd(dsqrt(v), _word(a.i6))
-            _st(a.p0, t, dcanon(dadd(p, ddiv(dmul(dneg(_word(a.i7)), m), below))))
+            _st(a.p0, t, dcanon(dadd(p, ddiv(dmul(_word(a.i7), m), below))))
         else:
             comptime assert KIND == OPT_SK_SGD, "the binary64 optimizer is scikit-learn's Adam or its SGD"
             var mu = _word(a.i5)
@@ -551,16 +580,18 @@ def mlp_d64_kernel[OP: Int, KIND: Int](
         d64_apply[OP, KIND](t, a)
 
 
-def mlp_d64_enqueue[OP: Int, KIND: Int](ctx: DeviceContext, a: DArgs, n: Int, steps: Int) raises:
-    """Operation OP over the elements 0 .. n - 1, enqueued on `ctx` (the caller's queue: the executor's): one launch, one
-    thread an element. `steps`: the binary64 operations of one thread's longest chain (1 for an elementwise operation);
-    on the Apple column a launch of more than gemm/launch_slices.mojo SLICE_STEPS_SOFT_F64 of them in all is cut into
-    slices of whole blocks with a wait between two, as a product is (macOS ends a launch that holds the GPU for
-    seconds); every other column launches once and waits for nothing. Which elements a launch covers moves no bit."""
-    if n <= 0:
+def mlp_d64_enqueue[OP: Int, KIND: Int](ctx: DeviceContext, a: DArgs, n: Int, steps: Int, begin: Int) raises:
+    """Operation OP over the elements begin .. n - 1, enqueued on `ctx` (the caller's queue: the executor's): one launch,
+    one thread an element. `steps`: the turns of one thread's longest chain (1 for an elementwise operation), each
+    `d64_step_cost` steps; on the Apple column a launch of more than gemm/launch_slices.mojo SLICE_STEPS_SOFT_F64 steps
+    in all is cut into slices of whole blocks with a wait between two, as a product is (macOS ends a launch that holds the
+    GPU for seconds); every other column launches once and waits for nothing. Which elements a launch covers moves no
+    bit."""
+    if n <= begin:
         return
-    var per = launch_slice_cells(n, max(steps, 1), SLICE_STEPS_SOFT_F64, D64_TPB)
-    var first = 0
+    comptime COST = d64_step_cost(OP, KIND)
+    var per = launch_slice_cells(n - begin, max(steps, 1) * COST, SLICE_STEPS_SOFT_F64, D64_TPB)
+    var first = begin
     while first < n:  # driver-loop: over launches (one, but for a long launch on Apple)
         var last = min(first + per, n)
         ctx.enqueue_function[mlp_d64_kernel[OP, KIND]](
@@ -575,18 +606,21 @@ def mlp_d64_enqueue[OP: Int, KIND: Int](ctx: DeviceContext, a: DArgs, n: Int, st
             ctx.synchronize()
 
 
-def mlp_d64_host[OP: Int, KIND: Int](a: DArgs, n: Int, steps: Int):
-    """Operation OP on the CPU column: contiguous element ranges across the host's workers (`steps`: as
-    `mlp_d64_enqueue`'s, the grain rule's measure), the same body an element. A thread count moves no bit: an element
-    writes its own words from words no other element of the launch writes."""
-    if n <= 0:
+def mlp_d64_host[OP: Int, KIND: Int](a: DArgs, n: Int, steps: Int, begin: Int):
+    """Operation OP over the elements begin .. n - 1 on the CPU column: contiguous element ranges across the host's
+    workers (`steps`: as `mlp_d64_enqueue`'s, the grain rule's measure), the same body an element. A thread count moves no
+    bit: an element writes its own words from words no other element of the launch writes."""
+    var count = n - begin
+    if count <= 0:
         return
-    var tasks = host_predict_task_count_work(n, n * max(steps, 1))
-    var chunk = host_predict_chunk(n, tasks)
+    comptime COST = d64_step_cost(OP, KIND) * _STEP_WORK
+    # (held below 2^62: the elements and the turns are each cut at 2^26, as the product's are)
+    var tasks = host_predict_task_count_work(count, min(count, 1 << 26) * min(max(steps, 1), 1 << 26) * COST)
+    var chunk = host_predict_chunk(count, tasks)
 
-    def task(worker: Int) {imm a, imm n, imm chunk}:
-        for t in range(worker * chunk, min((worker + 1) * chunk, n)):  # parallel: this task's elements
-            d64_apply[OP, KIND](t, a)
+    def task(worker: Int) {imm a, imm count, imm chunk, imm begin}:
+        for t in range(worker * chunk, min((worker + 1) * chunk, count)):  # parallel: this task's elements
+            d64_apply[OP, KIND](begin + t, a)
 
     if tasks <= 1:
         task(0)

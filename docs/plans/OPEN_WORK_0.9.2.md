@@ -1038,8 +1038,9 @@ and its audit w951a; the experiments are runs the orchestrator makes after the c
 - **operand_format='float64', and the formats as one table (lane w972, 2026-12-27). Written, not compiled, not run.**
   'float64' IS a value of `operand_format` now (the sentence above was true until this lane): the forward, the
   backward, the loss, the followers and the optimizer of MLPRegressor and MLPClassifier in IEEE binary64, float64
-  masters, the same bits on every column (multiply, then add, never fused: a layer's product is
-  `linalg.matmul_fp64`'s cell; on Apple the software doubles). ONE loop: `sequence/mlp_fit.mojo` gained two
+  masters, the same bits on every column (a layer's product is `linalg.matmul_fp64`'s cell; on Apple the
+  software doubles). ONE FLOAT64 PRODUCT RULE (audit w972a): one chain of fused multiply-adds, which a float64
+  `Sequential`'s linear layers already were in 0.9.1; matmul_fp64 rounded its products first until then. ONE loop: `sequence/mlp_fit.mojo` gained two
   compile-time words on its step trait (`WIDE`, `WORDS`); the float32 and reduced-format instances compile the
   statements they had. The binary64 bodies are `sequence/mlp_d64_ops.mojo` (one kernel body an operation, host and
   device) and the step `sequence/mlp_f64_step.mojo`; they are in a library unit of their own, **doublesnn**

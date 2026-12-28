@@ -22,7 +22,7 @@ from sequence.operand_model_run import operand_model_execute, operand_model_refu
 
 
 @always_inline
-def operand_model_native_host[S: MLPStep & Defaultable, FORMAT: Int](
+def operand_model_native_host[S: MLPStep & Defaultable & Deinitable, FORMAT: Int](
     op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
     sink: NativeDescriptorError,
 ) -> Int:

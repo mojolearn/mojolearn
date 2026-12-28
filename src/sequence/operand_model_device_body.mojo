@@ -29,7 +29,7 @@ from sequence.perf3_seq_resident import seq_resident_resolve, seq_resident_unpin
 
 
 @always_inline
-def operand_model_native_device[S: MLPStep & Defaultable, FORMAT: Int](
+def operand_model_native_device[S: MLPStep & Defaultable & Deinitable, FORMAT: Int](
     op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
     sink: NativeDescriptorError,
 ) -> Int:
@@ -42,7 +42,7 @@ def operand_model_native_device[S: MLPStep & Defaultable, FORMAT: Int](
     return status
 
 
-def _model_native_body[S: MLPStep & Defaultable, FORMAT: Int](
+def _model_native_body[S: MLPStep & Defaultable & Deinitable, FORMAT: Int](
     op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
     sink: NativeDescriptorError,
 ) -> Int:

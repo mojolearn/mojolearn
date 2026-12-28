@@ -29,8 +29,8 @@ comptime OPERAND_KIND_F16 = 4
 comptime OPERAND_KIND_BF16 = 5
 comptime OPERAND_KIND_I8 = 6
 comptime OPERAND_KIND_I15 = 7
-#: IEEE 754 binary64 words (gemm/f64_cells.mojo): no codes, no scale; the product is one chain of rounded
-#: multiplications and rounded additions
+#: IEEE 754 binary64 words (gemm/f64_cells.mojo): no codes, no scale; the product is one chain of fused
+#: multiply-adds
 comptime OPERAND_KIND_F64 = 8
 
 #: how a product of two operands of a kind is accumulated
@@ -40,7 +40,7 @@ comptime OPERAND_SUM_F32 = 0
 comptime OPERAND_SUM_I32 = 1
 #: exact Int64, float32 once at the rescale
 comptime OPERAND_SUM_I64 = 2
-#: one binary64 chain in the order of the contracted index, never fused (gemm/f64_cells.mojo `f64_cell`)
+#: one binary64 chain in the order of the contracted index, one fused multiply-add a step (gemm/f64_cells.mojo `f64_cell`)
 comptime OPERAND_SUM_F64 = 3
 
 #: what a tensor of a kind carries beside its codes

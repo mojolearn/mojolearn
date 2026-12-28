@@ -71,7 +71,7 @@ from autograd.ops import TANH as AG_TANH
 from autograd.data import AUTOGRAD_GATHER_EPOCH, gather_epoch, gather_epoch_fits
 from autograd.fold import fold_partials_bound
 from sequence.ops import dummy_ptr
-from core.nan_canon import NAN_CANON_ON, nan_canon_f32
+from core.nan_canon import NAN_CANON_ON, nan_canon_f32, nan_f64
 from std.math import inf
 
 # The tape-assembled backward is the default (promoted 2026-10-18). A/B
@@ -385,7 +385,7 @@ def mlp_backward_autograd[E: Exec](
 #     loss): a binary64 fit has no fast-only statement.
 # WHAT IS NOT ONE BODY, and why: the layer products and their followers (the form's three methods: a float32 fit's are
 # tape nodes on tuned float32 kernels, a binary64 fit's a chain of gemm/f64_cells.mojo's product), the element bodies
-# themselves (float32 arithmetic flushes and fuses, binary64 words do neither), and the optimizer's host scalars (a
+# themselves (float32 arithmetic flushes and fuses, the binary64 bodies do neither), and the optimizer's host scalars (a
 # float32 word and a float64 word are two types, and the float32 statements must stay the statements they were).
 # CARE: for WORDS = 1 and WIDE = False (the float32 form and every reduced operand format) each statement below is the
 # one it was: `x * S.WORDS` is `x * 1` at compile time, `_launch` is `ex.launch` inlined, and every `comptime if S.WIDE`
@@ -937,7 +937,7 @@ struct MLPHoldout(Copyable, Movable):
                 var num = self.wide[j]
                 var den = self.wide_den[j]
                 if not (num - num == 0.0):
-                    return num - num  # NaN: a prediction is not finite (its sum is an infinity or a NaN)
+                    return nan_f64()  # a prediction is not finite (its sum is an infinity or a NaN): the one NaN word
                 if den == 0.0:
                     total += 1.0 if num == 0.0 else 0.0
                 else:
@@ -954,7 +954,9 @@ struct MLPHoldout(Copyable, Movable):
                 var num = Float64(self.words[j])
                 var den = Float64(self.den[j])
                 if not (num < 1.0e39):
-                    return num - num  # NaN: a prediction is not finite (no float32 sum reaches 1e39)
+                    # a prediction is not finite (no float32 sum reaches 1e39): the one NaN word, never inf - inf, whose
+                    # sign differs between an x86 and an arm64 host (the score is published: validation_scores_)
+                    return nan_f64()
                 if den == 0.0:
                     total += 1.0 if num == 0.0 else 0.0
                 else:

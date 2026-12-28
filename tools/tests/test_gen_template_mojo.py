@@ -344,6 +344,18 @@ def test_result_attribute_is_one_attribute_answer_read():
     assert "no Member reader of its fields" not in text and "    AttributeAnswer," in text
 
 
+def test_a_list_whose_items_are_in_their_blocks_dtype_is_read_item_by_item():
+    # audit w972a: MLPRegressor.coefs_ (float64 for a float64 model) is a "list" with "dtype_from_block": its items by
+    # attribute_item_f64, never the whole read a "dtype_from_block" array has (the core refuses a list read whole)
+    attrs = [{"name": "coefs_", "list": {"count_at": 8, "step": 2}, "dtype_from_block": True, "dtype": "F32", "rank": 2,
+              "shape": "[a,b]", "doc": "Weights."},
+             {"name": "params_", "dtype_from_block": True, "dtype": "F32", "rank": 1, "shape": "[p]", "doc": "All."}]
+    text = render(manifest([estimator(methods=[method()], attributes=attrs)]))[OUT]
+    assert '        return self.member.attribute_item_f64(String("coefs_"), item)' in text
+    assert 'attribute_stored(String("coefs_"))' not in text
+    assert '        return self.member.attribute_stored(String("params_"))' in text
+
+
 def test_non_fit_keywords_are_optional_arguments_of_every_overload():
     # lane w660 (method parity, docs/plans/method_parity_2026-12-23.tsv row 21; was LEFT "its keywords ... are not
     # offered (the core's defaults hold)"): a non-fit method's keywords are optional keyword-only arguments of its

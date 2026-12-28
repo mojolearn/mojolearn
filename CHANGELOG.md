@@ -1553,8 +1553,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`linalg.matmul_fp16`, `linalg.matmul_fp4` and `linalg.matmul_fp64`.** `matmul_fp16` and `matmul_fp4` round two
   float32 matrices to half precision or to 4-bit codes, one scale per array, and multiply them with float32 sums: the
   product a layer computes with `operand_format='float16'` or `'fp4'`. `matmul_fp64` multiplies two float64 matrices
-  in double precision, one rounded multiplication and one rounded addition a step in a fixed order, the same bits on
-  the CPU and on every GPU.
+  in double precision, one fused multiply-add a step in a fixed order, the same bits on the CPU and on every GPU: the
+  product of a linear layer of a float64 `Sequential`.
+- **`operand_format='float64'`.** `MLPRegressor` and `MLPClassifier` compute the whole fit in double precision: the
+  layer products (`linalg.matmul_fp64`'s), the activations, the loss, the gradients and the optimizer. `coefs_`,
+  `intercepts_`, `loss_curve_`, predictions and probabilities are float64. The same bits come out on the CPU and on every
+  GPU; an Apple GPU, which has no double precision, computes them in software and is slow.
 - **`linalg.lu`, `linalg.null_space` and `linalg.orth`.** `lu` answers SciPy's `(p, l, u)` (`permute_l`, `p_indices`),
   for square and rectangular matrices; `null_space` and `orth` answer orthonormal bases from `linalg.svd`'s factor, with
   SciPy's `rcond`.

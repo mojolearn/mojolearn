@@ -19,8 +19,8 @@ this form (WIDE, WORDS = 2: the note above trait MLPStep says what that changes)
 THE LAYER (binary64 throughout; each launch one thread a cell or an element, on a device enqueued on the executor's own
 queue with no wait and no word brought to the host):
   forward          Z  = A . W                 linalg.matmul_fp64's product (gemm/f64_cells.mojo `f64_cell`: one chain in
-                                              the order of the contracted index, a rounded multiplication then a rounded
-                                              addition a step, never fused), then  act(Z + b)  (softmax its own launch)
+                                              the order of the contracted index, one fused multiply-add a step), then
+                                              act(Z + b)  (softmax its own launch)
   weight gradient  dW = A^T . G               the same product, the activations read transposed, then (dW + alpha W) / rows
   input gradient   dA = G . W^T               the same product, the weights read transposed, then dA act'(A)
   intercept gradient: the column mean of G, one ascending chain a column.
@@ -30,15 +30,21 @@ operation is correctly rounded by IEEE 754 or one body over such operations, and
 checks/native_tests/f64_mlp_check.mojo asserts (1) on the host executor, a fit worked by hand whose answer float32
 cannot hold, and, built for a GPU column, the device executor's forward, gradients and short fits against the host's.
 
-ONE PRODUCT DEFINITION A WORD, STATED: a float64 multi-layer perceptron adds a rounded product (matmul_fp64's chain, the
-public binary64 product: its layer contract is that function); a float64 `nn.Sequential` (sequence/seq_wide.mojo, PyTorch's
-`model.double()`) fuses each step (an explicit fused multiply-add, as its reference's BLAS does). They are two public
-definitions, each the same on every column; neither is the other in more or fewer roundings.
+ONE FLOAT64 PRODUCT RULE IN THE LIBRARY: a layer here, linalg.matmul_fp64 and a linear layer of a float64 `nn.Sequential`
+(sequence/seq_wide.mojo) are the same chain of fused multiply-adds, the same words for the same operands
+(gemm/f64_cells.mojo, THE LIBRARY'S ONE FLOAT64 PRODUCT RULE).
 
 WHAT IS float32 AT THE DOOR, and widened exactly: X and a float target (the C interface's views are float32; a float32 is
 a binary64 exactly, so a fit sees the numbers the caller's float32 array holds), and the Glorot start (float32 draws of
 the family's one stream, widened once by the member, as `.astype(float64)` of a float32 start). Everything the fit
 computes from them is binary64.
+
+64-BIT WORDS IN AN EXECUTOR'S BLOCKS. An executor's `alloc` counts float32 words, and a block is always a whole allocation
+(neither executor cuts one out of a larger one): the host's is allocated as float64 storage (sequence/exec.mojo `alloc`,
+a stated 8-byte alignment), a device's is a device buffer of its own at offset 0 (sequence/exec_device.mojo `_pool_dev`,
+`_idle_dev_take`; the driver aligns an allocation for every type of number). Every offset this form or the loop adds is a
+multiple of WORDS = 2 float32 words. `_admit` holds the blocks it is handed to that once a fit or predict, in words, so a
+block that starts elsewhere is a refusal and never an unaligned load.
 
 REFUSED IN WORDS: a layer, a batch's activations or a batch's gradients past 2^30 elements (a product's kernel counts
 in Int32). Every activation (identity, logistic, tanh, relu), both solvers (adam, sgd with its schedules, momentum and
@@ -52,7 +58,8 @@ instantiates the loop with it in a library unit of its own (capi/split/unit_doub
 through sequence/seam_operand_model.mojo. An edit of this file, of sequence/mlp_d64_ops.mojo, of the binary64 product or of
 the software doubles rebuilds that unit and no float32 unit and no unit of the reduced operand formats (operandsnn).
 
-CARE: paid only by a model built with operand_format='float64'. A training batch of an L-layer net: 3 L - 1 products, 3 L
+CARE: paid only by a model built with operand_format='float64'. A training batch of an L-layer net: 3 L - 1 products (L
+forward, 2 L - 1 backward), 3 L
 or fewer followers, L column means, the loop's own launches (one gather when the epoch's copy does not fit, three of the
 loss block, one of the optimizer); no host read, no executor buffer after the first batch (the hidden gradients are
 taken once a fit). The host scalars are a handful of float64 operations a batch, as the float32 loop's are.
@@ -65,19 +72,23 @@ nature: the per-layer driver loops."""
 # copied; no MAX source, MAX mixed-precision or training code, or other MAX-licensed material was read.
 from autograd.tape import Tape, Tensor
 from checks.numerics import identical_pow64
-from core.d64_words import D64, D64_HALF, D64_ONE, ddiv, dgt, dmul, dsqrt, dsub, dv, dw
+from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.d64_words import D64, D64_HALF, D64_ONE, ddiv, dgt, dmul, dneg, dsqrt, dsub, dv, dw
 from core.device_lent import device_view
 from gemm.f64_cells import F64_MAX_COUNT
 from gemm.f64_device import f64_gemm_enqueue
 from gemm.host.f64_host import f64_gemm_host_strides
+from gemm.launch_slices import SLICE_STEPS_SOFT_F64
 from sequence.act_values import ACT_IDENTITY, ACT_LOGISTIC, ACT_RELU, ACT_SOFTMAX, ACT_TANH
 from sequence.exec_device import DeviceExec
 from sequence.exec_trait import Exec
-from sequence.mlp import EPI_ACT_BWD, EPI_BIAS_ACT, EPI_L2GRAD, LOSS_BINARY_LOG, LOSS_LOG, LOSS_SQUARED, mlp_lb_block
+from sequence.mlp import (
+    EPI_ACT_BWD, EPI_BIAS_ACT, EPI_L2GRAD, LOSS_BINARY_LOG, LOSS_LOG, LOSS_SQUARED, MLP_VAL_HITS, mlp_lb_block,
+)
 from sequence.mlp_d64_ops import (
     D64_COLSUM_DIV, D64_COPY, D64_EPOCH_FOLD, D64_EPOCH_PART, D64_FOLLOW, D64_GATHER, D64_LB_FOLD, D64_LB_PART,
-    D64_ONE_HOT, D64_OPT, D64_PROBA2, D64_SOFTMAX, D64_VAL_FOLD, D64_VAL_PART, D64_WIDEN, DArgs, d64_bits, d64_ptr,
-    mlp_d64_enqueue, mlp_d64_host,
+    D64_ONE_HOT, D64_OPT, D64_PROBA2, D64_SOFTMAX, D64_VAL_FOLD, D64_VAL_PART, D64_WIDEN, DArgs, d64_bits,
+    d64_follow_kind, d64_loss_term_cost, d64_ptr, mlp_d64_enqueue, mlp_d64_host,
 )
 from sequence.mlp_fit import MLP_WIDE_WIDEN, MLPNet, MLPStep
 from sequence.ops import (
@@ -85,34 +96,53 @@ from sequence.ops import (
     OP_MLP_VAL_FOLD, OP_MLP_VAL_PART, OP_ONE_HOT, OP_OPT, OP_PROBA2, OPT_SK_ADAM, OPT_SK_SGD,
 )
 
-#: the followers' compile-time kinds (sequence/mlp_d64_ops.mojo D64_FOLLOW: 8 * the epilogue + the activation)
-comptime _BIAS = 8 * EPI_BIAS_ACT + ACT_IDENTITY
-comptime _BIAS_LOGISTIC = 8 * EPI_BIAS_ACT + ACT_LOGISTIC
-comptime _BIAS_TANH = 8 * EPI_BIAS_ACT + ACT_TANH
-comptime _BIAS_RELU = 8 * EPI_BIAS_ACT + ACT_RELU
-comptime _L2GRAD = 8 * EPI_L2GRAD + ACT_IDENTITY
-comptime _BWD_LOGISTIC = 8 * EPI_ACT_BWD + ACT_LOGISTIC
-comptime _BWD_TANH = 8 * EPI_ACT_BWD + ACT_TANH
-comptime _BWD_RELU = 8 * EPI_ACT_BWD + ACT_RELU
+#: the followers' compile-time kinds (sequence/mlp_d64_ops.mojo D64_FOLLOW)
+comptime _BIAS = d64_follow_kind(EPI_BIAS_ACT, ACT_IDENTITY)
+comptime _BIAS_LOGISTIC = d64_follow_kind(EPI_BIAS_ACT, ACT_LOGISTIC)
+comptime _BIAS_TANH = d64_follow_kind(EPI_BIAS_ACT, ACT_TANH)
+comptime _BIAS_RELU = d64_follow_kind(EPI_BIAS_ACT, ACT_RELU)
+comptime _L2GRAD = d64_follow_kind(EPI_L2GRAD, ACT_IDENTITY)
+comptime _BWD_LOGISTIC = d64_follow_kind(EPI_ACT_BWD, ACT_LOGISTIC)
+comptime _BWD_TANH = d64_follow_kind(EPI_ACT_BWD, ACT_TANH)
+comptime _BWD_RELU = d64_follow_kind(EPI_ACT_BWD, ACT_RELU)
 
 #: the float32 words of a binary64 element (MLPStepF64.WORDS)
 comptime _WORDS = 2
 
 
-def _enqueue[OP: Int, KIND: Int](ex: DeviceExec, a: DArgs, n: Int, steps: Int) raises:
+def _enqueue[OP: Int, KIND: Int](ex: DeviceExec, a: DArgs, n: Int, steps: Int, begin: Int) raises:
     """Operation OP enqueued on the executor's own queue, behind the launches that write what it reads."""
     var ctx = ex.ctx.copy()
-    mlp_d64_enqueue[OP, KIND](ctx, a, n, steps)
+    mlp_d64_enqueue[OP, KIND](ctx, a, n, steps, begin)
 
 
-def _run[E: Exec, //, OP: Int, KIND: Int](mut ex: E, a: DArgs, n: Int, steps: Int) raises:
-    """Operation OP (sequence/mlp_d64_ops.mojo) over n elements on this executor's column: a device's one launch (or
-    its slices on Apple), the host's split; the host executor has run every launch before it returns, so the order of
-    the calls is the order of the work on both."""
+def _run[E: Exec, //, OP: Int, KIND: Int](mut ex: E, a: DArgs, n: Int, steps: Int, begin: Int = 0) raises:
+    """Operation OP (sequence/mlp_d64_ops.mojo) over the elements begin .. n - 1 on this executor's column: a device's
+    one launch (or its slices on Apple), the host's split; the host executor has run every launch before it returns, so
+    the order of the calls is the order of the work on both."""
     comptime if E.IS_DEVICE:
-        _enqueue[OP, KIND](rebind[DeviceExec](ex), a, n, steps)
+        _enqueue[OP, KIND](rebind[DeviceExec](ex), a, n, steps, begin)
     else:
-        mlp_d64_host[OP, KIND](a, n, steps)
+        mlp_d64_host[OP, KIND](a, n, steps, begin)
+
+
+def _loss_part[E: Exec, //, LOSS: Int](mut ex: E, d: DArgs, n: Int) raises:
+    """The loss block's first launch: n threads of three lengths (sequence/mlp_d64_ops.mojo D64_LB_PART): rows x outputs
+    subtractions, then a thread a row (its outputs' loss terms), then a thread a block of squared weights. NVIDIA and AMD,
+    and Apple when the whole fits one slice: one launch. A larger one on Apple, and the host: the three ranges on their
+    own, so that a slice is cut by its own threads' length and the host's workers share the rows (cut as one range, the
+    rows, a small part of the count and nearly all of the work, would fall to one worker)."""
+    var cells = d.i2 * d.i1
+    var rows_end = cells + d.i2
+    var row_steps = d.i1 * d64_loss_term_cost(LOSS)
+    var block_steps = mlp_lb_block(max(max(d.i5, d.i7), max(d.i9, d.i11)))
+    comptime if E.IS_DEVICE:
+        if not TARGET_HAS_APPLE_GPU or max(row_steps, block_steps) <= SLICE_STEPS_SOFT_F64 // max(n, 1):
+            _run[D64_LB_PART, LOSS](ex, d, n, 1)
+            return
+    _run[D64_LB_PART, LOSS](ex, d, cells, 1)
+    _run[D64_LB_PART, LOSS](ex, d, rows_end, row_steps, cells)
+    _run[D64_LB_PART, LOSS](ex, d, n, block_steps, rows_end)
 
 
 def _product_device(
@@ -251,7 +281,10 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
             d.i4 = d64_bits(dv(self.beta_1))
             d.i5 = d64_bits(dv(self.beta_2))
             d.i6 = d64_bits(dv(self.epsilon))
-            d.i7 = d64_bits(dv(step_size))
+            # what no element changes, computed here once a batch: -lr_t, 1 - beta_1, 1 - beta_2
+            d.i7 = d64_bits(dv(dneg(step_size)))
+            d.i8 = d64_bits(dv(dsub(D64_ONE, self.beta_1)))
+            d.i9 = d64_bits(dv(dsub(D64_ONE, self.beta_2)))
             _run[D64_OPT, OPT_SK_ADAM](ex, d, n, 1)
         else:
             d.i4 = d64_bits(dv(self.rate))
@@ -270,16 +303,14 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
         elif OP == OP_GATHER_ROWS:
             _run[D64_GATHER, 0](ex, d, n, 1)
         elif OP == OP_MLP_LB_PART:
-            # a thread's longest chain: a row's outputs (two logarithms each at most) or a block of squared weights
-            var steps = max(2 * a.i1, mlp_lb_block(max(max(a.i5, a.i7), max(a.i9, a.i11))))
             if a.i3 != 1:
                 raise Error("RuntimeError: mojolearn core: the binary64 loss block has the rows form only")
             if a.i0 == LOSS_SQUARED:
-                _run[D64_LB_PART, LOSS_SQUARED](ex, d, n, steps)
+                _loss_part[LOSS_SQUARED](ex, d, n)
             elif a.i0 == LOSS_BINARY_LOG:
-                _run[D64_LB_PART, LOSS_BINARY_LOG](ex, d, n, steps)
+                _loss_part[LOSS_BINARY_LOG](ex, d, n)
             else:
-                _run[D64_LB_PART, LOSS_LOG](ex, d, n, steps)
+                _loss_part[LOSS_LOG](ex, d, n)
         elif OP == OP_MLP_LB_FOLD:
             if a.i11 == 3:
                 # the batch loss: 0.5 alpha as this form's float64 word (an exact halving)
@@ -294,7 +325,8 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
         elif OP == OP_MLP_LB_EPOCH_FOLD:
             _run[D64_EPOCH_FOLD, 0](ex, d, n, a.i0)
         elif OP == OP_MLP_VAL_PART:
-            _run[D64_VAL_PART, 0](ex, d, n, a.i4 * max(a.i1, 1))
+            # a thread reads its block's rows: each row's outputs for the hits, one output for a regressor's sums
+            _run[D64_VAL_PART, 0](ex, d, n, a.i4 * (a.i1 if a.i0 == MLP_VAL_HITS else 1))
         elif OP == OP_MLP_VAL_FOLD:
             _run[D64_VAL_FOLD, 0](ex, d, n, a.i1)
         elif OP == OP_OPT:
@@ -307,9 +339,10 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
 
     # ---- the three products of a layer and their followers
 
-    def _admit(mut self, net: MLPNet, B: Int) raises:
+    def _admit(mut self, net: MLPNet, P: FP, acts: List[FP], B: Int) raises:
         """A batch of up to B rows: once a fit at its batch size, again only for a larger held-out chunk; once a
-        predict. A block past a product kernel's count is refused here, before any launch."""
+        predict. A block past a product kernel's count, or one that starts between two 64-bit words (module note), is
+        refused here, before any launch."""
         if B <= self.rows:
             return
         for j in range(net.n_layers()):  # driver-loop: over layers
@@ -320,6 +353,12 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
                     + "activations and a batch's gradients as whole arrays of at most 2^30 elements each; layer "
                     + String(j) + " has " + String(fi) + " inputs and " + String(fo) + " outputs at " + String(B)
                     + " rows a batch. Use a smaller batch_size")
+        var starts = Int(P)
+        for j in range(len(acts)):  # driver-loop: over layers
+            starts |= Int(acts[j])
+        if starts & 7 != 0:
+            raise Error("RuntimeError: mojolearn core: operand_format='float64' reads 64-bit words, and a block of this "
+                + "executor does not start at a multiple of 8 bytes")
         self.rows = B
 
     def _take_gradients[E: Exec](mut self, mut ex: E, net: MLPNet, B: Int) raises:
@@ -348,7 +387,7 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
     def forward[E: Exec](mut self, mut ex: E, net: MLPNet, P: FP, acts: List[FP], B: Int) raises:
         """acts[0] holds the rows [B, D] as binary64 words; acts[j + 1] <- act(A_j . W_j + b_j) (module note, THE
         LAYER)."""
-        self._admit(net, B)
+        self._admit(net, P, acts, B)
         var L = net.n_layers()
         for j in range(L):  # driver-loop: over layers
             var fi = net.sizes[j]

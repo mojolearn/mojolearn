@@ -10,36 +10,33 @@ rebuilds no library that holds this one, and the reverse.
 THE DEFINITION. C = op(A) . op(B) with A, B and C binary64, each a UInt64 word an element (the bits of the double).
 A cell is ONE CHAIN from +0.0, p ascending:
 
-    acc <- acc + (A[i, p] * B[p, j])        one IEEE multiplication, rounded, then one IEEE addition, rounded
+    acc <- fusedMultiplyAdd(A[i, p], B[p, j], acc)        the exact product added, ONE rounding a step
 
-Both round to nearest, ties to even, with subnormals kept (binary64 has no flush here) and no fused multiply-add: the
-product is never contracted into the sum. A NaN cell is the one canonical quiet NaN (`dcanon`).
+to nearest, ties to even, with subnormals kept (binary64 has no flush here). The fused operation is asked for by name;
+it is never a compiler's contraction. A NaN cell is the one canonical quiet NaN (`dcanon`).
 
-WHY THE SAME BITS ON EVERY COLUMN, and how a device with native doubles holds them. The two operations are
-core/d64_words.mojo `dmul` and `dadd`: on the Apple GPU, which has no float64, core/soft_f64.mojo's correctly rounded
-integer arithmetic (Berkeley SoftFloat's construction); on the host, NVIDIA and AMD the binary64 unit on the bitcast
-word, the multiplication PINNED (`pinned_mul_f64`: PTX `mul.rn.f64`, `v_mul_f64`, the host's fenced product), so no
-compiler can fuse it into the addition that follows. IEEE 754 fixes the result of a multiplication and of an addition
-in round-to-nearest-even, so the soft words and the native unit give the same word at every step, and the chain's order
-is the same loop: the same bits. That is the rule every float64-word body of this tree stands on (core/d64_words.mojo,
-THE PINS); nothing here adds to it.
+THE LIBRARY'S ONE FLOAT64 PRODUCT RULE (audit w972a, 2026-12-27). linalg.matmul_fp64, a layer of the multi-layer
+perceptron with operand_format='float64' (sequence/mlp_f64_step.mojo) and a linear layer of a float64 `nn.Sequential`
+(sequence/seq_wide.mojo W_LINEAR_FWD / _DW / _DX, released with it) are this chain: the same words for the same operands
+(checks/native_tests/seq_wide_check.mojo compares the last with this cell). The float32 profile's step is a fused
+multiply-add too. Until that audit this cell rounded the product first, a second rule and one rounding more a step.
+
+WHY THE SAME BITS ON EVERY COLUMN, and how a device with native doubles holds them. The operation is
+core/d64_words.mojo `dfma`: on the Apple GPU, which has no float64, core/soft_f64.mojo `sf64_fma`, correctly rounded
+integer arithmetic (Berkeley SoftFloat's construction); on the host, NVIDIA and AMD the binary64 unit's fused
+multiply-add on the bitcast words. IEEE 754 fixes its result in round-to-nearest-even, so the soft words and the native
+unit give the same word at every step, and the chain's order is the same loop: the same bits.
 
 WHY ONE CHAIN, where the float32 product folds a tree of leaves: the tree's stack is float32 registers
-(gemm/checks/gemm_fold.mojo), and a second stack of 64-bit words would put the soft addition at several sites of an
-Apple kernel. ONE multiplication and ONE addition, at one site each, in one loop: the kernel's inlined body is the soft
-multiply and the soft add once (AGENTS.md part 6, a Metal kernel's inlined size).
+(gemm/checks/gemm_fold.mojo), and a second stack of 64-bit words would put the soft operation at several sites of an
+Apple kernel. ONE fused multiply-add at one site in one loop is the kernel's inlined body (AGENTS.md part 6, a Metal
+kernel's inlined size: about 700 instructions).
 
-`fast`: nothing here reads the numeric mode; a `fast` library runs this computation with core/d64_words.mojo's pins
-relaxing as they do for every identical float64 body. There is no fast-only branch.
-
-WHAT THIS IS NOT. It is not a float64 form of the multi-layer perceptron: `operand_format` has no 'float64'. What stops
-it is stated in ~/mojolearn-evidence/w970/FORMATS.md: the fit's loss block, optimizer, followers, softmax and column
-means are float32 launches of the sequence executor, whose buffers and whose parameter, gradient and fitted blocks are
-float32 words; a binary64 fit is every one of those operations and blocks again in 64-bit words, not a step form."""
+`fast`: nothing here reads the numeric mode; a `fast` library runs this computation. There is no fast-only branch."""
 # PROVENANCE: ~/mojolearn-evidence/w970/PROVENANCE.md. IEEE Std 754-2019: 3.4 (binary64), 4.3.1 (roundTiesToEven), 5.4.1
-# (addition and multiplication are correctly rounded). The words and their soft arithmetic are core/d64_words.mojo and
+# (fusedMultiplyAdd is correctly rounded). The words and their soft arithmetic are core/d64_words.mojo and
 # core/soft_f64.mojo of this repository, called and not restated. No MAX source or MAX-licensed material was read.
-from core.d64_words import D64_ZERO, dadd, dcanon, dmul
+from core.d64_words import D64_ZERO, dcanon, dfma
 from gemm.contract import OP_NN, OP_NT, OP_TN
 
 #: a request's largest element count of an operand or of the product (a kernel counts in Int32)
@@ -68,11 +65,11 @@ def f64_strides(op: Int, m: Int, n: Int, k: Int) -> Tuple[Int, Int, Int, Int]:
 def f64_cell[oa: MutOrigin, ob: MutOrigin](
     a: MutPointer[UInt64, oa], b: MutPointer[UInt64, ob], a_row: Int, a_sp: Int, b_col: Int, b_sp: Int, k: Int
 ) -> UInt64:
-    """C[i, j] as a word: `a_row` = i * a_si, `b_col` = j * b_sj. The chain of the module note: one `dmul` and one
-    `dadd` a step, at one site each."""
+    """C[i, j] as a word: `a_row` = i * a_si, `b_col` = j * b_sj. The chain of the module note: one `dfma` a
+    step, at one site."""
     var acc = D64_ZERO
     for p in range(k):
-        acc = dadd(acc, dmul(a.unsafe_load(a_row + p * a_sp), b.unsafe_load(p * b_sp + b_col)))
+        acc = dfma(a.unsafe_load(a_row + p * a_sp), b.unsafe_load(p * b_sp + b_col), acc)
     return dcanon(acc)
 
 

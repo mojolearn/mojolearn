@@ -3,12 +3,12 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE BINARY64 MATRIX PRODUCT on the host column (lane w970, 2026-12-27; gemm/f64_cells.mojo has the definition).
 
-  the contract             product(a, b) == the chain of IEEE products and sums, in the order of the contracted index,
-                           computed HERE in software binary64 (core/soft_f64.mojo `sf64_mul`, `sf64_add`: integer
-                           arithmetic, the words a device without doubles computes): the host's native double unit
-                           gives the soft words, bit for bit, on shapes of every orientation and doubles whose
-                           products round and whose sums cancel
-  by hand                  1e16 + 1 + 1 in the chain's order is 1e16; a product is rounded before it is added
+  the contract             product(a, b) == the chain of IEEE fused multiply-adds, in the order of the contracted index,
+                           computed HERE in software binary64 (core/soft_f64.mojo `sf64_fma`: integer arithmetic, the
+                           words a device without doubles computes): the host's native double unit gives the soft words,
+                           bit for bit, on shapes of every orientation and doubles whose products do not fit a double
+                           and whose sums cancel
+  by hand                  1e16 + 1 + 1 in the chain's order is 1e16; a product is added exactly, one rounding a step
                            (core/schema/verify_lanes.d/linalg_w970.json has the working); subnormal doubles are kept
   the strides              `f64_strides` gives what the reduced formats' `operand_strides` gives, the float32 contract's
                            four cases
@@ -18,7 +18,7 @@ The device's words against these are checks/native_tests/operand_formats_gpu.moj
 from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.soft_f64 import SF64_NAN, SF64_ZERO, sf64_add, sf64_is_nan, sf64_mul
+from core.soft_f64 import SF64_NAN, SF64_ZERO, sf64_fma, sf64_is_nan
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from gemm.f64_cells import f64_strides
 from gemm.operand_cells import operand_strides
@@ -61,7 +61,7 @@ def _soft_chain(a: List[Float64], b: List[Float64], m: Int, n: Int, k: Int, op: 
             for p in range(k):
                 var left = a[p * m + i] if op == OP_TN else a[i * k + p]
                 var right = b[j * k + p] if op == OP_NT else b[p * n + j]
-                acc = sf64_add(acc, sf64_mul(bitcast[DType.uint64](left), bitcast[DType.uint64](right)))
+                acc = sf64_fma(bitcast[DType.uint64](left), bitcast[DType.uint64](right), acc)
             out[i * n + j] = SF64_NAN if sf64_is_nan(acc) else acc
     return out^
 
@@ -92,16 +92,17 @@ def test_by_hand() raises:
     var ones: List[Float64] = [1.0, 1.0, 1.0]
     var chain = _product(row, ones, 1, 1, 3, OP_NN)
     require(chain[0] == Float64(1e16), "1e16 + 1 + 1 in the chain's order is " + String(chain[0]) + ", by hand 1e16")
-    # a product is rounded before it is added: (1 + 2^-52)(1 + 2^-51) rounds to 1 + 3 * 2^-52, and -1 + that is
-    # 3 * 2^-52 (a fused sum would keep the 2^-103)
+    # a product is added exactly: (1 + 2^-52)(1 + 2^-51) = 1 + 3 * 2^-52 + 2^-103, and -1 + that is 3 * 2^-52 + 2^-103,
+    # a double (its last place is 2^-103): the word after 3 * 2^-52 = 0x3CC8000000000000 (a product rounded first loses
+    # the 2^-103)
     var next_one = bitcast[DType.float64](UInt64(0x3FF0000000000001))
     var next_two = bitcast[DType.float64](UInt64(0x3FF0000000000002))
     var left: List[Float64] = [-1.0, next_one]
     var right: List[Float64] = [1.0, next_two]
-    var unfused = _product(left, right, 1, 1, 2, OP_NN)
-    require(bitcast[DType.uint64](unfused[0]) == UInt64(0x3CC8000000000000),
-            "-1 + (1 + 2^-52)(1 + 2^-51) is the word " + String(bitcast[DType.uint64](unfused[0]))
-            + ", by hand 3 * 2^-52 = 0x3CC8000000000000")
+    var fused = _product(left, right, 1, 1, 2, OP_NN)
+    require(bitcast[DType.uint64](fused[0]) == UInt64(0x3CC8000000000001),
+            "-1 + (1 + 2^-52)(1 + 2^-51) is the word " + String(bitcast[DType.uint64](fused[0]))
+            + ", by hand 3 * 2^-52 + 2^-103 = 0x3CC8000000000001")
     # subnormals are kept: 2^-1040 * 2^-30 = 2^-1070, a subnormal double (word 2^(1074 - 1070) = 16); twice is 2^-1069
     var tiny: List[Float64] = [bitcast[DType.float64](UInt64(0x0000000400000000)),
                                bitcast[DType.float64](UInt64(0x0000000400000000))]
