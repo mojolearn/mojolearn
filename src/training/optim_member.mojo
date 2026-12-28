@@ -199,6 +199,7 @@ from core.member_dtypes import member_dtype_bytes, member_dtype_name  # lane w60
 # lane w1065: float16 and bfloat16 parameters
 from core.member_dtypes import MEMBER_F16, MEMBER_BF16
 from sequence.half_optim import HalfOptim, half_optim_open, half_optim_step, half_optim_down, half_words, words_of_half
+from sequence.half_adafactor import half_adafactor_open, half_adafactor_step, half_adafactor_down
 from sequence.ops import OPT_SGD, OPT_ADAM, OPT_ADAMW, OPT_ADAM_AMSGRAD, OPT_ADAMW_AMSGRAD
 # lane w600a: the copies a Sequential's parameters() handed out, refused at an array bind (a leaf)
 from sequence.param_copy_registry import param_copy_key_start, param_copy_key_add, param_copy_seen
@@ -316,6 +317,8 @@ comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _VP = MutPointer[SchemaValue, MutUntrackedOrigin]
 comptime _RESULTS = MutPointer[List[ResultArray], MutUntrackedOrigin]
 comptime _ARRAY_INOUT = 512
+#: Adafactor's eps[0] None: the float32 machine epsilon (a float16 or bfloat16 parameter's step reads its own dtype's)
+comptime _F32_EPS = 1.1920928955078125e-7
 
 # the sequence door's class codes (bindings/sequence_optimizer_native_door.mojo `seq_class`): RMSprop 0, Adagrad 1,
 # Lion 2, Adamax 3, NAdam 4, Adafactor 5, LAMB 6
@@ -974,15 +977,39 @@ def _half_state(slot: _SlotPtr, gi: Int, swapped: Bool) -> List[Int]:
             at.append(Int(g.vmax.unsafe_ptr()))
         return at^
     ref s = slot[].slots
+    if slot[].kind == OPTIM_ADAFACTOR:
+        # two a tensor: the rows' factor (a vector's variance), the columns' (0: none)
+        var factors = List[Int](capacity=len(s))
+        for i in range(len(s)):  # driver-loop: over the tensors' factors
+            factors.append(Int(s[i].unsafe_ptr()) if len(s[i]) > 0 else 0)
+        return factors^
     var three: List[Int] = [Int(s[2 if swapped else 0].unsafe_ptr()), Int(s[1].unsafe_ptr()),
                             Int(s[0 if swapped else 2].unsafe_ptr())]
     return three^
+
+
+def _half_factor_shapes(slot: _SlotPtr, mut rows: List[Int], mut columns: List[Int]):
+    """Each of the group's tensors' shape words of Adafactor (sequence/adafactor.mojo af_shape_words)."""
+    var at = 0
+    for i in range(len(slot[].ranks)):  # driver-loop: over the group's tensors (their shapes)
+        var words = af_shape_words(slot[].shapes, at, slot[].ranks[i])
+        rows.append(words[0])
+        columns.append(words[1])
+        at += slot[].ranks[i]
 
 
 def _half_down(slot: _SlotPtr, gi: Int, settle: Bool) raises:
     """Group `gi`'s state from its arena into the host words, before they are read, or (`settle`) before they are
     replaced: the next step then puts them back. Nothing for float32 parameters: one length test."""
     if gi >= len(slot[].half):
+        return
+    if slot[].kind == OPTIM_ADAFACTOR:
+        var rows = List[Int]()
+        var columns = List[Int]()
+        _half_factor_shapes(slot, rows, columns)
+        half_adafactor_down(slot[].half[gi], _half_state(slot, gi, False), rows, columns)
+        if settle:
+            slot[].half[gi].resident = False
         return
     half_optim_down(slot[].half[gi], _half_state(slot, gi, slot[].half[gi].swapped))
     if settle:
@@ -1021,7 +1048,13 @@ def _half_arrays(slot: _SlotPtr, arr: _Arrays, gi: Int, first: Int, sizes: List[
         h.now.append(arr.code(i))
     if not h.laid_out() or h.swapped != swapped:
         _half_down(slot, gi, True)
-        half_optim_open(slot[].half[gi], sizes, ranges)
+        if slot[].kind == OPTIM_ADAFACTOR:
+            var rows = List[Int]()
+            var columns = List[Int]()
+            _half_factor_shapes(slot, rows, columns)
+            half_adafactor_open(slot[].half[gi], sizes, columns)
+        else:
+            half_optim_open(slot[].half[gi], sizes, ranges)
         slot[].half[gi].swapped = swapped
 
 
@@ -1084,9 +1117,24 @@ def _half_step_seq(slot: _SlotPtr, arr: _Arrays, first: Int, J: Int) raises:
     """One sequence group's `_half_step`: its step words in `_Run`'s meaning (f1, f2, eps, weight_decay, then RMSprop's
     momentum or NAdam's momentum_decay), the step count and NAdam's product of mu kept where the float32 step keeps
     them."""
+    var t = Int(slot[].words[0]) + 1
+    if slot[].kind == OPTIM_ADAFACTOR:
+        for i in range(len(slot[].ranks)):  # driver-loop: over the group's tensors (the float32 step's rank rule)
+            if arr.rank(first + i) != slot[].ranks[i]:
+                raise Error("ValueError: Adafactor parameter rank changed")
+        _half_arrays(slot, arr, 0, first, slot[].sizes, J, 3, False)
+        var rows = List[Int]()
+        var columns = List[Int]()
+        _half_factor_shapes(slot, rows, columns)
+        # fp: [beta2_decay, eps[0], eps[1], d, weight_decay]; the float32 epsilon stands for torch's None
+        half_adafactor_step(slot[].half[0], slot[].lr, slot[].fp[0], slot[].fp[1], slot[].fp[1] == _F32_EPS,
+                            slot[].fp[2], slot[].fp[3], slot[].fp[4], slot[].flags != 0, t, rows, columns,
+                            _half_state(slot, 0, False))
+        slot[].words[0] = Int64(t)
+        slot[].words[1] = Int64(t)
+        return
     var swapped = slot[].kind == OPTIM_RMSPROP and (slot[].flags & 1) != 0
     _half_arrays(slot, arr, 0, first, slot[].sizes, J, 3, swapped)
-    var t = Int(slot[].words[0]) + 1
     half_optim_step(slot[].half[0], slot[].seq_kind, slot[].lr, slot[].fp[0], slot[].fp[1], slot[].fp[2], slot[].fp[3],
                     slot[].fp[4], slot[].flags, _seq_maximizes(slot), t, List[Int32](), _half_state(slot, 0, swapped))
     slot[].words[0] = Int64(t)
@@ -1115,8 +1163,9 @@ def _half_ok(arr: _Arrays, i: Int) -> Bool:
 
 @always_inline
 def _half_kind(kind: Int) -> Bool:
-    """The optimizers that step float16 and bfloat16 parameters: every one whose step is elementwise."""
-    return kind != OPTIM_ADAFACTOR and kind != OPTIM_LAMB
+    """The optimizers that step float16 and bfloat16 parameters: PyTorch's (LAMB is not one: its parameters are
+    float32)."""
+    return kind != OPTIM_LAMB
 
 
 @always_inline
@@ -1466,7 +1515,7 @@ def _new(call: _CallPtr) raises:
         var decay = w.word(7, 0.0)
         if beta2_decay > 0 or d < 1 or slot.lr < 0 or decay < 0:
             raise Error("ValueError: Adafactor requires beta2_decay <= 0, d >= 1 and nonnegative lr/weight_decay")
-        var eps0 = w.word(3, 0.0) if w.word(4, 0.0) != 0.0 else 1.1920928955078125e-7
+        var eps0 = w.word(3, 0.0) if w.word(4, 0.0) != 0.0 else _F32_EPS
         # fp: [beta2_decay, eps0, eps1, d, weight_decay] (seq_step's Adafactor floats after lr)
         slot.fp = [beta2_decay, eps0, w.word(5, 1e-3), d, decay]
         slot.flags = 1 if w.word(8, 0.0) != 0.0 else 0
@@ -1771,7 +1820,7 @@ def _seq_key(slot: _SlotPtr, key: String, v: SchemaValue, where: String) raises:
         if key == "eps":
             if len(v.numbers) != 2:
                 raise Error("ValueError: " + where + ": Adafactor's eps is a pair (eps1, eps2)")
-            slot[].fp[1] = v.numbers[0] if v.numbers[0] == v.numbers[0] else 1.1920928955078125e-7
+            slot[].fp[1] = v.numbers[0] if v.numbers[0] == v.numbers[0] else _F32_EPS
             slot[].fp[2] = v.numbers[1]
             return
         var w = 0 if key == "beta2_decay" else (3 if key == "d" else (4 if key == "weight_decay" else -1))
@@ -2382,6 +2431,16 @@ def _upload_moments(slot: _SlotPtr, gi: Int, m: Int, v: Int) raises:
     _ = _table(_opt_table(), slot, OPT_NATIVE_UPLOAD)
 
 
+def _put_half(call: _CallPtr, name: String, code: Int, src: Int, shape: List[Int]):
+    """Lane w1065: a state buffer's float32 words as a field of the dtype `code` (float16 or bfloat16) and this shape."""
+    var n = 1
+    for k in range(len(shape)):  # small-loop(the buffer's axes: at most 8)
+        n *= shape[k]
+    var data = List[UInt8](length=2 * n, fill=0)
+    half_words(code, src, Int(data.unsafe_ptr()), n)
+    _put(call, result_shaped(name.copy(), code, shape, data^))
+
+
 def _put_f32_shaped(call: _CallPtr, name: String, src: Int, shape: List[Int]):
     """Lane w655 (task O): one parameter's state buffer as a float32 field of the parameter's own shape (torch's
     state tensors have their parameter's shape), one copy of its floats. Once per buffer per state_dict."""
@@ -2404,12 +2463,7 @@ def _put_state_buffer(model: _SlotPtr, call: _CallPtr, name: String, src: Int, t
     ref live = model[].live
     if tensor < len(model[].codes) and model[].codes[tensor] != MEMBER_F32:
         # lane w1065: torch's buffer is `zeros_like(param)`, in the parameter's dtype
-        var n = 1
-        for k in range(len(shape)):  # small-loop(the parameter's axes: at most 8)
-            n *= shape[k]
-        var data = List[UInt8](length=2 * n, fill=0)
-        half_words(model[].codes[tensor], src, Int(data.unsafe_ptr()), n)
-        _put(call, result_shaped(name.copy(), model[].codes[tensor], shape, data^))
+        _put_half(call, name, model[].codes[tensor], src, shape)
         return
     if live.handle == 0 or not module_live_relaid(live, tensor):
         _put_f32_shaped(call, name, src, shape)
@@ -3114,7 +3168,13 @@ def _adafactor_state_group(model: _SlotPtr, slot: _SlotPtr, call: _CallPtr, gi: 
         var names = _adafactor_names(model, slot, i, base + i)
         for k in range(len(names)):  # small-loop(one parameter's one or two factors)
             ref s = slot[].slots[2 * i + k]
-            _put_f32s(call, "state." + String(base + i) + "." + names[k], Int(s.unsafe_ptr()), len(s))
+            if base + i < len(model[].codes) and model[].codes[base + i] != MEMBER_F32:
+                # lane w1065: torch's factors are `grad.new_zeros`, in the parameter's dtype
+                var extents: List[Int] = [len(s)]
+                _put_half(call, "state." + String(base + i) + "." + names[k], model[].codes[base + i],
+                          Int(s.unsafe_ptr()), extents)
+            else:
+                _put_f32s(call, "state." + String(base + i) + "." + names[k], Int(s.unsafe_ptr()), len(s))
     _seq_group_options(slot, call, "param_groups." + String(gi) + ".", base, nesting)
     return t >= 1
 
@@ -3493,6 +3553,7 @@ def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
     for gi in range(G):  # driver-loop: over parameter groups (each taken)
         var gs = _seq_group(slot, gi)
         if slot[].kind == OPTIM_ADAFACTOR:
+            _half_down(gs, 0, True)  # lane w1065: the host words are the newest from here
             _adafactor_load_apply(gs, lrs[gi], options[gi], saved[gi], steps[gi])
         else:
             _seq_load_apply(gs, lrs[gi], options[gi], saved[gi], steps[gi])
@@ -3816,6 +3877,7 @@ def _set_state(slot: _SlotPtr, call: _CallPtr) raises:
         # by the names `state` answers (`_seq_state_items`): "<i>.row_var" / "<i>.col_var" for a matrix parameter,
         # "<i>.variance" for a vector, each cast once to float32 into its slot; a missing or mis-sized one refused in
         # the old words. Words 4 / 5 / 6 as the slots below. Once per assignment, over the parameter tensors
+        _half_down(slot, 0, True)  # lane w1065: the host words are the newest from here
         for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (once per assignment)
             var names = _adafactor_names(slot, slot, i, i)
             for k in range(len(names)):  # small-loop(one parameter's one or two factors)

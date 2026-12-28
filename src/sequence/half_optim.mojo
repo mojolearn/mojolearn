@@ -83,9 +83,6 @@ struct HalfOptim(Defaultable, Movable):
         self.g_addr = List[Int]()
         self.now = List[Int]()
 
-    def total(self) -> Int:
-        return self.offsets[len(self.offsets) - 1]
-
     def laid_out(self) -> Bool:
         """The arena is this step's: the same tensors in the same dtypes."""
         if len(self.run) == 0 or len(self.codes) != len(self.now):
@@ -125,37 +122,50 @@ def half_optim_open(mut h: HalfOptim, sizes: List[Int], ranges: Int) raises:
     h.mu_t = -1
 
 
+def half_queue_up(mut h: HalfOptim, code: Int, src: Int, first: Int, at: Int, n: Int) raises:
+    """n of the host's float32 words at `src` into the arena's dtype `code` at byte `at`: a copy into the two transfer
+    ranges (the parameters' and the gradients', together at least 4 bytes an element) at element `first`, and one
+    conversion launch. Queued."""
+    h.run[0].put(4 * first, src, 4 * n)
+    var a = WArgs()
+    a.p0 = _bp(h.run[0].at(0))
+    a.p1 = _bp(h.run[0].at(at))
+    a.i0 = CAST_KIND_FLOAT
+    a.i1 = 4
+    a.i2 = 1
+    a.i3 = 4 * first
+    a.i4 = 4
+    _narrow[_WS_DEV](h.run[0], code, a, n)
+
+
+def half_queue_down(mut h: HalfOptim, code: Int, at: Int, first: Int, n: Int, dst: Int) raises:
+    """`half_queue_up` the other way: n elements of dtype `code` at byte `at` as float32 words at `dst`, exact. Queued."""
+    var a = WArgs()
+    a.p0 = _bp(h.run[0].at(at))
+    a.p1 = _bp(h.run[0].at(4 * first))
+    a.i0 = CAST_KIND_BFLOAT if code == MEMBER_BF16 else CAST_KIND_FLOAT
+    a.i1 = half_item(code)
+    a.i2 = 1
+    a.i4 = a.i1
+    h.run[0].launch[DType.float32, _A, W_CAST_IN](a, n)
+    h.run[0].get_queued(dst, 4 * first, 4 * n)
+
+
 def _state_words(mut h: HalfOptim, state: List[Int], up: Bool) raises:
-    """The state buffers between the arena and the host's float32 words at `state` (0: not kept), through the two
-    transfer ranges (together at least 4 bytes an element); one conversion launch a piece. Waited for by the caller."""
-    var n = h.total()
+    """The state buffers between the arena and the host's float32 words at `state` (0: not kept), a copy and a conversion
+    a piece. The copies out are waited for here, those in by the caller."""
     for k in range(h.ranges):  # small-loop(at most three state buffers)
         if state[k] == 0:
             continue
-        var base = (_STATE + k) * h.span
-        if up:
-            h.run[0].put(0, state[k], 4 * n)
         for q in range(len(h.pieces)):  # driver-loop: over the group's pieces
             var piece = h.pieces[q]
-            var a = WArgs()
-            a.i2 = 1
+            var at = (_STATE + k) * h.span + piece.at
             if up:
-                a.p0 = _bp(h.run[0].at(0))
-                a.p1 = _bp(h.run[0].at(base + piece.at))
-                a.i0 = CAST_KIND_FLOAT
-                a.i1 = 4
-                a.i3 = 4 * piece.first
-                a.i4 = 4
-                _narrow[_WS_DEV](h.run[0], piece.code, a, piece.count)
+                half_queue_up(h, piece.code, state[k] + 4 * piece.first, piece.first, at, piece.count)
             else:
-                a.p0 = _bp(h.run[0].at(base + piece.at))
-                a.p1 = _bp(h.run[0].at(4 * piece.first))
-                a.i0 = CAST_KIND_BFLOAT if piece.code == MEMBER_BF16 else CAST_KIND_FLOAT
-                a.i1 = half_item(piece.code)
-                a.i4 = a.i1
-                h.run[0].launch[DType.float32, _A, W_CAST_IN](a, piece.count)
-        if not up:
-            h.run[0].get(state[k], 0, 4 * n)
+                half_queue_down(h, piece.code, at, piece.first, piece.count, state[k] + 4 * piece.first)
+    if not up:
+        h.run[0].wait()
 
 
 def _narrow[DEV: Bool](mut rt: WideRun[DEV], code: Int, a: WArgs, n: Int) raises:

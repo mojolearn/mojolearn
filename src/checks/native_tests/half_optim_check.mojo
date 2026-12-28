@@ -15,6 +15,7 @@ Fault arms: sequence/sabotage/w1065_half_kept_wide.patch (rmsprop), w1065_half_s
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.member_dtypes import MEMBER_F32, MEMBER_F16, MEMBER_BF16
+from sequence.half_adafactor import half_adafactor_open, half_adafactor_step, half_adafactor_down
 from sequence.half_optim import HalfOptim, half_optim_open, half_optim_step, half_optim_down
 from sequence.ops import OPT_SGD, OPT_RMSPROP
 
@@ -86,8 +87,52 @@ def test_rmsprop_rounds_each_operation() raises:
     _ = len(b) + len(g) + len(s)
 
 
+def test_adafactor() raises:
+    # one group: a bfloat16 2 x 2 matrix, a float16 vector of one value and a float32 one, lr 0.25, eps (None, 1e-3), d 1.
+    # Step 1: t^-0.8 = 1, so every factor is this gradient's; rho = min(0.25, 1).
+    # THE MATRIX, ones with the identity as gradient: ||p|| / 2 = 1, alpha 0.25; the rows' and columns' factors are 1 / 2,
+    # their mean 1 / 2, the estimate 0.25 / 0.5 = 0.5; its rsqrt 1.4142136 is 181 / 128 in bfloat16; the update's norm
+    # sqrt(2 (181 / 128)^2) = 1.99979 is 2 there, over 2 no clip; 1 - 0.25 x 181 / 128 = 165.5 / 256, a tie to the even
+    # 166 / 256 (0x3F26). Off the diagonal the update is 0.
+    # FLOAT16: 1 with the gradient 2^-14: its square 2^-28 is 0 in float16, the floor eps^2 = 2^-20, the update 2^10 2^-14 =
+    # 1 / 16, 1 - 1 / 64 (0x3BE0). FLOAT32: 1 with the gradient 2: the variance 4, the update 1, 0.75.
+    # Step 2 of the float32 value: its RMS 0.75 x 0.25, the variance still 4: 0.75 - 0.1875 = 0.5625.
+    var b: List[UInt16] = [0x3F80, 0x3F80, 0x3F80, 0x3F80]
+    var gb: List[UInt16] = [0x3F80, 0, 0, 0x3F80]
+    var f: List[UInt16] = [0x3C00]
+    var gf: List[UInt16] = [0x0400]
+    var w: List[Float32] = [1.0]
+    var gw: List[Float32] = [2.0]
+    var h = HalfOptim()
+    h.p_addr = [Int(b.unsafe_ptr()), Int(f.unsafe_ptr()), Int(w.unsafe_ptr())]
+    h.g_addr = [Int(gb.unsafe_ptr()), Int(gf.unsafe_ptr()), Int(gw.unsafe_ptr())]
+    h.now = [MEMBER_BF16, MEMBER_F16, MEMBER_F32]
+    var sizes: List[Int] = [4, 1, 1]
+    var rows: List[Int] = [2, 1, 1]
+    var columns: List[Int] = [2, 0, 0]
+    half_adafactor_open(h, sizes, columns)
+    var s = List[Float32](length=6, fill=Float32(0))  # the matrix's rows and columns, then the two variances
+    var at = Int(s.unsafe_ptr())
+    var state: List[Int] = [at, at + 8, at + 16, 0, at + 20, 0]
+    half_adafactor_step(h, 0.25, -0.8, 1.1920928955078125e-7, True, 1e-3, 1.0, 0.0, False, 1, rows, columns, state)
+    require(b[0] == 0x3F26 and b[3] == 0x3F26, "adafactor's bfloat16 diagonal " + String(b[0]) + " " + String(b[3]))
+    require(b[1] == 0x3F80 and b[2] == 0x3F80, "adafactor moved a value whose gradient is 0")
+    require(f[0] == 0x3BE0, "adafactor's float16 value " + String(f[0]))
+    require(w[0] == Float32(0.75), "adafactor's float32 value " + String(w[0]))
+    half_adafactor_down(h, state, rows, columns)
+    for i in range(4):  # small-loop(the matrix's four factor words)
+        require(s[i] == Float32(0.5), "adafactor's factor " + String(i) + ": " + String(s[i]))
+    require(s[4] == Float32(0) and s[5] == Float32(4), "adafactor's variances " + String(s[4]) + " " + String(s[5]))
+    half_adafactor_step(h, 0.25, -0.8, 1.1920928955078125e-7, True, 1e-3, 1.0, 0.0, False, 2, rows, columns, state)
+    require(w[0] == Float32(0.5625), "adafactor's second float32 step " + String(w[0]))
+    half_adafactor_down(h, state, rows, columns)
+    require(s[5] == Float32(4), "adafactor's variance was lost between two steps: " + String(s[5]))
+    _ = len(b) + len(gb) + len(f) + len(gf) + len(w) + len(gw) + len(s)
+
+
 def main() raises:
     var suite = TestSuite()
+    suite.test[test_adafactor]()
     suite.test[test_sgd]()
     suite.test[test_sgd_maximize]()
     suite.test[test_sgd_momentum]()

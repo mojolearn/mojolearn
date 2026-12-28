@@ -684,8 +684,12 @@ def _expm1[A: DType](x: Scalar[A]) -> Scalar[A]:
 
 @always_inline
 def _lds[S: DType, A: DType](p: BP, i: Int) -> Scalar[A]:
+    # a bfloat16 or float32 word can be a float32 subnormal: flushed as it is read (sequence/ops.mojo `ld`'s rule), since a
+    # GPU's product flushes its inputs and a CPU's does not. A float16 subnormal is a normal float32
     comptime if S == DType.bfloat16:
-        return rebind[Scalar[A]](_bf16_f32(p.unsafe_bitcast[UInt16]().unsafe_load(i)))
+        return _fz[A](rebind[Scalar[A]](_bf16_f32(p.unsafe_bitcast[UInt16]().unsafe_load(i))))
+    elif S == DType.float32:
+        return _fz[A](p.unsafe_bitcast[Scalar[S]]().unsafe_load(i).cast[A]())
     else:
         return p.unsafe_bitcast[Scalar[S]]().unsafe_load(i).cast[A]()
 
