@@ -4,6 +4,24 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### What the scikit-learn boosting classes take at the fit
+
+- **`GradientBoostingClassifier(loss='exponential')`**, AdaBoost's loss for two classes: `predict_proba` is the
+  sigmoid of twice `decision_function`. **`GradientBoostingRegressor(loss='huber')`**, its threshold the
+  `alpha`-quantile of the absolute residuals taken again at every stage (with `subsample=1.0`).
+  **`HistGradientBoostingRegressor(loss='gamma')`**, the gamma deviance under the log link, and
+  `loss='quantile'` at the levels 0 and 1.
+- **`min_samples_split` and `min_samples_leaf` as fractions of the rows** in the GradientBoosting pair;
+  `n_iter_no_change` of any size; `interaction_cst='pairwise'` and `'no_interactions'` and
+  `class_weight='balanced'` in the HistGradientBoosting pair.
+- **A multiclass boosting classifier's raw scores start centred over the classes**, as scikit-learn's:
+  `decision_function`, `staged_decision_function` and `init_` hold the log of each class's share less the mean of
+  those logs where the last class's score was fixed at zero. The probabilities and the predicted classes are the
+  same.
+- `score` of `HistGradientBoostingRegressor(loss='poisson')` is R^2 of `predict`, the exponential of the raw score.
+- A `max_depth` above 16 and a `max_leaf_nodes` above 65536 are refused in the scikit-learn classes' own words;
+  `score_function='SolarL2'`, `'LOOL2'` and `'SatL2'` and `subgroup_id` in one sentence each.
+
 ### Optimizers, schedules, graph layers and imported programs that keep what they are given
 
 - **`cached=True` of `GCNConv` and `SAGEConv` keeps the first forward's graph** for every later forward, whatever edge
