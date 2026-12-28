@@ -1,0 +1,12 @@
+diff --git a/sequence/mlp.mojo b/sequence/mlp.mojo
+--- a/sequence/mlp.mojo
++++ b/sequence/mlp.mojo
+@@ -879,7 +879,7 @@
+ @always_inline
+ def op_mlp_l2_over(t: Int, a: Args):
+     """p0[t] += (alpha / S) p1[t]: a weighted batch's L2 gradient term of one layer's weights; f0 alpha, p2 the word S."""
+-    st(a.p0, t, fma3(div(a.f0, ld(a.p2, 0)), ld(a.p1, t), ld(a.p0, t)))
++    st(a.p0, t, ld(a.p0, t))  # SABOTAGE w987-l2-over-sum-dropped: a weighted fit's gradient has no L2 term, both columns
+
+
+ @always_inline

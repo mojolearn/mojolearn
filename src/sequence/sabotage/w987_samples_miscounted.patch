@@ -1,0 +1,12 @@
+diff --git a/sequence/mlp_fit.mojo b/sequence/mlp_fit.mojo
+--- a/sequence/mlp_fit.mojo
++++ b/sequence/mlp_fit.mojo
+@@ -1720,7 +1720,7 @@
+             if weighted and loss != loss:
+                 refuse_zero_sums(ex, step, wsums, n_batches)
+         n_iter = it + 1
+-        t_samples += N
++        t_samples += 1  # SABOTAGE w987-samples-miscounted: an epoch counts as one sample, every form, both columns
+         comptime if EARLY:
+             # early stopping (lane w698): the held-out score, scikit-learn's `_update_no_improvement_count`
+             var score: Float64
