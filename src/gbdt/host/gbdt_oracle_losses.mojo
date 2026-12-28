@@ -91,6 +91,8 @@ from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from gbdt.targets.pointwise_bodies import (
     BODY_OBJ_CROSSENTROPY,
     BODY_OBJ_EXPECTILE,
+    BODY_OBJ_EXPONENTIAL,
+    BODY_OBJ_GAMMA,
     BODY_OBJ_HUBER,
     BODY_OBJ_LOGLINQUANTILE,
     BODY_OBJ_LOGLOSS,
@@ -235,6 +237,9 @@ comptime GBDT_OBJ_LQ = BODY_OBJ_LQ
 comptime GBDT_OBJ_EXPECTILE = BODY_OBJ_EXPECTILE
 comptime GBDT_OBJ_TWEEDIE = BODY_OBJ_TWEEDIE
 comptime GBDT_OBJ_HUBER = BODY_OBJ_HUBER
+#: (lane w1049) scikit-learn's gamma deviance and exponential loss, the device's OBJECTIVE_GAMMA / OBJECTIVE_EXPONENTIAL
+comptime GBDT_OBJ_GAMMA = BODY_OBJ_GAMMA
+comptime GBDT_OBJ_EXPONENTIAL = BODY_OBJ_EXPONENTIAL
 #: `OBJECTIVE_QUERY_RMSE` (`pointwise_targets.mojo`), the querywise target of
 #: `gbdt/host/gbdt_oracle_query.mojo`
 comptime GBDT_OBJ_QUERY_RMSE = 14
@@ -306,6 +311,10 @@ def _weighted_der(objective: Int, t: Float32, p: Float32, alpha: Float32, weight
         return weighted_der[BODY_OBJ_TWEEDIE](t, p, alpha, weight)
     elif objective == GBDT_OBJ_HUBER:
         return weighted_der[BODY_OBJ_HUBER](t, p, alpha, weight)
+    elif objective == GBDT_OBJ_GAMMA:
+        return weighted_der[BODY_OBJ_GAMMA](t, p, alpha, weight)
+    elif objective == GBDT_OBJ_EXPONENTIAL:
+        return weighted_der[BODY_OBJ_EXPONENTIAL](t, p, alpha, weight)
     return Float32(0.0)
 
 
@@ -331,6 +340,10 @@ def _weighted_der2(objective: Int, t: Float32, p: Float32, alpha: Float32, weigh
         return weighted_der2[BODY_OBJ_TWEEDIE](t, p, alpha, weight)
     elif objective == GBDT_OBJ_HUBER:
         return weighted_der2[BODY_OBJ_HUBER](t, p, alpha, weight)
+    elif objective == GBDT_OBJ_GAMMA:
+        return weighted_der2[BODY_OBJ_GAMMA](t, p, alpha, weight)
+    elif objective == GBDT_OBJ_EXPONENTIAL:
+        return weighted_der2[BODY_OBJ_EXPONENTIAL](t, p, alpha, weight)
     return Float32(0.0)
 
 
@@ -356,6 +369,10 @@ def _weighted_score(objective: Int, t: Float32, p: Float32, alpha: Float32, weig
         return weighted_score[BODY_OBJ_TWEEDIE](t, p, alpha, weight)
     elif objective == GBDT_OBJ_HUBER:
         return weighted_score[BODY_OBJ_HUBER](t, p, alpha, weight)
+    elif objective == GBDT_OBJ_GAMMA:
+        return weighted_score[BODY_OBJ_GAMMA](t, p, alpha, weight)
+    elif objective == GBDT_OBJ_EXPONENTIAL:
+        return weighted_score[BODY_OBJ_EXPONENTIAL](t, p, alpha, weight)
     return Float32(0.0)
 
 

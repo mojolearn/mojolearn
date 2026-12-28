@@ -406,6 +406,13 @@ def _losses() -> List[String]:
     return t^
 
 
+def _sk_only_loss(loss: SchemaValue) -> Bool:
+    """(lane w1049) The learner's losses only the scikit-learn classes reach: HistGradientBoostingRegressor's gamma
+    deviance and GradientBoostingClassifier's exponential loss (gbdt/targets/pointwise_bodies.mojo). GradientBoosting's
+    own `loss` list, CatBoost's, does not hold them (`_losses`)."""
+    return _is(loss, "Gamma") or _is(loss, "Exponential")
+
+
 def _multi_output_losses() -> List[String]:
     var t: List[String] = ["MultiClass", "MultiClassOneVsAll"]
     return t^
@@ -738,12 +745,8 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
             raise Error(_sk_text(e, "loss", "a str among {'absolute_error', 'huber', 'quantile', 'squared_error'}",
                 loss))
     else:
-        if _is(loss, "gamma"):
-            raise Error("NotImplementedError: loss='gamma' is not implemented: the boosting kernels have no gamma "
-                + "deviance (their Tweedie loss takes a variance power below 2). Use loss='poisson', or "
-                + "GradientBoosting(loss='Tweedie', loss_variance_power=...).")
         if not (_is(loss, "squared_error") or _is(loss, "absolute_error") or _is(loss, "quantile")
-                or _is(loss, "poisson")):
+                or _is(loss, "poisson") or _is(loss, "gamma")):
             raise Error(_sk_text(e, "loss",
                 "a str among {'absolute_error', 'gamma', 'poisson', 'quantile', 'squared_error'}", loss))
         if _is(loss, "quantile"):
@@ -846,6 +849,12 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
         v[_LOSS_ALPHA] = _float_value(_float_or(level, 0.9 if family == _SK_GB else 0.5))
     elif family == _SK_HGB and _is(loss, "poisson"):
         v[_LOSS] = _text("Poisson")  # the log link, as scikit-learn's HalfPoissonLoss
+        v[_METHOD] = _text("Newton")
+        v[_ITERS] = _int_value(1)
+    elif family == _SK_HGB and _is(loss, "gamma"):
+        # (lane w1049) the half gamma deviance under the log link, scikit-learn's HalfGammaLoss
+        # (gbdt/targets/pointwise_bodies.mojo BODY_OBJ_GAMMA): one Newton step a leaf, predict the exponential
+        v[_LOSS] = _text("Gamma")
         v[_METHOD] = _text("Newton")
         v[_ITERS] = _int_value(1)
     else:
@@ -1257,11 +1266,13 @@ def _loss_parameters_read(v: List[SchemaValue]) raises:
             raise Error("ValueError: mojolearn: " + names[counts[i]] + " must be >= 0 when given, got " + _str(value))
 
 
-def gbdt_store(v: List[SchemaValue]) raises:
+def gbdt_store(v: List[SchemaValue], sk: Bool = False) raises:
     """The constructor's refusals R1-R36 over the learner's values, in DOOR:1839 `_gbdt_store`'s order and words
-    (afam1-c-gbdt-rules.md). Stores nothing: the values are the named state's own."""
+    (afam1-c-gbdt-rules.md). Stores nothing: the values are the named state's own. `sk`: the values are one of the
+    four scikit-learn classes' (`_sk_learner`), whose two own losses (`_sk_only_loss`) pass R1 and R18."""
     ref loss = v[_LOSS]
-    if not _in(loss, _losses()):
+    var sk_loss = sk and _sk_only_loss(loss)
+    if not sk_loss and not _in(loss, _losses()):
         raise Error("ValueError: mojolearn: loss must be one of " + _LOSSES_REPR + ", got " + _repr(loss))  # R1 :1855
     var catboost = String("")
     var ours = -1
@@ -1327,7 +1338,7 @@ def gbdt_store(v: List[SchemaValue]) raises:
             raise Error("ValueError: mojolearn: min_split_gain must be finite and nonnegative or None")
         if symmetric:
             raise Error("ValueError: mojolearn: min_split_gain is only supported for Depthwise and Lossguide")
-    if not symmetric and not _in(loss, _non_symmetric_losses()):  # R18 :1941
+    if not symmetric and not sk_loss and not _in(loss, _non_symmetric_losses()):  # R18 :1941
         if _is(loss, "QuerySoftMax"):
             raise Error("ValueError: QuerySoftMax requires grow_policy='SymmetricTree'")
         raise Error("NotImplementedError: mojolearn: Error: optimization scheme is not supported for "
@@ -1683,7 +1694,7 @@ def gbdt_learner_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mu
     else:
         v = _learner(e, finals)
     if validate:
-        gbdt_store(v)
+        gbdt_store(v, sk)
     var config = gbdt_learner_config(v)
     _put_words(words, e.kind, config)
     if sk:

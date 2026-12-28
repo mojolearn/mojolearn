@@ -43,6 +43,8 @@ from gbdt.targets.ranking_options import uses_grouped_rank_workspace
 from gbdt.targets.kernel.pointwise_targets import (
     OBJECTIVE_CROSSENTROPY,
     OBJECTIVE_EXPECTILE,
+    OBJECTIVE_EXPONENTIAL,
+    OBJECTIVE_GAMMA,
     OBJECTIVE_HUBER,
     OBJECTIVE_LOGLINQUANTILE,
     OBJECTIVE_LOGLOSS,
@@ -1467,6 +1469,14 @@ def get_estimation_method_defaults(
         method = LEAF_ESTIMATION_NEWTON
         newton = 20
         gradient = 20
+    elif f == OBJECTIVE_GAMMA or f == OBJECTIVE_EXPONENTIAL:
+        # (lane w1049) scikit-learn's two: one Newton step a leaf (HistGradientBoosting's leaf value of the gamma
+        # deviance; sklearn/ensemble/_gb.py `_update_terminal_regions` for the exponential loss), and no leaf
+        # regularization of the learner's own (the classes pass their l2)
+        l2 = Float32(0.0)
+        method = LEAF_ESTIMATION_NEWTON
+        newton = 1
+        gradient = 1
     else:
         raise Error(
             "no leaf-estimation default for loss '" + loss.name() + "'"

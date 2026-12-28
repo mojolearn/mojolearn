@@ -57,6 +57,8 @@ from gbdt.host.gbdt_oracle_losses import (
     GBDT_LEAF_SIMPLE,
     GBDT_OBJ_CROSSENTROPY,
     GBDT_OBJ_EXPECTILE,
+    GBDT_OBJ_EXPONENTIAL,
+    GBDT_OBJ_GAMMA,
     GBDT_OBJ_HUBER,
     GBDT_OBJ_LOGLINQUANTILE,
     GBDT_OBJ_LOGLOSS,
@@ -242,6 +244,10 @@ def _pointwise_objective(loss: String) -> Int:
         return GBDT_OBJ_TWEEDIE
     if loss == String("Huber"):
         return GBDT_OBJ_HUBER
+    if loss == String("Gamma"):
+        return GBDT_OBJ_GAMMA
+    if loss == String("Exponential"):
+        return GBDT_OBJ_EXPONENTIAL
     if loss == String("QueryRMSE"):
         return GBDT_OBJ_QUERY_RMSE
     if loss == String("PairLogit"):
@@ -612,6 +618,7 @@ def _gbdt_fit_pointwise_arm(
         or objective == GBDT_OBJ_CROSSENTROPY or objective == GBDT_OBJ_QUANTILE
         or objective == GBDT_OBJ_MAE or objective == GBDT_OBJ_MAPE
         or objective == GBDT_OBJ_POISSON  # lane w707b: the log of the mean
+        or objective == GBDT_OBJ_GAMMA or objective == GBDT_OBJ_EXPONENTIAL  # lane w1049: scikit-learn's starts
     )
     if boost_from_average == 1 and not bfa_listed:
         raise Error(
@@ -1167,6 +1174,7 @@ def _starting_approx(
     if boost_from_average == 1 and (
         pw_objective == -1 or pw_objective == GBDT_OBJ_CROSSENTROPY
         or pw_objective == GBDT_OBJ_POISSON
+        or pw_objective == GBDT_OBJ_GAMMA or pw_objective == GBDT_OBJ_EXPONENTIAL
     ):
         return calc_one_dimensional_optimum_const_approx(
             GBDT_OBJ_LOGLOSS if pw_objective == -1 else pw_objective,
@@ -1870,6 +1878,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             or pw_objective == GBDT_OBJ_CROSSENTROPY
             or loss == String("MultiClass")  # lane w707b: the classes' shares
             or pw_objective == GBDT_OBJ_POISSON  # and the log of the mean
+            or pw_objective == GBDT_OBJ_GAMMA or pw_objective == GBDT_OBJ_EXPONENTIAL  # lane w1049
         ):
             raise Error(
                 "You can use boost_from_average only for these loss"

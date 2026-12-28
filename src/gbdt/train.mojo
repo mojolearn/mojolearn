@@ -335,6 +335,8 @@ print one MODEL_HASH per lane, which must agree across the two builds."""
 from gbdt.targets.ranking_options import DEFAULT_NDCG_CUTOFF, OBJECTIVE_QUERY_SOFTMAX, uses_grouped_rank_workspace, is_lightgbm_ranking, check_rank_grade, check_rank_estimator, check_query_softmax_inputs
 from gbdt.targets.kernel.pointwise_targets import (
     OBJECTIVE_CROSSENTROPY,
+    OBJECTIVE_EXPONENTIAL,
+    OBJECTIVE_GAMMA,
     OBJECTIVE_LOGLOSS,
     OBJECTIVE_MULTICLASS,
     OBJECTIVE_POISSON,
@@ -2912,7 +2914,9 @@ def train(
             or objective == OBJECTIVE_MAE
             or objective == OBJECTIVE_MAPE
             or (
-                (objective == OBJECTIVE_MULTICLASS or objective == OBJECTIVE_POISSON)
+                (objective == OBJECTIVE_MULTICLASS or objective == OBJECTIVE_POISSON
+                 # (lane w1049) scikit-learn's gamma deviance and exponential loss start as it starts them
+                 or objective == OBJECTIVE_GAMMA or objective == OBJECTIVE_EXPONENTIAL)
                 and boosting_type != "Ordered"
             )
         ):

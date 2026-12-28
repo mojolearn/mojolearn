@@ -819,8 +819,9 @@ def _mint(words: _F64P, count: Int) raises -> Int:
     if kind == _KIND_CLASSIFIER and config.loss != "Logloss":
         raise Error("member ABI: a GradientBoostingClassifier member fits loss='Logloss'")
     if kind == _KIND_REGRESSOR and not (config.loss == "RMSE" or config.loss == "MAE" or config.loss == "Quantile"
-                                        or config.loss == "Poisson"):
-        raise Error("member ABI: a GradientBoostingRegressor member fits loss='RMSE', 'MAE', 'Quantile' or 'Poisson'")
+                                        or config.loss == "Poisson" or config.loss == "Gamma"):
+        raise Error("member ABI: a GradientBoostingRegressor member fits loss='RMSE', 'MAE', 'Quantile', 'Poisson' "
+            + "or 'Gamma'")
     if (kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED) and config.loss != "RMSE":
         raise Error("member ABI: a " + _name(kind) + " member fits loss='RMSE'")
     # the state is built here, outside the store's lock (a default state is unfitted, with no resident model and
@@ -1403,6 +1404,12 @@ def _binary(loss: String) -> Bool:
     return loss == "Logloss" or loss == "CrossEntropy"
 
 
+def _log_link(loss: String) -> Bool:
+    """The regression losses fitted under the log link, whose predict is the exponential of the raw score:
+    HistGradientBoostingRegressor's 'poisson' and (lane w1049) 'gamma'."""
+    return loss == "Poisson" or loss == "Gamma"
+
+
 def _multi_regression(loss: String) -> Bool:
     """`MULTI_REGRESSION_LOSSES` (python/mojolearn/ensemble.py): y of
     n_targets columns."""
@@ -1885,22 +1892,21 @@ def _sk_set_min_gain(mut config: GbdtConfig, decrease: Float64, total: Float64) 
     return bag
 
 
-def _sk_zero_weight(call: _CallPtr) raises -> Bool:
-    """Whether a row of the fit has sample weight 0: the weights split over the host's cores, once per fit of
-    min_samples_split above 2 with sample_weight; no other fit reads them here."""
-    if call[].weights.rows == 0:
-        return False
-    _dense(call[].weights, MEMBER_F32, "sample weights")
-    var n = call[].weights.rows * call[].weights.cols
-    var w = _F32P(unsafe_from_address=call[].weights.data)
+def _sk_not_positive(view: MemberMatrix, what: String) raises -> Bool:
+    """Whether a float32 word of `view` is zero or below: the words split over the host's cores. Once per fit, and
+    only of the two callers: the weights (`_sk_zero_weight`) and a gamma fit's y (lane w1049, scikit-learn's
+    "requires strictly positive y")."""
+    _dense(view, MEMBER_F32, what)
+    var n = view.rows * view.cols
+    var w = _F32P(unsafe_from_address=view.data)
     var tasks = max(host_predict_task_count_work(n, n), 1)
     var chunk = host_predict_chunk(n, tasks)
     var found = List[Int](length=tasks, fill=0)
     var fp = Pointer(to=found)
 
     def scan(task: Int) {imm w, imm fp, imm chunk, imm n}:
-        for i in range(task * chunk, min((task + 1) * chunk, n)):  # native data loop (one task's weights)
-            if w[unsafe_offset=i] == Float32(0.0):
+        for i in range(task * chunk, min((task + 1) * chunk, n)):  # native data loop (one task's words)
+            if w[unsafe_offset=i] <= Float32(0.0):
                 fp[][task] = 1
                 return
 
@@ -1909,6 +1915,14 @@ def _sk_zero_weight(call: _CallPtr) raises -> Bool:
     for t in range(tasks):  # small-loop(the tasks)
         hits += found[t]
     return hits > 0
+
+
+def _sk_zero_weight(call: _CallPtr) raises -> Bool:
+    """Whether a row of the fit has sample weight 0 (a negative weight is refused by the fit's own check after): once
+    per fit of min_samples_split above 2 with sample_weight; no other fit reads them here."""
+    if call[].weights.rows == 0:
+        return False
+    return _sk_not_positive(call[].weights, "sample weights")
 
 
 def _sk_no_split(mut config: GbdtConfig):
@@ -2303,6 +2317,10 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
             raise Error("y must be finite")
         raise Error("Input y contains NaN or infinity" + (" (the class labels)" if multi else "")
                     + " (GradientBoosting).")
+    if config.loss == "Gamma" and _sk_not_positive(call[].y, "y"):
+        # (lane w1049) scikit-learn's words (_hist_gradient_boosting/gradient_boosting.py `_encode_y`); one compare a
+        # fit of any other loss
+        raise Error("ValueError: loss='gamma' requires strictly positive y.")
     if config.nan_mode == "Forbidden":
         var has_nan: Bool
         if call[].x.data < 0:
@@ -3169,7 +3187,7 @@ def _staged(slot: _SlotPtr, call: _CallPtr, which: Int) raises:
     var count = rows * stages
     if not classifier:
         # the regressor's values: raw, or exp of raw for the Poisson loss, written straight into the answer
-        var link = _PREDICT_MULTI_EXP if slot[].config.loss == "Poisson" else _PREDICT_RAW
+        var link = _PREDICT_MULTI_EXP if _log_link(slot[].config.loss) else _PREDICT_RAW
         _ = _captured(slot, call, link, _CAPTURE_STAGED, stages, call[].dst.data)
         return
     if multi:
@@ -3522,7 +3540,13 @@ def _score_r2(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("mojolearn metrics: y_true has " + String(call[].y.rows) + " entries and "
                     + "y_pred has " + String(rows) + "; they must be the same length")
     var prediction = List[Float32](length=max(rows * slot[].dim, 1), fill=0.0)
-    var width = _apply(slot, call, _PREDICT_RAW, Int(prediction.unsafe_ptr()))
+    var width: Int
+    if _log_link(slot[].config.loss):
+        # (lane w1049) score is R^2 of predict, the exponential of the raw score under the log link (it read the raw
+        # score itself for 'poisson')
+        width = _captured(slot, call, _PREDICT_MULTI_EXP, 0, 0, Int(prediction.unsafe_ptr()))
+    else:
+        width = _apply(slot, call, _PREDICT_RAW, Int(prediction.unsafe_ptr()))
     if width != 1:
         raise Error("RuntimeError: mojolearn: predict wrote width " + String(width) + ", expected 1")
     call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), rows, 1, 0)
@@ -3683,8 +3707,8 @@ def _predict(slot: _SlotPtr, call: _CallPtr) raises:
     _dense(call[].dst, MEMBER_F32, "the predict output")
     if call[].dst.rows != call[].x.rows or call[].dst.cols != slot[].dim:
         raise Error("TypeError: a Gbdt member predict writes rows x " + String(slot[].dim) + " float32")
-    if slot[].kind == _KIND_REGRESSOR and slot[].config.loss == "Poisson":
-        # HistGradientBoostingRegressor(loss='poisson') predicts exp of the raw score (lane w520-s4a): the per-call
+    if slot[].kind == _KIND_REGRESSOR and _log_link(slot[].config.loss):
+        # HistGradientBoostingRegressor(loss='poisson' or 'gamma') predicts exp of the raw score (lane w520-s4a): the per-call
         # predict's exponential link on the device or the host column (the resident predict has no such link)
         if call[].x.rows > 0:
             _ = _captured(slot, call, _PREDICT_MULTI_EXP, 0, 0, call[].dst.data)
