@@ -1,0 +1,22 @@
+diff --git a/x_neighbors/spatial_ripley.mojo b/x_neighbors/spatial_ripley.mojo
+index 1d21349f63..db24af9399 100644
+--- a/x_neighbors/spatial_ripley.mojo
++++ b/x_neighbors/spatial_ripley.mojo
+@@ -1379,7 +1379,7 @@ def _rm_near[M: Int](t: Int, g: GA):
+     for j in range(kk):  # driver-loop: over the item's scratch words
+         near.unsafe_store(t * kk + j, inf)
+     for i in range(lo, hi):  # native data loop (the set's points)
+-        var v = pair_distance[M, False](xq, 2 * row, points, 2 * i, 2, points, points, Float32(2), Float32(1), Float32(0),
++        var v = pair_distance[0, False](xq, 2 * row, points, 2 * i, 2, points, points, Float32(2), Float32(1), Float32(0),
+                                         True, M == PD_CORRELATION)
+         if not (v < near.unsafe_load(t * kk + kk - 1)):
+             continue
+@@ -1410,7 +1410,7 @@ def _rm_pairs[M: Int](t: Int, g: GA):
+         hist = _i(g, R_HIST)
+     var s = _w(g, W_S)
+     for j in range(t + 1, hi):  # native data loop (the set's later points)
+-        var v = pair_distance[M, False](points, 2 * t, points, 2 * j, 2, points, points, Float32(2), Float32(1), Float32(0),
++        var v = pair_distance[0, False](points, 2 * t, points, 2 * j, 2, points, points, Float32(2), Float32(1), Float32(0),
+                                         True, True)
+         if v != v:
+             continue
