@@ -2418,7 +2418,7 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
     if kind == SESSION_KIND_PROGRAM or kind == SESSION_KIND_IMPORTED:
         if query == SESSION_Q_PROGRAM_FIT or query == SESSION_Q_PROGRAM_FIT_IF:
             session_part_call(call[].route.third, query, call, slot)
-        elif kind == SESSION_KIND_PROGRAM and (query == OWNED_Q_DISTRIBUTE or query == OWNED_Q_PARTITION):
+        elif query == OWNED_Q_DISTRIBUTE or query == OWNED_Q_PARTITION:
             # lane P1c2: the makes of DistributedProgram / PartitionedProgram
             session_part_call(call[].route.fourth, query, call, slot)
         else:

@@ -8,18 +8,19 @@ member_state_mint.mojo `member_state_output_mint_plain`, the ONE mint, contract 
 `program` / `graph` = int64 [family, handle] (contract B6: a function's "state" output). The caller owns the handle.
 
 THE ENTRY: table `mojolearn.nn.import.v1` (core/function_rows_nn2b.mojo), descriptor layout:
-  operation 0 import_model(source, *, shapes=None, numeric_mode=None, device=None)
+  operation 0 import_model(source, *, shapes=None, session=None, numeric_mode=None, device=None)
     addresses  0 the source path's UTF-8, or the model file's bytes (int 4; 0: a GraphIR source),
                1 shapes' values (float64, the dict's numeric leaves),
                2 shapes' keys joined by 0x1F (each "<input name>.<axis>": Python's {name: dims} flattened, the axis
                the text after the LAST dot), 3 reserved (0)
     ints       0 the path's (the file's) byte count, 1 a GraphIR source's C handle (0: a path or bytes), 2 the keys'
-               bytes, 3 the values' count, 4 NN2B2_IMPORT_SOURCE_BYTES when address 0 is the file's bytes, else 0
+               bytes, 3 the values' count, 4 NN2B2_IMPORT_SOURCE_BYTES when address 0 is the file's bytes, else 0,
+               5 the C handle of the Session the program is made in (0: a session of its own)
   operation 1 importers.onnx.read(path)
-    addresses  0 the path's UTF-8, 1 .. 3 reserved; ints 0 its bytes, 1 .. 4 reserved
+    addresses  0 the path's UTF-8, 1 .. 3 reserved; ints 0 its bytes, 1 .. 5 reserved
   operation 2 exporters.onnx.write(estimator, path) (lane onnx-port): the fitted classical estimator's ONNX-ML model
     (core/onnx_ml_export.mojo) written to path; *result the file's byte count (a plain word, no RESULT)
-    addresses  0 the path's UTF-8, 1 .. 3 reserved; ints 0 its bytes, 1 the estimator's C handle, 2 .. 4 reserved
+    addresses  0 the path's UTF-8, 1 .. 3 reserved; ints 0 its bytes, 1 the estimator's C handle, 2 .. 5 reserved
   *result    the RESULT handle (core/fn_entry_kit.mojo fields_mint)
 numeric_mode / device are the function's reader params (None or this library's own; the one mode rule).
 
@@ -123,11 +124,11 @@ def _shapes(values: Int, keys: Int, key_bytes: Int, count: Int, mut names: List[
             dims.append(per[j][d])
 
 
-def _state_field(name: String, kind: Int, member: Int) raises -> Int:
-    """Mint `member` (a session-family member state of `kind`) as a C state; the RESULT of one field `name` =
-    int64 [family, handle]."""
+def _state_field(name: String, kind: Int, member: Int, holds: List[Int]) raises -> Int:
+    """Mint `member` (a session-family member state of `kind`) as a C state that holds the states `holds`; the RESULT of
+    one field `name` = int64 [family, handle]."""
     var plan = nn1_route(MEMBER_FAMILY_NN_SESSION, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR)
-    var handle = member_state_output_mint_plain(MEMBER_FAMILY_NN_SESSION, kind, member, -1, plan, List[Int]())
+    var handle = member_state_output_mint_plain(MEMBER_FAMILY_NN_SESSION, kind, member, -1, plan, holds)
     var data = field_bytes(2, MEMBER_I64)
     var p = _I64P(unsafe_from_address=Int(data.unsafe_ptr()))
     p[unsafe_offset=0] = Int64(MEMBER_FAMILY_NN_SESSION)
@@ -155,7 +156,8 @@ def nn2b2_import_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
                 raise Error("ValueError: path must be a non-empty path")
             # audit w632a: a bare packaged model's file name (the catalog's import line) is the packaged file
             # (core/package_models.mojo package_model_or_path); any other path as given. Once per call
-            made = _state_field("graph", SESSION_KIND_GRAPH, session_member_graph_new(package_model_or_path(path)))
+            made = _state_field("graph", SESSION_KIND_GRAPH, session_member_graph_new(package_model_or_path(path)),
+                                List[Int]())
         elif operation == NN2B2_IMPORT_OP_WRITE:
             # lane onnx-port: exporters.onnx.write(estimator, path): the fitted estimator's ONNX model
             # (core/onnx_ml_export.mojo) written to `path`; the result word is the file's byte count
@@ -198,12 +200,17 @@ def nn2b2_import_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             _shapes(a[unsafe_offset=1], a[unsafe_offset=2], Int(q[unsafe_offset=2]), Int(q[unsafe_offset=3]), names, dims)
             # the caller's bytes, lent until this call returns; no bytes (at an address that is real) for another source
             var model = pb_view(a[unsafe_offset=0], Int(q[unsafe_offset=0])) if given else pb_view(aa, 0)
+            var session = Int(q[unsafe_offset=5])
             var member: Int
             comptime if MEMBER_ROUTE_COLUMN_HOST:
-                member = session_member_import[HostExec, OPS_HOST](path, model, given, reader, label, names, dims)
+                member = session_member_import[HostExec, OPS_HOST](path, model, given, reader, label, names, dims, session)
             else:
-                member = session_member_import[DeviceExec, OPS_DEVICE](path, model, given, reader, label, names, dims)
-            made = _state_field("program", SESSION_KIND_IMPORTED, member)
+                member = session_member_import[DeviceExec, OPS_DEVICE](path, model, given, reader, label, names, dims,
+                                                                       session)
+            var holds = List[Int]()
+            if session != 0:
+                holds.append(session)  # the caller's session lives as long as its program, as a captured Program's
+            made = _state_field("program", SESSION_KIND_IMPORTED, member, holds)
         else:
             raise Error("RuntimeError: unknown import operation " + String(operation))
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = made
