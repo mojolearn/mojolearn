@@ -134,5 +134,20 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "nn.init.constant_"}, {"key": "arguments", "kind": "str", "text": "{\"tensor\": {\"@input\": 0, \"@inplace\": true}, \"val\": 3.0}"}, {"key": "inputs", "ref": "$x"}], "also": {"$e": "field:outputs#0"}},
              {"method": "backward", "refusal": "modified by an inplace operation", "values": [{"key": "loss", "ref": "$l"}]},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$e"}, {"key": "tensors", "ref": "$c"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
+
+  {"lane": "identity.w1009.slice-backward-runs-after-its-tensor-is-written", "profile": "identity",
+   "note": "A recording session. x = (1, 2, 3, 4) requires a gradient; u = x[0:2] and l = sum(u) are recorded; then nn.init.constant_ writes 9 into x itself. The backward from l RUNS: a slice's rule places the upstream and reads no value. The gradient of x and c = (3) are joined and read back. The tamper moves c.",
+   "expect": {"values": [1.0, 1.0, 0.0, 0.0, 3.0], "atol": 0},
+   "expect_source": "By hand, with PyTorch's meaning: SliceBackward0 and SumBackward0 save no tensor, so after `with torch.no_grad(): x.fill_(9)` the call l.backward() runs, and x.grad is 1 at the two positions the slice took and 0 at the others: (1, 1, 0, 0); then c = 3. Fault arm w1009-slice-reads-its-tensor (a narrow's rule is taken to read every value, as a session's rules answered for it before the audit of lane w1009): the backward is REFUSED on both columns.",
+   "estimator": "Session", "construct": {"record": true}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [1.0, 2.0, 3.0, 4.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$x"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [3.0]}], "as": "$c"},
+             {"method": "slice", "values": [{"key": "x", "ref": "$x"}, {"key": "axis", "kind": "int", "integer": 0}, {"key": "start", "kind": "int", "integer": 0}, {"key": "stop", "kind": "int", "integer": 2}], "as": "$u"},
+             {"method": "sum", "values": [{"key": "x", "ref": "$u"}], "as": "$l"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "nn.init.constant_"}, {"key": "arguments", "kind": "str", "text": "{\"tensor\": {\"@input\": 0, \"@inplace\": true}, \"val\": 9.0}"}, {"key": "inputs", "ref": "$x"}]},
+             {"method": "backward", "values": [{"key": "loss", "ref": "$l"}]},
+             {"method": "grad_tensor", "values": [{"key": "h", "ref": "$x"}], "as": "$gx"},
+             {"method": "cat", "values": [{"key": "tensors", "ref": "$gx"}, {"key": "tensors", "ref": "$c"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]}
  ]}

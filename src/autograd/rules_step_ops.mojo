@@ -108,7 +108,9 @@ struct StepOpRules(BackwardRules, ImplicitlyCopyable, Movable):
         # rules, the block step ops and the five layer tags of this set do not say what their kernels read, so each
         # reads every input and the output; every other tag is the import rules'
         if RecurrentRules().supports(tag):
-            return True
+            # (audit of lane w1009: the recurrent set answers the layout tags of a concat and a narrow too, and says
+            # that they read no value; this line answered every value for them)
+            return RecurrentRules().reads(tag, saved, edge, k)
         if tag == LM_HEAD_V2_TAG or tag == SMALL_MLP_TAG or tag == CNN_CONV_BLOCK_TAG or tag == CNN_LINEAR_TAG or tag == LM_EMBEDDING_TAG:
             return True
         if step_tag_code(tag) != 0:
