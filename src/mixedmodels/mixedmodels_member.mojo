@@ -18,7 +18,7 @@ data arrive as constructor values (float64, exact: the schema packs each array's
 takes no X (its keywords are the fit's arguments), and every Results attribute and method (`params`, `bse`,
 `conf_int`, `predict`, `cov_params`, ...) is the fitted state's (core/schema/mixedmodels.json).
 
-Kinds: 0 GEE, 1 MixedLM, 2 MixedGLM; the specifications 3-8 (mixedmodels/mixedmodels_schema.mojo: Gaussian,
+Kinds: 0 GEE, 1 MixedLM, 2 MixedGLM; the specifications 3-9 (mixedmodels/mixedmodels_schema.mojo: Gaussian,
 Binomial, Poisson, Independence, Exchangeable, Autoregressive): NEW keeps their words, nothing else.
 
 MEMBER_OP_NEW parameters (float64 words) of a model, as core/schema/mixedmodels.json packs them:
