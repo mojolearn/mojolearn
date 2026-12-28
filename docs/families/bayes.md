@@ -26,7 +26,7 @@ themselves are identical, not only their distribution.
 | `HierarchicalNormalModel(y, sigma, mu_scale, tau_scale)` | eight-schools, non-centred, half-Cauchy on tau | |
 | `rhat(data, var_names, method)` | rank, split, folded, z_scale, identity (ArviZ) | GPU and CPU (float64) |
 | `ess(data, var_names, method, relative, prob)` | bulk, tail, quantile, local, mean, sd, median, mad, z_scale, folded, identity; `prob` as ArviZ 1.3 (tail default 0.89) | GPU and CPU |
-| `mcse(data, var_names, method)` | mean, sd (ArviZ 0.12's sd form) | GPU and CPU |
+| `mcse(data, var_names, method, prob)` | mean, sd, median, quantile (at `prob`), as ArviZ 1.3 | GPU and CPU |
 | `summary(data, var_names)` | mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail, r_hat (ArviZ's columns without the HDI) | GPU and CPU |
 
 Where it runs: the samplers on the GPU for many chains at once (one chain per thread, the plan's "GPU for thousands
@@ -36,9 +36,11 @@ on the host cores (one task per block of parameters) from one body over float64 
 `diag_series`; `src/core/d64_words.mojo`: native doubles on the host, soft binary64 in the kernel, the same IEEE words);
 `MCMC.summary` runs on the MCMC object's device.
 
-Not available, refused by name: `dense_mass=True`, `postprocess_fn`, model arguments to `run` (the built-in models
-hold their data), a JAX PRNG key (an integer seed is taken), MCSE methods `median`,
-`quantile`. A Python log-density callable is never run (AGENTS.md "No Python in the runtime").
+`dense_mass=True` estimates one full matrix over every parameter (Stan's `dense_e`); a list of site tuples, NumPyro's
+block form, is refused.
+
+Not available, refused by name: `postprocess_fn`, model arguments to `run` (the built-in models
+hold their data), a JAX PRNG key (an integer seed is taken). A Python log-density callable is never run (AGENTS.md "No Python in the runtime").
 
 ## The hazard rows (pinned decisions)
 
