@@ -76,6 +76,7 @@ from sequence.exec_device import DeviceExec
 from autograd.tape import Tape
 from autograd.cast_ops import upload_cast
 from autograd.cnn_block_op import OPS_CNN_CONV_BLOCK, OPS_CNN_LINEAR
+from core.fold_x_word import LEAVE_CANON, LEAVE_WORDS
 from core.nan_canon import NAN_CANON_ON, nan_canon_f32
 
 # Program.fit's loss kind 5: cross_entropy over (rows, 1) class codes.
@@ -526,7 +527,12 @@ def _resident_predict[E: Exec & Movable & Deinitable](
                         var am_ints: List[Int] = [1, 0, 0]
                         var am = s.run_op(OPS_ARGMAX, hs, am_ints, none)
                         temps.append(am)
-                        s.download(am, FP(unsafe_from_address=dst))
+                        if dst < 0:  # a hand-off slot (lane w1041), here and at the three writes below
+                            s.ex.leave(dst, s.tape.value_of(s.ex, s.tensor(am)), n, LEAVE_WORDS)
+                        else:
+                            s.download(am, FP(unsafe_from_address=dst))
+                    elif dst < 0:
+                        s.ex.leave(dst, src, n * k, LEAVE_CANON)
                     else:
                         s.ex.download(FP(unsafe_from_address=dst), src, n * k)
                         _proba_canon(dst, n * k)
@@ -547,7 +553,12 @@ def _resident_predict[E: Exec & Movable & Deinitable](
                     var am_ints: List[Int] = [1, 0, 0]
                     var am = s.run_op(OPS_ARGMAX, hs, am_ints, none)
                     temps.append(am)
-                    s.download(am, FP(unsafe_from_address=dst))
+                    if dst < 0:
+                        s.ex.leave(dst, s.tape.value_of(s.ex, s.tensor(am)), n, LEAVE_WORDS)
+                    else:
+                        s.download(am, FP(unsafe_from_address=dst))
+                elif dst < 0:
+                    s.ex.leave(dst, ob, n * k, LEAVE_CANON)
                 else:
                     s.ex.download(FP(unsafe_from_address=dst), ob, n * k)
                     _proba_canon(dst, n * k)

@@ -95,6 +95,9 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core10 (item 5)
 from core.member_abi import MEMBER_DEVICE_X_PREDICT  # lane w833: `_predict_from`
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT  # lane w1041: `_slot_classes`
+from core.member_convert import member_convert
+from core.member_predict_dst import MemberPredictDst
 from core.member_device_io import MemberHanded, member_handoff_route
 from core.fold_x_word import fold_x_slot, fold_x_word
 from core.prep_entry_table import xp_transport_call
@@ -1876,13 +1879,17 @@ def _predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
     var flag = OUT_AUTOCAST_F16 if half else 0
     var options: List[Int] = [n, 4096, transform + flag]
     var addresses: List[Int]
+    var four = List[UInt8]()  # a hand-off slot's classes (lane w1041; `_slot_classes`), named again after the run
     if labels:
-        if (dst.dtype & 255) != slot[].class_dtype:
+        if dst.data < 0:
+            four = _slot_classes(slot)
+        elif (dst.dtype & 255) != slot[].class_dtype:
             raise Error("TypeError: a Sequential classifier writes its labels in the dtype of classes_ (code "
                 + String(slot[].class_dtype) + ")")
-        addresses = [0, Int(slot[].params.unsafe_ptr()), Int(slot[].classes.unsafe_ptr()), dst.data]
+        addresses = [0, Int(slot[].params.unsafe_ptr()),
+                     Int(four.unsafe_ptr()) if dst.data < 0 else Int(slot[].classes.unsafe_ptr()), dst.data]
         options.append(slot[].class_count)
-        options.append(member_dtype_bytes(slot[].class_dtype))
+        options.append(4 if dst.data < 0 else member_dtype_bytes(slot[].class_dtype))
     else:
         if (dst.dtype & 255) != MEMBER_F32:
             raise Error("TypeError: a Sequential member writes float32 outputs")
@@ -1899,6 +1906,44 @@ def _predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
     _ = lengths.unsafe_ptr()
     _ = graph.edges.unsafe_ptr()
     _ = graph.weights.unsafe_ptr()
+    _ = four.unsafe_ptr()
+
+
+def _slot_label_dtype(slot: _SlotP) -> Int:
+    """The dtype a classifier's labels have in a hand-off slot of four-byte words (lane w1041): int32 for classes_ of
+    int32 or int64, float32 for float32 or float64; -1 for another dtype, which an explained model's host words refuse
+    too."""
+    var d = slot[].class_dtype
+    if d == MEMBER_I32 or d == MEMBER_I64:
+        return MEMBER_I32
+    return MEMBER_F32 if d == MEMBER_F32 or d == MEMBER_F64 else -1
+
+
+def _slot_classes(slot: _SlotP) raises -> List[UInt8]:
+    """classes_ as the four-byte items the device gathers a slot's labels from (`_slot_label_dtype`); once a predict that
+    names a slot."""
+    var to = _slot_label_dtype(slot)
+    if to < 0:
+        raise Error("TypeError: a Sequential classifier writes its labels in the dtype of classes_ (code "
+            + String(slot[].class_dtype) + ")")
+    var made = List[UInt8](length=4 * max(slot[].class_count, 1), fill=0)
+    member_convert(Int(slot[].classes.unsafe_ptr()), slot[].class_dtype, 1, Int(made.unsafe_ptr()), to,
+                   slot[].class_count, 1, False)
+    return made^
+
+
+def _slot_labels_fit(slot: _SlotP) raises -> Bool:
+    """Whether every label a fitted classifier can answer has a word in a slot's int32: an int64 class past it has none,
+    so such a model's predictions stay host words (its capability mask says so, and the explainer counts them)."""
+    if not slot[].has_params or not _classifying(slot[].fit_loss) or slot[].class_dtype != MEMBER_I64:
+        return True
+    var held = List[Int64](length=max(slot[].class_count, 1), fill=0)
+    member_convert(Int(slot[].classes.unsafe_ptr()), MEMBER_I64, 1, Int(held.unsafe_ptr()), MEMBER_I64,
+                   slot[].class_count, 1, False)
+    for k in range(slot[].class_count):  # small-loop(the classes)
+        if held[k] < Int64(-2147483648) or held[k] > Int64(2147483647):
+            return False
+    return True
 
 
 # ---------------------------------------------------------------- the steps (bindings/sequential_step_pack.mojo)
@@ -6322,12 +6367,18 @@ def _wide_predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
         raise Error("ValueError: Sequential(dtype='" + wide_dtype_name(slot[].wide) + "').predict: graph "
             + "is available for float32 models (call .to(dtype='float32') first)")
     var item = 0
-    if labels:
+    # a hand-off dst (lane w1041): the labels as four-byte items, a float64 model's values rounded once to float32 there
+    var in_slot = dst.data < 0
+    var four = List[UInt8]()
+    if labels and in_slot:
+        four = _slot_classes(slot)
+        item = 4
+    elif labels:
         if (dst.dtype & 255) != slot[].class_dtype:
             raise Error("TypeError: a Sequential classifier writes its labels in the dtype of classes_ (code "
                 + String(slot[].class_dtype) + ")")
         item = member_dtype_bytes(slot[].class_dtype)
-    elif (dst.dtype & 255) != slot[].wide:
+    elif (dst.dtype & 255) != slot[].wide and not (in_slot and slot[].wide == WIDE_F64):
         raise Error("TypeError: a " + wide_dtype_name(slot[].wide) + " Sequential writes "
             + wide_dtype_name(slot[].wide) + " outputs")
     _fitted_program(slot)
@@ -6339,8 +6390,12 @@ def _wide_predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
     # float32 model's resident block's rule); every predict uploaded params_ before
     var sess = _wide_session_ensure(slot, plan.NP)
     try:
-        seq_wide_predict(slot[].wide, plan, slot[].w_params, _cast_in(x, "X"), transform, slot[].classes, item,
-                         dst.data, lens, sess)
+        if len(four) > 0:
+            seq_wide_predict(slot[].wide, plan, slot[].w_params, _cast_in(x, "X"), transform, four, item, dst.data,
+                             lens, sess)
+        else:
+            seq_wide_predict(slot[].wide, plan, slot[].w_params, _cast_in(x, "X"), transform, slot[].classes, item,
+                             dst.data, lens, sess)
     except error:
         if sess != 0:
             seq_wide_session_unpin(Int(slot))
@@ -6483,10 +6538,12 @@ def _wide_checkpoint(slot: _SlotP, export: Bool) raises -> Checkpoint:
 def _sequential_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        var direct = True
         if call[].state != 0:
-            _ = _STORE.lookup(call[].state)
+            direct = _slot_labels_fit(_SlotP(unsafe_from_address=_STORE.lookup(call[].state)))
         if call[].route.has_fifth and member_handoff_route(call[].route):
-            return _capabilities() | MEMBER_DEVICE_X_PREDICT  # (lane w833: `_predict_from`)
+            # (lane w833: `_predict_from`; lane w1041: and the answer into a slot, `_slot_labels_fit` aside)
+            return _capabilities() | MEMBER_DEVICE_X_PREDICT | (MEMBER_DEVICE_DST_PREDICT if direct else 0)
         return _capabilities()
     if operation == MEMBER_OP_NEW:
         _new(call)
@@ -6542,10 +6599,18 @@ def sequential_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var handed = MemberHanded(_CallP(unsafe_from_address=address), operation, "Sequential")
+        var given = _CallP(unsafe_from_address=address)
+        var left = MemberPredictDst(given, operation)
         var word = 0
         try:
+            if left.given:
+                var held = _SlotP(unsafe_from_address=_STORE.lookup(given[].state))
+                var ints = (operation == MEMBER_OP_PREDICT and held[].has_params and _classifying(held[].fit_loss)
+                            and _slot_label_dtype(held) == MEMBER_I32)
+                left.open_slot(given, MEMBER_I32 if ints else MEMBER_F32)
             word = _sequential_member(operation, address)
         finally:
+            left.close(given)
             handed.close(_CallP(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word

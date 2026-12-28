@@ -888,14 +888,19 @@ def mlp_predict_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: Li
     # cpu2-l11-neural: an optional trailing flag, 1 = a one-output net writes
     # the (N, 2) probability [1 - p, p] into `out`.
     var n_ip = 7 + len(net.sizes) - 2
+    # lane w1041: 2 = a WIDE form's 64-bit words as they are, into the hand-off slot addrs[2] names (below).
     var proba2 = len(ip) == n_ip + 1 and ival(ip, n_ip) == 1 and O == 1
+    var raw = len(ip) == n_ip + 1 and ival(ip, n_ip) == 2
     # TOMBSTONE: MOJOLEARN_AUTOGRAD_PREDICT (folded in: the tape forward is the one predict path) deleted 2026-11-08 by c3b7dc42e6; code recoverable at c3b7dc42e6^.
     # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_PREDICT.patch
     # mlp_predict is the tape's forward in inference mode (the former mlp_predict_autograd).
     if addrs[0] < 0 and not x_device:
         raise Error("mlp_predict: a device-store X needs the device image's dispatch")
-    mlp_predict_step(ex, step, net, fptr(addrs[0], "X"), N, fptr(addrs[1], "params"), fptr(addrs[2], "out"), chunk,
-                     proba2, resident, x_device)
+    # lane w1041: a negative `out` word names a slot of the hand-off store; the host pointer is then never written, and
+    # the parameters' own stands in its place
+    var to = min(addrs[2], 0)
+    mlp_predict_step(ex, step, net, fptr(addrs[0], "X"), N, fptr(addrs[1], "params"),
+                     fptr(addrs[1] if to < 0 else addrs[2], "out"), chunk, proba2, resident, x_device, to, raw)
     if proba2:
         return N * 2
     return N * O

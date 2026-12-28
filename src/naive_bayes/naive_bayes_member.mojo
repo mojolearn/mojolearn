@@ -1304,7 +1304,9 @@ def _score_dense(slot: _Slot, call: _Call, operation: Int, csr: _Csr, from_csr: 
     # in the caller's slot (`ClsProgram.keep`); float64 probabilities in a slot of this call first, then rounded there
     var wide = MemberLeft(MemberHandoff())
     if call[].dst.data < 0:
-        if proba and p64:
+        if query != 0:
+            program.keep(o.lp if query == NB_QUERY_LOG_PROBA else o.jll, n * K, fold_x_slot(call[].dst.data))
+        elif proba and p64:
             wide = MemberLeft(member_handoff_new(call[].route, n, 2 * K))
             program.keep(o.pp, 2 * n * K, wide.slot.slot)
         else:

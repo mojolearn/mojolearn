@@ -21,6 +21,7 @@ from core.cast_in import (
     CAST_KIND_SIGNED, CAST_KIND_UNSIGNED, CastIn, cast_f32_bits, cast_i32_bits, cast_raw_bits,
     cast_w64_bits, label_kind_of,
 )
+from core.fold_x_word import LEAVE_WORDS
 from core.label_encode import label_sort_key, label_is_nan
 from autograd.embedding_ops import embedding_check_words, embedding_refuse_ids
 
@@ -349,9 +350,10 @@ def gather_labels[E: Exec](
 
 
 def gather_labels_device[E: Exec](
-    mut ex: E, dcodes: FP, n: Int, classes_addr: Int, k: Int, itemsize: Int, out_addr: Int,
+    mut ex: E, dcodes: FP, n: Int, classes_addr: Int, k: Int, itemsize: Int, out_addr: Int, to: Int = 0,
 ) raises:
-    """`gather_labels` from n float32 class codes already in the executor
+    """(`to`, lane w1041: a hand-off slot's negative word: the labels, four-byte items, stay on the device there and
+    `out_addr` is unread.) `gather_labels` from n float32 class codes already in the executor
     buffer `dcodes` (lane migrate-neural-2: Sequential's predict gathers the
     codes its argmax left on the device). The classes go up once, one
     OP_CAST_GATHER launch, the labels come down."""
@@ -373,6 +375,11 @@ def gather_labels_device[E: Exec](
     a.i1 = itemsize
     a.i2 = k
     ex.launch[OP_CAST_GATHER](a, out_words)
-    download_bytes(ex, out_addr, dout, n * itemsize)
+    if to < 0:
+        if itemsize != 4:
+            raise Error("model_gather_labels: a hand-off slot holds labels of four bytes")
+        ex.leave(to, dout, n, LEAVE_WORDS)
+    else:
+        download_bytes(ex, out_addr, dout, n * itemsize)
     ex.free(dcls)
     ex.free(dout)

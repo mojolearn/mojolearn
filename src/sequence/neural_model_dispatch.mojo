@@ -40,10 +40,12 @@ struct NeuralModelRequest(Movable):
         var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         for i in range(nf):  # driver-loop: admitted execution metadata
             self.floats.append(scalars[unsafe_offset=i])
+        # lane w1041: scores in a slot (a negative address, a GPU column's only) name their width in one more word
+        var slotted = 1 if na > 0 and self.addresses[0] < 0 else 0
         if ((op == MODEL_LABELS and (na != 2 or np != 7 or nf != 0)) or
-            (op == MODEL_ARGMAX and (na != 2 or np != 2 or nf != 0)) or
+            (op == MODEL_ARGMAX and (na != 2 or np != 2 + slotted or nf != 0)) or
             (op == MODEL_MIN and (na != 2 or np != 1 or nf != 0)) or
-            (op == MODEL_THRESHOLD and (na != 2 or np != 1 or nf != 0)) or
+            (op == MODEL_THRESHOLD and (na != 2 or np != 1 + slotted or nf != 0)) or
             (op == MODEL_UNIFORM and (na != 1 or np != 4 or nf != 2))):
             raise Error("native model: invalid consumed-output descriptor")
 

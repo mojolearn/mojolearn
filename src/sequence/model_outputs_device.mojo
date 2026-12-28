@@ -6,6 +6,7 @@ from std.math import isfinite
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hotpath_impl import HOTPATH_SABOTAGE
 from core.hotpath_device import HPD_MAX_N, HPD_F32, device_reduce_arg, device_threshold_labels_i64, device_uniform_init_f32
+from core.codes_slot_device import codes_slot_device
 from core.label_rows_device import LRD_MAX_N, device_argmax_rows
 from sequence.exec_device import DeviceExec
 from sequence.model_output_fallback import model_output_fallback
@@ -28,6 +29,10 @@ def model_output_device(mut ex: DeviceExec, op: Int, r: NeuralModelRequest) rais
     ref a = r.addresses
     ref p = r.options
     var n = p[0]
+    if len(a) == 2 and a[0] < 0 and (op == MODEL_ARGMAX or op == MODEL_THRESHOLD):
+        # lane w1041: scores and codes in slots of the hand-off store; the last option word: float64 scores
+        codes_slot_device(ex.ctx, a[0], a[1], n, p[1] if op == MODEL_ARGMAX else 1, p[len(p) - 1] != 0)
+        return 0
     if op == MODEL_ARGMAX:
         if n < 0 or p[1] < 1:
             raise Error("argmax_rows_f32: n_rows must be non-negative and n_cols positive")

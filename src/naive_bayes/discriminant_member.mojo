@@ -724,7 +724,9 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
     var wide = MemberLeft(MemberHandoff())
     if in_slot:
         var to = fold_x_slot(call[].dst.data)
-        if proba and p64:
+        if query != 0:
+            program.keep(o.lp if query == DA_QUERY_LOG_PROBA else o.jll, n * K, to)
+        elif proba and p64:
             wide = MemberLeft(member_handoff_new(call[].route, n, 2 * K))
             program.keep(o.pp, 2 * n * K, wide.slot.slot)
         elif proba:
