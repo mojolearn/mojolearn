@@ -528,7 +528,7 @@ struct DKit(Movable):
             self.nan_pending = False
             if self.nan_host[0] != Int32(0):
                 # `_key`'s refusal, as the host sort raised it; every fit
-                # ends in a sync (`_write_dev`), so none goes unread
+                # ends in a sync (`fast_mcd_dev`), so none goes unread
                 raise Error("x_decomp MinCovDet: a NaN distance or draw has no order (refused)")
 
     def copy(self, A: DMat) raises -> DMat:
@@ -1202,7 +1202,7 @@ struct DKit(Movable):
         unconverged solve raises at that sync, before any host decision
         reads a value computed from it. Above it it is `eigh`. Only for callers whose every
         result is followed by a kit `sync` (MinCovDet's C-step: its log
-        determinant, and `_write_dev` at the end of the fit)."""
+        determinant, and `fast_mcd_dev`'s own at the end of the fit)."""
         var n = A.r
         # TOMBSTONE: MOJOLEARN_IDN_EIGH_BLOCK_ON (its use here: the quarantined block-eigh build took `eigh` at every n) deleted 2026-11-15 by lane/expdel2-17-decomposition (owner another lane); code recoverable at 46b2b32aff.
         # Restore: git apply experiments/removed/MOJOLEARN_IDN_EIGH_BLOCK_ON.expdel2-17-decomposition.patch.
@@ -1385,12 +1385,15 @@ struct DMcd:
     # the log determinants evaluated (one a C-step: the value the loop
     # branches on; checks/mcd_step_cost_check.mojo)
     var csteps: Int
+    # the C-step searches whose log determinant went up (`Mcd.rose`)
+    var rose: Int
 
     def __init__(out self, seed: Int) raises:
         self.k = DKit()
         self.seed = seed
         self.draws = 0
         self.csteps = 0
+        self.rose = 0
 
     def emp_cov(self, Xs: DMat) raises -> DMat:
         var Xc = self.k.ew2(OP_SUB, Xs, self.k.colmean(Xs))
@@ -1523,6 +1526,8 @@ struct DMcd:
             raise Error("x_decomp MinCovDet: the first C-step's log determinant is not finite")
         # sklearn's checks in its order, the last one that fires wins
         var use_prev = have_prev and det_rose(det, prev_det)
+        if use_prev:
+            self.rose += 1
         if iters == 0:
             use_prev = False
         if use_prev:
@@ -1702,8 +1707,14 @@ struct DMcd:
         order over each batch's `keep` best, by the same (det, index) key."""
         var B = self._ls_batch(trials, X.c)
         var no_idx = List[Int]()
+        # one row set: every candidate's
+        var sets = List[DMat]()
+        sets.append(DMat(rows_of=X, row0=0, rows=X.r))
+        var drawn: List[Int] = [self.draws]
+        if not has_init:
+            self.draws += trials
         if B >= trials:
-            self._ls_chunk(X, h, 0, trials, keep, n_iter, has_init, inits, output, no_idx)
+            self._ls_chunk(sets, trials, h, 0, trials, keep, n_iter, has_init, inits, drawn, output, no_idx)
             return
         var chunks = (trials + B - 1) // B
         var kept = DCands(chunks * keep, X.c)
@@ -1711,7 +1722,8 @@ struct DMcd:
         var t0 = 0
         while t0 < trials:  # driver-loop: over candidate batches (the free-memory bound)
             var cnt = min(B, trials - t0)
-            self._ls_chunk(X, h, t0, cnt, keep, n_iter, has_init, inits, kept, gidx)
+            self._ls_chunk(sets, cnt, h, t0, cnt, keep, n_iter, has_init, inits, drawn, kept, gidx)
+            drawn[0] += cnt
             t0 += cnt
         var keys = List[UInt64](capacity=len(gidx))
         for i in range(len(gidx)):  # small-loop(gidx: kept candidates of every batch): one log determinant each
@@ -1727,12 +1739,15 @@ struct DMcd:
         _ = kept^
 
     def _ls_chunk(
-        mut self, X: DMat, h: Int, t0: Int, trials: Int, keep: Int, n_iter: Int, has_init: Bool, inits: DCands,
-        mut output: DCands, mut gidx: List[Int],
+        mut self, sets: List[DMat], per: Int, h: Int, t0: Int, trials: Int, keep: Int, n_iter: Int, has_init: Bool,
+        inits: DCands, drawn: List[Int], mut output: DCands, mut gidx: List[Int],
     ) raises:
-        """One batch of `select_lockstep`: candidates t0 .. t0 + trials - 1
-        (`inits` rows when has_init), its `keep` best appended to `output`
-        and their candidate numbers to `gidx`.
+        """One batch of `select_lockstep` or `select_sets`: candidates t0 ..
+        t0 + trials - 1 (`inits` rows when has_init), `per` of them on each
+        of `sets`' equal row sets in turn; each set's `keep` best appended to
+        `output` and their candidate numbers to `gidx`. `drawn[g]`: the draws
+        made before set g's first random start; sets that start at the same
+        draw take the same rows, so those are drawn once for all of them.
         `c_step`'s statements for every candidate, in its order, on the same
         operands; only the order of launches across candidates and the waits
         change (one wait a round for every candidate's log determinant, the
@@ -1740,8 +1755,12 @@ struct DMcd:
         (location, covariance) sit in two arenas and swap by index; nothing
         else of a candidate outlives its step (the callers read only the
         kept candidates' location, covariance and log determinant)."""
-        var d = X.c
+        var d = sets[0].c
         var T = trials
+        var same_draws = len(sets) > 1
+        for g in range(1, len(sets)):  # driver-loop: over the row sets (where each one's draws begin)
+            if drawn[g] != drawn[0]:
+                same_draws = False
         var cap = max(T, 1)
         var LA = DMat(cap, d)
         var CA = DMat(cap * d, d)
@@ -1766,18 +1785,22 @@ struct DMcd:
             for t in range(T):  # driver-loop: over the C-step candidates (one device copy each)
                 self.k.put(DMat(rows_of=D0, row0=t * d, rows=d), inits.cov(t0 + t))
             self._ls_eigh(D0, T, d, W0, V0)
+        var starts = List[DMat]()  # the random starts' rows, kept while a later set may take them
         for t in range(T):  # driver-loop: over the C-step candidates (each one's first step, enqueued)
-            var sel: DMat
-            if not has_init:
-                # `sorted(self._perm(n)[:h])`: the next Philox stream's draws
-                self.draws += 1
-                var r = self.k.rand(1, X.r, self.seed, 1000 + self.draws, 0)
-                sel = self.k.smallest_dev(r, h)
-            else:
+            var g = t // per
+            if has_init:
                 var P0 = self._ls_pinv(W0, V0, t, d)
-                var d0 = self.mahal(X, inits.loc(t0 + t), P0)
-                sel = self.k.smallest_dev(d0, h)
-            var Xs = self.k.gather_dev(X, sel)
+                var d0 = self.mahal(sets[g], inits.loc(t0 + t), P0)
+                starts.clear()
+                starts.append(self.k.smallest_dev(d0, h))
+            elif g == 0 or not same_draws:
+                # `sorted(self._perm(n)[:h])`: this start's Philox stream's draws
+                if not same_draws:
+                    starts.clear()
+                var r = self.k.rand(1, sets[g].r, self.seed, 1000 + drawn[g] + (t - g * per) + 1, 0)
+                starts.append(self.k.smallest_dev(r, h))
+            var at = t - g * per if same_draws and not has_init else 0
+            var Xs = self.k.gather_dev(sets[g], starts[at])
             var loc = self.k.colmean(Xs)
             var cov = self.emp_cov_at(Xs, loc)
             self.k.put(DMat(rows_of=LA, row0=t, rows=1), loc)
@@ -1820,9 +1843,9 @@ struct DMcd:
                 var t = active[a]
                 var P = self._ls_pinv(W, V, a, d)
                 has_p[t] = True
-                var dd = self.mahal(X, _ls_view(LA, LB, cur[t], t, 1), P)
+                var dd = self.mahal(sets[t // per], _ls_view(LA, LB, cur[t], t, 1), P)
                 var sel = self.k.smallest_dev(dd, h)
-                var Xs = self.k.gather_dev(X, sel)
+                var Xs = self.k.gather_dev(sets[t // per], sel)
                 var loc = self.k.colmean(Xs)
                 var cov = self.emp_cov_at(Xs, loc)
                 # the new state into the other arena; the one it leaves is `prev`
@@ -1856,6 +1879,8 @@ struct DMcd:
                 raise Error("x_decomp MinCovDet: the first C-step's log determinant is not finite")
             # sklearn's checks in its order, the last one that fires wins
             var use_prev = have_prev[t] and det_rose(det[t], prev_det[t])
+            if use_prev:
+                self.rose += 1
             if iters[t] == 0:
                 use_prev = False
             if use_prev:
@@ -1864,11 +1889,16 @@ struct DMcd:
             else:
                 dets.append(det[t])
                 side.append(cur[t])
-        var top = _top_of(dets, keep)
-        for a in range(len(top)):  # small-loop(top: kept candidates): two device copies a kept candidate
-            var j = top[a]
-            output.push(self.k, _ls_view(LA, LB, side[j], j, 1), _ls_view(CA, CB, side[j], j * d, d), dets[j])
-            gidx.append(t0 + j)
+        for g in range(len(sets)):  # driver-loop: over the row sets (each keeps its own best)
+            var own = List[Float64](capacity=per)
+            for t in range(g * per, (g + 1) * per):  # driver-loop: over the set's candidates
+                own.append(dets[t])
+            var top = _top_of(own, keep)
+            for a in range(len(top)):  # small-loop(top: kept candidates): two device copies a kept candidate
+                var j = g * per + top[a]
+                output.push(self.k, _ls_view(LA, LB, side[j], j, 1), _ls_view(CA, CB, side[j], j * d, d), dets[j])
+                gidx.append(t0 + j)
+        _ = starts^
         # the arenas outlive every view of them (Mojo frees a value at its last NAMED use)
         _ = LA^
         _ = CA^
@@ -1876,6 +1906,44 @@ struct DMcd:
         _ = CB^
         _ = TOT^
         _ = SGN^
+
+    def select_sets(
+        mut self, sets: List[DMat], per: Int, h: Int, keep: Int, n_iter: Int, has_init: Bool, inits: DCands,
+        drawn: List[Int], mut output: DCands,
+    ) raises:
+        """`select_random` (`per` starts a set) or `select_init` (`per` of
+        `inits`' rows a set) on every one of `sets`, equal row sets that know
+        nothing of each other, each set's `keep` best appended to `output` in
+        the sets' order: the words of one call a set. Where the candidates
+        take their C-steps together (`_ls_applies`), so do the candidates of
+        as many sets as the free memory holds (`_ls_batch`): one eigen solve
+        and one wait a round for them all; elsewhere one set after another.
+        `drawn` as `_ls_chunk`'s."""
+        var count = len(sets)
+        var at_once = 1
+        comptime if MCD_LOCKSTEP:
+            if _ls_applies(sets[0].c):
+                at_once = self._ls_batch(count * per, sets[0].c) // per
+        var s = 0
+        while s < count:  # driver-loop: over batches of row sets (the free-memory bound)
+            comptime if MCD_LOCKSTEP:
+                var m = min(at_once, count - s)
+                if m > 1:
+                    var part = List[DMat](capacity=m)
+                    var begun = List[Int](capacity=m)
+                    for g in range(s, s + m):  # driver-loop: over the batch's row sets (views)
+                        part.append(DMat(rows_of=sets[g], row0=0, rows=sets[g].r))
+                        begun.append(drawn[g])
+                    var no_idx = List[Int]()
+                    self._ls_chunk(part, per, h, s * per, m * per, keep, n_iter, has_init, inits, begun, output, no_idx)
+                    s += m
+                    continue
+            if has_init:
+                self.select_init(sets[s], h, DCands(view_of=inits, first=s * per, count=per), keep, n_iter, output)
+            else:
+                self.draws = drawn[s]
+                self.select_random(sets[s], h, per, keep, n_iter, output)
+            s += 1
 
     def select_random(
         mut self, X: DMat, h: Int, trials: Int, keep: Int, n_iter: Int, mut output: DCands
@@ -2008,6 +2076,15 @@ struct DCands(Movable):
         self.det = List[Float64]()
         self.d = d
 
+    def __init__(out self, *, view_of: DCands, first: Int, count: Int):
+        """Candidates `first` .. `first + count - 1` of another arena, read in place (never freed here)."""
+        self.L = DMat(rows_of=view_of.L, row0=first, rows=count)
+        self.C = DMat(rows_of=view_of.C, row0=first * view_of.d, rows=count * view_of.d)
+        self.det = List[Float64](capacity=count)
+        self.d = view_of.d
+        for j in range(first, first + count):  # small-loop(count: candidates): one log determinant each
+            self.det.append(view_of.det[j])
+
     def count(self) -> Int:
         return len(self.det)
 
@@ -2068,10 +2145,12 @@ def _top_of(dets: List[Float64], keep: Int) raises -> List[Int]:
 @fieldwise_init
 struct McdSteps(Copyable, Movable):
     """A `fast_mcd_dev` run's counts: the resident kit's drains (its
-    `sync`s) and the log determinants evaluated (one a C-step). Read by
-    checks/mcd_step_cost_check.mojo; zero on the FAST batched route."""
+    `sync`s) and the log determinants evaluated (one a C-step), read by
+    checks/mcd_step_cost_check.mojo and zero on the FAST batched route; and
+    the C-step searches whose determinant rose, on every route."""
     var drains: Int
     var csteps: Int
+    var rose: Int
 
 
 def fast_mcd_dev(
@@ -2091,8 +2170,9 @@ def fast_mcd_dev(
     # taxi 79,925 -> 215 ms, M2 robust-ee-taxi-x 64,578 -> 267.5 ms)
     comptime if MCD_DEVICE_CSTEPS:
         from x_decomp.mcd_fast import fast_mcd_fast
-        if fast_mcd_fast(p, x_id, loc_id, cov_id, sup_id, dist_id):
-            return McdSteps(0, 0)
+        var rose = fast_mcd_fast(p, x_id, loc_id, cov_id, sup_id, dist_id)
+        if rose >= 0:
+            return McdSteps(0, 0, rose)
     var n = p[0]
     var d = p[1]
     var h = p[2]
@@ -2150,7 +2230,7 @@ def fast_mcd_dev(
             run.k.sync()
             _ = selection_all^
             _ = m0^
-            return McdSteps(run.k.drains, run.csteps)
+            return McdSteps(run.k.drains, run.csteps, run.rose)
         var merged = DCands(n_best_m, d)
         run.select_init(Xm, h_m, cands, n_best_m, 30, merged)
         _ = cands^
@@ -2171,7 +2251,78 @@ def fast_mcd_dev(
     run.k.put(dist, best.dist)
     run.k.sync()
     _ = best^
-    return McdSteps(run.k.drains, run.csteps)
+    return McdSteps(run.k.drains, run.csteps, run.rose)
+
+
+def fast_mcd_groups_dev(p: List[Int], groups: Int, x_id: Int, loc_id: Int, cov_id: Int) raises -> Int:
+    """`fast_mcd_dev`'s location and covariance of each of `groups` runs of
+    p[0] rows, one run after the other in the pool buffer `x_id`: a row a run
+    at `loc_id`, a d x d a run at `cov_id`, the words of one search a run from
+    the same seed (x_decomp/mcd.mojo `fast_mcd_groups`). The runs are
+    independent, so their candidates take their C-steps together
+    (`select_sets`); no support and no distance is made. Returns the searches
+    whose determinant rose, over every run."""
+    comptime if MCD_DEVICE_CSTEPS:
+        from x_decomp.mcd_fast import fast_mcd_groups_fast
+        var rose = fast_mcd_groups_fast(p, groups, x_id, loc_id, cov_id)
+        if rose >= 0:
+            return rose
+    var n = p[0]
+    var d = p[1]
+    var h = p[2]
+    var run = DMcd(p[3])
+    var all_rows = DMat(pool=x_id, rows=groups * n, cols=d)
+    var to_loc = DMat(pool=loc_id, rows=groups, cols=d)
+    var to_cov = DMat(pool=cov_id, rows=groups * d, cols=d)
+    var runs = List[DMat](capacity=groups)
+    for g in range(groups):  # driver-loop: over the runs (views)
+        runs.append(DMat(rows_of=all_rows, row0=g * n, rows=n))
+    var unread = List[Int](length=groups, fill=0)
+    var none = DCands(1, d)
+    var best = DCands(groups, d)
+    if n > 500:
+        var n_sub = p[4]
+        var n_ss = p[5]
+        var n_trials = p[7]
+        var n_m = p[8]
+        var n_best_m = p[10]
+        # every run's search draws the same numbers: one shuffle and one selection serve them all
+        var shuf = run.k.argsort_dev(run.k.rand(1, n, run.seed, 1000 + 1, 0))
+        var parts = List[DMat](capacity=groups * n_sub)
+        var drawn = List[Int](capacity=groups * n_sub)
+        for g in range(groups):  # driver-loop: over the runs
+            for i in range(n_sub):  # small-loop(n_sub: row subsets): one gather a subset
+                parts.append(run.k.gather_dev(runs[g], DMat(rows_of=shuf, row0=i * n_ss, rows=n_ss)))
+                drawn.append(1 + i * n_trials)
+        var cands = DCands(groups * n_sub * min(10, n_trials), d)
+        run.select_sets(parts, n_trials, p[6], 10, 2, False, none, drawn, cands)
+        parts.clear()
+        _ = shuf^
+        var selection_all = run.k.argsort_dev(run.k.rand(1, n, run.seed, 1000 + 1 + n_sub * n_trials + 1, 0))
+        var pooled = List[DMat](capacity=groups)
+        for g in range(groups):  # driver-loop: over the runs
+            pooled.append(run.k.gather_dev(runs[g], DMat(rows_of=selection_all, row0=0, rows=n_m)))
+        _ = selection_all^
+        var each = n_sub * min(10, n_trials)
+        if n < 1500:
+            run.select_sets(pooled, each, p[9], 1, 30, True, cands, unread, best)
+        else:
+            var merged = DCands(groups * n_best_m, d)
+            run.select_sets(pooled, each, p[9], n_best_m, 30, True, cands, unread, merged)
+            run.select_sets(runs, n_best_m, h, 1, 30, True, merged, unread, best)
+            _ = merged^
+        _ = pooled^
+        _ = cands^
+    else:
+        var first = DCands(groups * 10, d)
+        run.select_sets(runs, 30, h, 10, 2, False, none, unread, first)
+        run.select_sets(runs, 10, h, 1, 30, True, first, unread, best)
+        _ = first^
+    run.k.put(to_loc, best.L)
+    run.k.put(to_cov, best.C)
+    run.k.sync()
+    _ = best^
+    return run.rose
 
 
 # ---- LatentDirichletAllocation's online pass on the resident kit
@@ -2251,23 +2402,6 @@ def lda_online_dev(
 
 
 # ---- typed entries of the GPU binding doors (their shell is the sibling module)
-def mcd_dev_check(q: List[Int]) raises:
-    """`mcd_dev_py`'s plan check (runs before any buffer is read)."""
-    var n = q[0]
-    var d = q[1]
-    if n < 1 or d < 2 or n * d > 2147483647 or q[2] < 1 or q[2] > n:
-        raise Error("x_decomp: mcd needs n >= 1, d >= 2 and 1 <= h <= n")
-    if n > 500 and (q[4] < 1 or q[4] * q[5] > n or q[8] > n or q[8] < 1 or q[10] < 1):
-        raise Error("x_decomp: mcd subset plan out of range")
-
-
-def mcd_dev_run(q: List[Int], x_id: Int, loc_id: Int, cov_id: Int, sup_id: Int, dist_id: Int) raises -> Int:
-    """`fast_mcd_dev` over the caller's pool ids (an id that is not live is
-    refused by `pool_buffer`); q is the 11-word plan. Returns n."""
-    _ = fast_mcd_dev(q, x_id, loc_id, cov_id, sup_id, dist_id)
-    return q[0]
-
-
 # TOMBSTONE: the dead x_decomp exports (registrations only where the body stays live in the decomp owners; see docs/TOMBSTONES.md) deleted 2026-10-26 by 25b5daca2; code recoverable at a88745022.
 # Restore: git apply experiments/removed/dead_entries_x_decomp.patch
 

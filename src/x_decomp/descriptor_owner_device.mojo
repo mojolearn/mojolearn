@@ -13,7 +13,8 @@ from x_decomp.device import DevExec
 from x_decomp.pca_randomized_dev import DevRDev
 from x_decomp.als_dev import als_fit_dev_run
 from x_decomp.dictl_dev import dict_learning_dev_run, minibatch_dev_run, minibatch_partial_dev_run
-from x_decomp.kit_device import mcd_dev_check, mcd_dev_run
+from x_decomp.kit_device import fast_mcd_dev, fast_mcd_groups_dev
+from x_decomp.mcd import mcd_plan_check
 from x_decomp.chi2 import chi2_quantile, consistency_factor_run  # lane w530-t2: the one tail body, host scalars on every column (x_decomp/chi2_dev.mojo deleted)
 from x_decomp.pls_dev import pls_fit_dev_run
 from x_decomp.s_linalg_fast import LU_RESIDENT_ENTRIES, dev_lu_factor_run, dev_lu_solve_run
@@ -53,9 +54,12 @@ def xd_owner_device_op(op: Int, a: List[Int], p: List[Int], floats: Int) raises 
                                          xd_dim(p[0]), xd_dim(p[1]), xd_dim(p[2]), p[11], xd_dl_args(p, floats))
     if op == XD_MCD:
         var q = xd_mcd_plan(p)
-        mcd_dev_check(q)
-        # i[11 .. 15]: the pool ids of X and of the four answers; no host address is read
-        return mcd_dev_run(q, p[11], p[12], p[13], p[14], p[15])
+        mcd_plan_check(q)
+        # i[11 .. 15]: the pool ids of X and of the four answers (an id that is not live is refused by `pool_buffer`); no
+        # host address is read
+        if p[16] > 0:
+            return fast_mcd_groups_dev(q, xd_dim(p[16]), p[11], p[12], p[13])
+        return fast_mcd_dev(q, p[11], p[12], p[13], p[14], p[15]).rose
     if op == XD_CONSISTENCY_FACTOR:
         xd_f64(a[0])[unsafe_offset=0] = consistency_factor_run(xd_float(floats, 0), xd_float(floats, 1), xd_float(floats, 2))
         return 0

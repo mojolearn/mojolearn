@@ -34,10 +34,12 @@ from std.builtin.sort import sort
 from std.sys.compile import is_defined
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, identical_mul64
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_workers
 
 from x_decomp.cells import F32Ptr
 from x_decomp.exec_trait import Exec
-from x_decomp.kit import Kit, Mat, OP_ABS, OP_LOGS, OP_MUL, OP_RECIP, OP_SCALE, OP_SUB, take_rows
+from x_decomp.kit import Kit, Mat, OP_ABS, OP_LOGS, OP_MUL, OP_RECIP, OP_SCALE, OP_SUB, mat_from, take_rows
 
 # The C-step's log determinant is a partial-pivot LU's and its precision a round-robin Jacobi pinvh (the measured
 # route of 0.8.25 .. 0.8.41, the default again since 2026-11-13). The blocked Cholesky C-step that replaced them in
@@ -281,11 +283,14 @@ struct Mcd[E: Exec]:
     var k: Kit[Self.E]
     var seed: Int
     var draws: Int
+    # the C-step searches whose log determinant went up (`det_rose`), scikit-learn's RuntimeWarning
+    var rose: Int
 
     def __init__(out self, seed: Int):
         self.k = Kit[Self.E]()
         self.seed = seed
         self.draws = 0
+        self.rose = 0
 
     # ---- the composites of _expansion_decomp.py
     def colmean(self, A: Mat) raises -> Mat:
@@ -431,6 +436,8 @@ struct Mcd[E: Exec]:
             raise Error("x_decomp MinCovDet: the first C-step's log determinant is not finite")
         # sklearn's checks in its order, the last one that fires wins
         var use_prev = have_prev and det_rose(det, prev_det)
+        if use_prev:
+            self.rose += 1
         if iters == 0:
             use_prev = False
         if use_prev:
@@ -469,64 +476,124 @@ struct Mcd[E: Exec]:
         return out^
 
 
+def mcd_plan_check(q: List[Int]) raises:
+    """The plan [n, d, h, seed, n_sub, n_ss, h_sub, n_trials, n_m, h_m,
+    n_best_m] of a search, before any buffer is read (every column's)."""
+    var n = q[0]
+    var d = q[1]
+    if n < 1 or d < 2 or n * d > 2147483647 or q[2] < 1 or q[2] > n:
+        raise Error("x_decomp: mcd needs n >= 1, d >= 2 and 1 <= h <= n")
+    if n > 500 and (q[4] < 1 or q[4] * q[5] > n or q[8] > n or q[8] < 1 or q[10] < 1):
+        raise Error("x_decomp: mcd subset plan out of range")
+
+
+def _search[E: Exec](mut run: Mcd[E], X: Mat, p: List[Int], want_dist: Bool, mut rows: List[Int]) raises -> Est:
+    """The best candidate of one search over X's rows (`p` as `fast_mcd`'s), with its final distances when `want_dist`.
+    `rows`: where its support rows and distances lie in X (left empty: they are X's own)."""
+    var n = p[0]
+    var h = p[2]
+    if n <= 500:
+        var first = run.select_random(X, h, 30, 10, 2, False)
+        var whole = run.select_init(X, h, first, 1, 30, want_dist)
+        return whole[0].copy()
+    var n_sub = p[4]
+    var n_ss = p[5]
+    var h_sub = p[6]
+    var n_trials = p[7]
+    var n_m = p[8]
+    var h_m = p[9]
+    var n_best_m = p[10]
+    var shuf = run.perm(n)
+    var pool = List[Est]()
+    for i in range(n_sub):
+        var part = List[Int](capacity=n_ss)
+        for a in range(i * n_ss, (i + 1) * n_ss):
+            part.append(shuf[a])
+        var cur = take_rows(X, part)
+        var got = run.select_random(cur, h_sub, n_trials, 10, 2, False)
+        for e in range(len(got)):
+            pool.append(got[e].copy())
+    var selection_all = run.perm(n)
+    var selection = List[Int](capacity=n_m)
+    for a in range(n_m):
+        selection.append(selection_all[a])
+    var Xm = take_rows(X, selection)
+    var merged = run.select_init(Xm, h_m, pool, n_best_m, 30, want_dist and n < 1500)
+    if n < 1500:
+        rows = selection^
+        return merged[0].copy()
+    var full = run.select_init(X, h, merged, 1, 30, want_dist)
+    return full[0].copy()
+
+
 def fast_mcd[E: Exec](
     X: Mat, p: List[Int], loc_out: F32Ptr, cov_out: F32Ptr, sup_out: F32Ptr, dist_out: F32Ptr,
-) raises:
+) raises -> Int:
     """`MinCovDet._fast_mcd` for p >= 2. `p` = [n, n_features, h, seed,
     n_sub, n_ss, h_sub, n_trials, n_m, h_m, n_best_m], every integer the
     Python caller computed from n, p and h (the same float expressions it
     always used). Writes location (p), covariance (p x p), the support mask
-    (n, 0 or 1) and the distances (n)."""
+    (n, 0 or 1) and the distances (n). Returns how many of its C-step
+    searches saw their determinant rise."""
     var n = p[0]
-    var d = p[1]
-    var h = p[2]
     var run = Mcd[E](p[3])
-    var best: Est
+    var rows = List[Int]()
+    var best = _search(run, X, p, True, rows)
     var support = List[Float32](length=n, fill=Float32(0))
     var dist = List[Float32](length=n, fill=Float32(0))
-    if n > 500:
-        var n_sub = p[4]
-        var n_ss = p[5]
-        var h_sub = p[6]
-        var n_trials = p[7]
-        var n_m = p[8]
-        var h_m = p[9]
-        var n_best_m = p[10]
-        var shuf = run.perm(n)
-        var pool = List[Est]()
-        for i in range(n_sub):
-            var rows = List[Int](capacity=n_ss)
-            for a in range(i * n_ss, (i + 1) * n_ss):
-                rows.append(shuf[a])
-            var cur = take_rows(X, rows)
-            var got = run.select_random(cur, h_sub, n_trials, 10, 2, False)
-            for e in range(len(got)):
-                pool.append(got[e].copy())
-        var selection_all = run.perm(n)
-        var selection = List[Int](capacity=n_m)
-        for a in range(n_m):
-            selection.append(selection_all[a])
-        var Xm = take_rows(X, selection)
-        var merged = run.select_init(Xm, h_m, pool, n_best_m, 30, n < 1500)
-        if n < 1500:
-            ref m0 = merged[0]
-            for a in range(len(selection)):
-                dist[selection[a]] = m0.dist.d[a]
-            for a in range(len(m0.sel)):
-                support[selection[m0.sel[a]]] = Float32(1)
-            _write(m0.loc, m0.cov, support, dist, d, loc_out, cov_out, sup_out, dist_out)
-            return
-        var full = run.select_init(X, h, merged, 1, 30, True)
-        best = full[0].copy()
+    if len(rows) > 0:
+        for a in range(len(rows)):
+            dist[rows[a]] = best.dist.d[a]
+        for a in range(len(best.sel)):
+            support[rows[best.sel[a]]] = Float32(1)
     else:
-        var first = run.select_random(X, h, 30, 10, 2, False)
-        var full = run.select_init(X, h, first, 1, 30, True)
-        best = full[0].copy()
-    for a in range(len(best.sel)):
-        support[best.sel[a]] = Float32(1)
-    for i in range(n):
-        dist[i] = best.dist.d[i]
-    _write(best.loc, best.cov, support, dist, d, loc_out, cov_out, sup_out, dist_out)
+        for i in range(n):
+            dist[i] = best.dist.d[i]
+        for a in range(len(best.sel)):
+            support[best.sel[a]] = Float32(1)
+    _write(best.loc, best.cov, support, dist, p[1], loc_out, cov_out, sup_out, dist_out)
+    return run.rose
+
+
+def fast_mcd_groups[E: Exec](
+    x: F32Ptr, p: List[Int], groups: Int, mut locs: List[Float32], mut covs: List[Float32],
+) raises -> Int:
+    """`fast_mcd`'s location and covariance of each of `groups` runs of p[0]
+    rows of `x`, one run after the other, into `locs` (groups x d) and `covs`
+    (groups x d x d): each its own search from the same seed, as its own fit
+    would make it. The runs are independent units, one a core; where they are
+    fewer than the cores and long, one after another, each search across the
+    cores. The first refused run's words are raised. Returns the searches
+    whose determinant rose, over every run."""
+    var n = p[0]
+    var d = p[1]
+    var rose = List[Int](length=groups, fill=0)
+    var refused = List[String](length=groups, fill=String(""))
+
+    def one(g: Int) {imm x, imm p, imm n, imm d, mut locs, mut covs, mut rose, mut refused}:
+        try:
+            var run = Mcd[E](p[3])
+            var rows = List[Int]()
+            var best = _search(run, mat_from(x.unsafe_offset(g * n * d), n, d), p, False, rows)
+            for j in range(d):
+                locs[g * d + j] = best.loc.d[j]
+            for j in range(d * d):
+                covs[g * d * d + j] = best.cov.d[j]
+            rose[g] = run.rose
+        except error:
+            refused[g] = String(error)
+
+    if n > 500 and groups < host_predict_workers():
+        for g in range(groups):  # driver-loop: over a few long runs, each search split across the cores
+            one(g)
+    else:
+        host_parallelize(one, groups)
+    var total = 0
+    for g in range(groups):  # driver-loop: over the runs (their counts and refusals)
+        if refused[g].byte_length() > 0:
+            raise Error(refused[g])
+        total += rose[g]
+    return total
 
 
 def _write(
