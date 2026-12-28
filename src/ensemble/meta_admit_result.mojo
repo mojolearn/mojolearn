@@ -128,6 +128,7 @@ from core.meta_words import (
     META_OVO, META_ECOC, META_CHAIN_CLASSIFIER, META_CHAIN_REGRESSOR, META_SELF_TRAINING, META_FIXED_THRESHOLD,
     META_TUNED_THRESHOLD,
 )
+from ensemble.ensemble_member import meta_output_counts  # a fitted copy of a classifier of several outputs
 from ensemble.ensemble_member import meta_state_prefit_labels  # lane w931: a prefit stack's bases' classes
 from ensemble.ensemble_member import meta_plan_frozen_answers  # lane w971a: a frozen classifier's own classes
 from ensemble.ensemble_member import meta_state_more_words
@@ -207,6 +208,8 @@ def meta_fitted_clone_shaped(index: Int, keys: List[String], values: List[Schema
         var source = src.copy()
         if source.classes == 0 and len(labels) == 1:
             source.classes = labels[0].count()
+        elif len(source.class_counts) == 0 and len(labels) > 1:
+            source.class_counts = meta_output_counts(labels)  # (lane w1001: each output's)
         elif (source.classes == 0 and len(labels) == 0 and len(fitted_shape) == 3
               and (made.record.mask & MEMBER_CAN_CLASSIFIER) != 0):
             source.classes = fitted_shape[2]

@@ -2917,6 +2917,7 @@ def _plan_give_copies(handle: Int, form: Int, from_plans: List[MemberPlan], from
         for u in range(len(from_states)):  # small-loop(the given estimators: one copy of a fitted state each)
             var plan = _given_plan(form, words, plans, u)
             plan.classes = from_plans[u].classes
+            plan.class_counts = from_plans[u].class_counts.copy()
             var made = 0
             if lent != 0:
                 made = _given_copy(lent, u, plan)
@@ -3043,6 +3044,16 @@ def meta_plan_given_labels(handle: Int) raises -> List[MemberLabels]:
         shared_slot_unlock(lock)
 
 
+def meta_output_counts(labels: List[MemberLabels]) -> List[Int]:
+    """How many classes each output of a classifier fitted on several has (`MemberPlan.class_counts`), by which the copy of
+    its fitted state is completed (core/meta_fitted_copy_late.mojo); none for one output, whose count is the plan's
+    `classes`. Once per adopted or handed-out estimator."""
+    var counts = List[Int]()
+    for j in range(len(labels) if len(labels) > 1 else 0):  # small-loop(the outputs)
+        counts.append(labels[j].count())
+    return counts^
+
+
 def _given_new(slot: _SlotPtr, handle: Int) raises:
     """The last step of NEW for a state of a META_ADOPTS_* form on plan entry `handle`: a FrozenEstimator given its fitted
     estimator is fitted from here (one fitted copy); a prefit form reads the entry's given ones by lend (`prefit_lent`:
@@ -3066,6 +3077,7 @@ def _given_new(slot: _SlotPtr, handle: Int) raises:
         slot[].features = Int(given.words[0])
         slot[].classes = Int(given.words[1])
         slot[].plans[0].classes = given.plans[0].classes
+        slot[].plans[0].class_counts = given.plans[0].class_counts.copy()
         slot[].states = List[Int](length=1, fill=0)
         slot[].states[0] = _given_copy(handle, 0, slot[].plans[0])
         try:
@@ -12589,13 +12601,16 @@ def _prefit_drop(slot: _SlotPtr):
     slot[].prefit_clone_words = String("")
 
 
-def _prefit_keep(slot: _SlotPtr, u: Int, src: MemberPlan, src_state: Int, classes: Int, name: String) raises:
-    """One more kept copy: the fitted `src_state` (on `src`, of `classes` classes, of class `name`) copied into a new
-    state on `_prefit_plan(slot, u)` (`_fitted_on`)."""
+def _prefit_keep(slot: _SlotPtr, u: Int, src: MemberPlan, src_state: Int, classes: Int, name: String,
+                 counts: List[Int]) raises:
+    """One more kept copy: the fitted `src_state` (on `src`, of `classes` classes, or of `counts` an output, of class
+    `name`) copied into a new state on `_prefit_plan(slot, u)` (`_fitted_on`)."""
     var source = src.copy()
     source.classes = classes
+    source.class_counts = counts.copy()
     var plan = _prefit_plan(slot, u)
     plan.classes = classes
+    plan.class_counts = counts.copy()
     var kept = _fitted_on(source, src_state, plan)
     if slot[].prefit_clone_words.byte_length() == 0 and not _frozen_plan(plan):
         slot[].prefit_clone_words = _unfitted_words(slot[].adopts, name)
@@ -12638,7 +12653,8 @@ def _prefit_adopt(slot: _SlotPtr, call: _CallPtr) raises:
         for u in range(count):  # small-loop(the adopted estimators: one copy of a fitted state each)
             var given = member_state_find_held(Int(handles[unsafe_offset=u]))
             asked_name = given[].record.name.copy()
-            _prefit_keep(slot, u, given[].plan, given[].state, counts[unsafe_offset=u], given[].record.name)
+            _prefit_keep(slot, u, given[].plan, given[].state, counts[unsafe_offset=u], given[].record.name,
+                         meta_output_counts(given[].record.labels))
             slot[].prefit_labels.append(given[].record.labels.copy())
             if select:
                 ref shape = given[].record.fitted_shape
@@ -12682,7 +12698,8 @@ def _prefit_from_fit(slot: _SlotPtr) raises:
     var count = len(slot[].stack_kinds) if slot[].adopts == META_ADOPTS_BASES else 1
     try:
         for u in range(count):  # small-loop(the adopted estimators)
-            _prefit_keep(slot, u, slot[].plans[u], slot[].states[u], slot[].plans[u].classes, String("estimator"))
+            _prefit_keep(slot, u, slot[].plans[u], slot[].states[u], slot[].plans[u].classes, String("estimator"),
+                         slot[].plans[u].class_counts)
         slot[].prefit_labels = slot[].fitted_labels.copy()
         while len(slot[].prefit_labels) > count:  # small-loop(a stack's final estimator's list: it is fitted, not adopted)
             _ = slot[].prefit_labels.pop()
@@ -15767,6 +15784,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         # audit w934a: the fit's class count, which the completing import of a LinearSVC, a recurrent classifier .. reads (a
         # state made by name keeps none in its plan: "a fitted LinearSVC state needs its class count")
         plan.classes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].class_counts)[unsafe_offset=0]
+        plan.class_counts = meta_output_counts(given[].record.labels)  # (lane w1001: or each output's)
         var made = member_new(plan)
         try:
             meta_fitted_copy_late(plan, given[].state, plan, made.state)
@@ -15775,6 +15793,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error(state_copy_refusal(_name(slot[].kind), given[].record.name, String(error)))
         _drop_states(slot)
         _expand(slot, 1)
+        slot[].plans[0].class_counts = plan.class_counts.copy()
         slot[].states = List[Int](length=1, fill=made.state)
         return
     elif call[].block == META_BLOCK_MORE_CODES and (slot[].kind == META_SELF_TRAINING or slot[].kind == META_OVO):
