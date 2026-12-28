@@ -3139,7 +3139,7 @@ structure Params where
   topK : Arg := .unset
   /-- Renormalize the kept routing probabilities. Default: `true`. -/
   normTopkProb : Arg := .unset
-  /-- The activation of each expert's gate, by its Hugging Face name: 'silu' (or 'swish'), 'gelu', 'gelu_pytorch_tanh', 'relu', 'relu6', 'leaky_relu' (slope 0.01), 'sigmoid', 'tanh', 'mish', 'linear' or 'quick_gelu'. One of: "silu", "swish", "gelu", "gelu_pytorch_tanh", "relu", "relu6", "leaky_relu", "sigmoid", "tanh", "mish", "linear", "quick_gelu". Default: `"silu"`. -/
+  /-- The activation of each expert's gate, by its Hugging Face name: 'silu' (or 'swish'), 'gelu', 'gelu_pytorch_tanh', 'relu', 'relu6', 'leaky_relu' (slope 0.01), 'sigmoid', 'tanh', 'mish', 'linear', 'quick_gelu', 'gelu_10' ('gelu' held within [-10, 10]), 'laplace' or 'relu2' (the square of 'relu'). 'prelu' is refused: it learns its slope, a weight this block does not have. One of: "silu", "swish", "gelu", "gelu_pytorch_tanh", "relu", "relu6", "leaky_relu", "sigmoid", "tanh", "mish", "linear", "quick_gelu", "gelu_10", "laplace", "relu2". Default: `"silu"`. -/
   hiddenAct : Arg := .unset
   /-- Seed of the N(0, 0.02**2) weight initialization. With None the layers of a program draw in turn from one fixed sequence: two blocks of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   randomState : Arg := .unset

@@ -7,7 +7,7 @@
 \usage{medimg}
 \format{An environment holding:
 \itemize{
-\item compute_dice(y_pred, y, include_background = TRUE, ignore_empty = TRUE, num_classes = NULL, ..., numeric_mode = NULL, device = NULL): Dice coefficient per batch item and class of one-hot segmentations (monai.metrics.compute_dice).
+\item compute_dice(y_pred, y, include_background = TRUE, ignore_empty = TRUE, num_classes = NULL, ..., numeric_mode = NULL, device = NULL): Dice coefficient per batch item and class of segmentations, one-hot or label maps (monai.metrics.compute_dice).
 \item compute_iou(y_pred, y, include_background = TRUE, ignore_empty = TRUE, ..., numeric_mode = NULL, device = NULL): Intersection over union per batch item and class (monai.metrics.compute_iou).
 \item get_confusion_matrix(y_pred, y, include_background = TRUE, ..., numeric_mode = NULL, device = NULL): Per batch item and class [tp, fp, tn, fn] counts of one-hot segmentations (monai.metrics.get_confusion_matrix).
 \item compute_confusion_matrix_metric(metric_name, confusion_matrix, ..., numeric_mode = NULL, device = NULL): A rate of a confusion matrix whose last axis is [tp, fp, tn, fn] (monai.metrics.compute_confusion_matrix_metric).

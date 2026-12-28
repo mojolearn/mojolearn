@@ -1,14 +1,17 @@
 function varargout = lombscargle_false_alarm_probability(varargin)
-%LOMBSCARGLE_FALSE_ALARM_PROBABILITY  The false-alarm probability of Lomb-Scargle peak heights, as astropy's LombScargle.false_alarm_probability with normalization 'standard' (lombscargle(..., normalize=True, floating_mean=True)): the probability that noise alone gives a peak this high anywhere up to fmax. method: 'baluev' (default, a tight upper bound), 'davies', 'naive' or 'single' (one frequency). fmax is angular unless frequency_unit='cycles'; dy are the observations' uncertainties (None: equal). Example: fap = lombscargle_false_alarm_probability(pgram.max(), t, 2 * pi * 5.0).
+%LOMBSCARGLE_FALSE_ALARM_PROBABILITY  The false-alarm probability of Lomb-Scargle peak heights, as astropy's LombScargle.false_alarm_probability: the probability that noise alone gives a peak this high anywhere up to fmax. method: 'baluev' (default, a tight upper bound), 'davies', 'naive', 'single' (one frequency), or 'bootstrap', which draws the observations y anew n_bootstraps times and counts the series whose own highest peak is at least as high. normalization names what the power is: 'standard' (lombscargle(..., normalize=True, floating_mean=True)), z; 'model', z / (1 - z); 'log', -ln(1 - z); 'psd', z times half the sum of (y - mean)^2 / dy^2. fmax is angular unless frequency_unit='cycles'; dy are the observations' uncertainties (None: equal). Example: fap = lombscargle_false_alarm_probability(pgram.max(), t, 2 * pi * 5.0).
 %   [false_alarm_probability] = mojolearn.signal.lombscargle_false_alarm_probability(power, x, fmax, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     power: an array (F64). Standard-normalized peak heights, in [0, 1].
+%     power: an array (F64). The peak heights, in the normalization named ('standard': in [0, 1]).
 %     x: an array (F64). The observation times.
 %     dy: an array (F64), optional. The uncertainties of the observations.
+%     y: an array (F64), optional. The observations; method='bootstrap' needs them, the others do not read them.
 %     fmax: The highest frequency searched (angular unless frequency_unit='cycles') (float, required).
-%     method: 'baluev', 'davies', 'naive' or 'single' (str, default "baluev").
-%     normalization: The normalization of power: 'standard' (str, default "standard").
+%     method: 'baluev', 'davies', 'naive', 'single' or 'bootstrap' (str, default "baluev").
+%     normalization: The normalization of power: 'standard', 'model', 'log' or 'psd' (str, default "standard").
 %     frequency_unit: 'angular' (default) or 'cycles': the unit of fmax (str, default "angular").
+%     n_bootstraps: How many series method='bootstrap' draws (int, default 1000).
+%     random_seed: The seed of method='bootstrap''s draws; None uses 0, so calls repeat (int|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: false_alarm_probability
 %     false_alarm_probability: The probability for each power.
