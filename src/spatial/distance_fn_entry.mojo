@@ -97,7 +97,7 @@ from core.neural_context import process_ctx
 from core.device_lent import (
     LENT_INFINITE, LENT_NAN, LENT_NEGATIVE, answer_land, answer_words, is_lent_word, lent_address, lent_marks, lent_words,
 )
-from core.host_finite_scan import host_all_finite_f32
+from core.host_finite_scan import host_all_finite_f32_strided
 # lane w1050: a metric and its keywords as an estimator holds them (`distance_rows`)
 from neighbors.metric_space import MSPACE_FORM_NONE, MSPACE_FORM_V, MSPACE_FORM_VI, MSPACE_FORM_W
 from core.pairwise_ask import PairwiseAsk
@@ -1196,7 +1196,8 @@ def distance_rows[DEVICE: Bool](x: Int, m: Int, k: Int, first: Int, rows: Int, a
     a part of them its full one, each cell the same distance. `x` and `dst` are host addresses or, on a GPU column,
     hand-off words of slots, read and written where they lie. A variance or a matrix left out is X's own, of all its rows.
     X with a NaN or an infinity is refused, and so is a pair without a finite distance (correlation of a constant row): no
-    fit can use one. Once per call.
+    fit can use one; asked with THE MISSING WORD (core/pairwise_ask.mojo), X is tested as pairwise_distances tests it and
+    such a pair is answered NaN. Once per call.
 
     With `others` (an address word as `x`) the distances are pairwise_distances(X, Y): of the m rows at `x` to the
     `n_others` rows there, m x n_others words; first 0 and rows m. The V and VI of the metrics that need one must be given."""
@@ -1232,8 +1233,8 @@ def distance_rows[DEVICE: Bool](x: Int, m: Int, k: Int, first: Int, rows: Int, a
     if ask.form != MSPACE_FORM_NONE:
         values = _ask_values(ask, k)
         a[_A_W if ask.form == MSPACE_FORM_W else (_A_V if ask.form == MSPACE_FORM_V else _A_VI)] = Int(values.unsafe_ptr())
-    if ask.code == PD_NAN_EUCLIDEAN:
-        # (`_prepare` lets this metric's NaN through; the estimators refuse one in X whatever the metric)
+    if ask.code == PD_NAN_EUCLIDEAN and ask.missing == 0:
+        # (`_prepare` lets this metric's NaN through; an estimator that validates X itself refuses one whatever the metric)
         _finite_check[DEVICE](a[_A_X], m * k, 1, "X", q[_I_XDTYPE])
         _finite_check[DEVICE](a[_A_Y], n_others * k, 1, "Y", q[_I_YDTYPE])
     var pl = _Plan(_MODE_SYM)
@@ -1252,12 +1253,14 @@ def distance_rows[DEVICE: Bool](x: Int, m: Int, k: Int, first: Int, rows: Int, a
     _run_pairs[DEVICE](run, pl, at, 0, List[Int]())
     held.keep()  # read by the run through their addresses: named after it
     _ = len(values)
+    if ask.missing != 0:
+        return
     var finite = True
     comptime if DEVICE:
         if pl.stays:
             finite = (lent_marks(_dist_ctx(), at, cells) & (LENT_NAN | LENT_INFINITE)) == 0
     if not pl.stays:
-        finite = host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at), cells)
+        finite = host_all_finite_f32_strided(at, 4 * cells, 4, 1, cells)
     if not finite:
         raise Error("ValueError: metric '" + pd_metric_name(ask.code) + "' gives two rows of X no finite distance")
 

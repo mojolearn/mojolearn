@@ -15,7 +15,11 @@ feature, MSPACE_FORM_V seuclidean's variances, MSPACE_FORM_VI mahalanobis' inver
 tail (seuclidean's variances and mahalanobis' matrix are then X's own, as scikit-learn takes them).
 
 THE INTS. A request between units or to a kernel entry carries whole words only: `put_ints` / `pairwise_ask_of_ints` write
-and read [the PD_* code, the bits of p, the form, the size, the bits of each value]. No address is passed.
+and read [the PD_* code, the bits of p, the form, the size, the missing word, the bits of each value]. No address is passed.
+
+THE MISSING WORD. An estimator whose reference tests X as `pairwise_distances` does asks with 1: a NaN of X is a missing
+value under 'nan_euclidean', and a pair without a distance (no feature present in both rows, a constant row's correlation)
+is answered NaN, for the caller to place. 0: X is finite and a pair without a finite distance is refused.
 
 A leaf of the floor: no import, no state. Once per construction and once per fit; the loops are over a metric's own
 values."""
@@ -30,7 +34,7 @@ comptime _PRECOMPUTED = -1
 #: an estimator's metric word of a name served by `pairwise_distances`: this and the PD_* code
 comptime PAIRWISE_METRIC_BASE = 16
 #: the ints before a metric's own values
-comptime PAIRWISE_ASK_HEAD = 4
+comptime PAIRWISE_ASK_HEAD = 5
 #: the tail's words before the values: the form, the size, the dict's p
 comptime PAIRWISE_TAIL_HEAD = 3
 
@@ -41,6 +45,7 @@ struct PairwiseAsk(Copyable, Movable, Defaultable):
     var p: Float64           # minkowski's; 0: not given
     var form: Int            # MSPACE_FORM_*
     var size: Int            # the features the values are for
+    var missing: Int         # 1: THE MISSING WORD (module note)
     var values: List[Float64]
 
     def __init__(out self):
@@ -48,6 +53,7 @@ struct PairwiseAsk(Copyable, Movable, Defaultable):
         self.p = 0.0
         self.form = _FORM_NONE
         self.size = 0
+        self.missing = 0
         self.values = List[Float64]()
 
     def put_ints(self, mut ints: List[Int]):
@@ -56,6 +62,7 @@ struct PairwiseAsk(Copyable, Movable, Defaultable):
         ints.append(Int(bitcast[DType.int64](self.p)))
         ints.append(self.form)
         ints.append(self.size)
+        ints.append(self.missing)
         for k in range(len(self.values)):  # small-loop(the metric's own values, once per request)
             ints.append(Int(bitcast[DType.int64](self.values[k])))
 
@@ -69,6 +76,7 @@ def pairwise_ask_of_ints(ints: List[Int], first: Int) raises -> PairwiseAsk:
     ask.p = bitcast[DType.float64](Int64(ints[first + 1]))
     ask.form = ints[first + 2]
     ask.size = ints[first + 3]
+    ask.missing = ints[first + 4]
     for k in range(first + PAIRWISE_ASK_HEAD, len(ints)):  # small-loop(the metric's own values, once per request)
         ask.values.append(bitcast[DType.float64](Int64(ints[k])))
     return ask^

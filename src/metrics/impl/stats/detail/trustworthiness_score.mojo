@@ -123,7 +123,7 @@ comptime TRUST_MAX_K = 256
 def _trust_distance[GIVEN: Bool](x: MutPointer[Float32, MutAnyOrigin], row: Int, other: Int, m: Int) -> Float32:
     """The euclidean distance of two rows of X, or (GIVEN) their entry of a distance matrix."""
     comptime if GIVEN:
-        return trust_given_distance(x, row, other, m)
+        return trust_given_distance(x.unsafe_load(row * m + other), other == row)
     else:
         return l2sqrt_unexpanded(x, row, other, m)
 
