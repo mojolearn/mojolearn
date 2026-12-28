@@ -31,10 +31,10 @@ from x_ann.tsne_core import (
     ts_all_cell, ts_given_cell, ts_grad_square_cell, ts_sum_cell, tsne_block_rows, tsne_nn, tsne_symmetrize, tsne_validate,
 )
 from x_ann.tsne_core import TS_LANE_FOLD, TS_LANES
-from x_ann.mani_tsne_run import TS_ITER_CHECK, TSNE_INPUT_NEGATIVE, TSNE_NO_STOPS, TsneRules
+from x_ann.mani_tsne_run import TS_ITER_CHECK, TSNE_INPUT_NEGATIVE, TSNE_NO_STOPS, TsneRules, tsne_check_input_status
 # lane w1050: the affinities by another metric, its distances pairwise_distances' own run
-from core.device_lent import LENT_INFINITE, LENT_NAN, LENT_NEGATIVE, lent_marks
-from core.fold_x_device import fold_x_fill, fold_x_new, fold_x_release, fold_x_store_into
+from core.device_lent import LENT_INFINITE, LENT_NAN, LENT_NEGATIVE, handed_words, lent_marks
+from core.fold_x_device import fold_x_new, fold_x_release, fold_x_store_into
 from core.pairwise_ask import PairwiseAsk, pairwise_ask_of_ints
 from core.session_context import sequence_ctx
 from neighbors.impl.distance.detail.distance_cells import PD_PRECOMPUTED
@@ -736,17 +736,16 @@ def _asked_rows(ctx: DeviceContext, dx: DeviceBuffer[DType.float32], n: Int, d: 
     try:
         fold_x_store_into(ctx, x_word, dx, n * d)  # waits
         d_word = fold_x_new(sequence_ctx(), block * n)
-        var dm = ctx.enqueue_create_buffer[DType.float32](block * n)
+        var dm = handed_words[DType.float32](ctx, d_word, block * n)  # (the slot's own words: the run writes, the launch reads)
         var first = 0
         while first < n:  # driver-loop: over the blocks of rows
             var rows = min(block, n - first)
             seam_pairwise_rows(x_word, n, d, first, rows, ask, d_word)
-            fold_x_fill(ctx, dm, d_word, rows * n)
             ctx.enqueue_function[given_rows_kernel](Int32(rows), Int32(first), Int32(n), dm.unsafe_ptr(), Int32(nn),
                                                     dnd.unsafe_ptr(), dni.unsafe_ptr(), grid_dim=_grid(rows), block_dim=TPB)
             ctx.synchronize()  # the next block's run rewrites the slot
             first += rows
-        _ = dm^
+        _ = dm^  # a view: the slot is freed below, after the last wait
     finally:
         fold_x_release(sequence_ctx(), x_word)
         fold_x_release(sequence_ctx(), d_word)
@@ -963,15 +962,16 @@ def tsne_fit_device(
     if len(asked) > 0:
         # lane w1050: one compare a fit for the euclidean distance
         var ask = pairwise_ask_of_ints(asked, 0)
+        # X is refused here, before a distance is formed, in the words both columns share (`tsne_check_input_status`): the
+        # euclidean fit reads its status word at the end
+        var marks = lent_marks(ctx, Int(dx.unsafe_ptr()), n * d)
+        if (marks & (LENT_NAN | LENT_INFINITE)) != 0:
+            tsne_check_input_status(1)
         if ask.code != PD_PRECOMPUTED:
             _asked_rows(ctx, dx, n, d, nn, ask, dnd, dni)
         else:
-            var marks = lent_marks(ctx, Int(dx.unsafe_ptr()), n * n)
-            if marks & (LENT_NAN | LENT_INFINITE | LENT_NEGATIVE) != 0:
-                if finite_word != 0:
-                    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = Int32(
-                        TSNE_INPUT_NEGATIVE if marks & (LENT_NAN | LENT_INFINITE) == 0 else 1)
-                return 0
+            if (marks & LENT_NEGATIVE) != 0:
+                tsne_check_input_status(TSNE_INPUT_NEGATIVE)
             ctx.enqueue_function[given_rows_kernel](Int32(n), Int32(0), Int32(n), dx.unsafe_ptr(), Int32(nn),
                                                     dnd.unsafe_ptr(), dni.unsafe_ptr(), grid_dim=_grid(n), block_dim=TPB)
     elif exact:

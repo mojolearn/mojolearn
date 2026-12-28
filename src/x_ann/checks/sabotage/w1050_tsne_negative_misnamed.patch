@@ -1,8 +1,7 @@
 diff --git a/x_ann/mani_tsne_run.mojo b/x_ann/mani_tsne_run.mojo
 --- a/x_ann/mani_tsne_run.mojo
 +++ b/x_ann/mani_tsne_run.mojo
-@@ -150,7 +150,7 @@
-
+@@ -151,6 +151,6 @@
  def tsne_check_input_status(status: Int) raises:
      """X's status word from the device upload; nonzero refuses X."""
 -    if status == TSNE_INPUT_NEGATIVE:

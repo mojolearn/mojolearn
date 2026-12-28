@@ -21,6 +21,7 @@ from x_ann.mani_tsne_run import TSNE_INPUT_NEGATIVE, TSNE_NO_STOPS
 from x_ann.neighbors_entry_table_ann import ann_tsne_asked  # lane w1050: another metric's words
 from neighbors.impl.distance.detail.distance_cells import PD_PRECOMPUTED
 from core.shared_slot import SharedSlot
+from core.family_cast_impl import family_min_f32
 from core.host_finite_scan import host_all_finite_f32, host_finite_status
 from x_ann.neighbors_entry_table_ann import (
     ANN_OP_IVF_PQ_SEARCH, ANN_OP_IVF_SQ_SEARCH, ANN_OP_IVF_RABITQ_SEARCH, ANN_OP_CAGRA_SEARCH,
@@ -40,7 +41,7 @@ from x_ann.filter_topk import filter_topk_host
 from x_ann.tsne_init import TSNE_INIT_GIVEN, TSNE_INIT_RANDOM, tsne_first_components, tsne_init_y0
 from x_ann.ivf_pq_core import F32P, I32P
 from x_ann.host.cagra_host import cagra_search_host
-from x_ann.host.tsne_host import tsne_any_negative_host, tsne_fit_host
+from x_ann.host.tsne_host import tsne_fit_host
 from x_ann.host.ivf_pq_host import ivf_pq_search_host, ivf_sq_search_host, ivf_rabitq_search_host
 
 
@@ -221,7 +222,9 @@ def ann_tsne_fit_host_run(a: List[Int], p: List[Int], f: List[Float64]) raises -
         _ = x^  # the scan read it through its address; keep it alive past the scan
         return 1
     var asked = ann_tsne_asked(p)
-    if test and len(asked) > 0 and asked[0] == PD_PRECOMPUTED and tsne_any_negative_host(x, n * d):
+    if test and len(asked) > 0 and asked[0] == PD_PRECOMPUTED and (
+            family_min_f32(f32_ptr(Int(x.unsafe_ptr())), n * d) < Float32(0.0)):
+        _ = len(x)  # (read through its address above)
         return TSNE_INPUT_NEGATIVE
     var y = List[Float32]()
     var kl = Float32(0.0)

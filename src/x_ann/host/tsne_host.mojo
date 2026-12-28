@@ -203,27 +203,6 @@ def _given_rows_host(dm: F32P, rows: Int, first: Int, n: Int, nn: Int, nn_d: F32
     ann_tasks(given_rows, tasks)
 
 
-def tsne_any_negative_host(mut dm: List[Float32], count: Int) -> Bool:
-    """Whether a precomputed matrix holds a distance below 0, its words split over the host's cores."""
-    var p = fp(dm)
-    var tasks = ann_task_count(count, 1)
-    var flags = List[Int32](length=tasks, fill=Int32(0))
-    var pf = ip(flags)
-
-    def scan(t: Int) {imm}:
-        var span = ann_span(t, tasks, count)
-        for k in range(span[0], span[1]):
-            if p.unsafe_load(k) < Float32(0.0):
-                pf.unsafe_store(t, Int32(1))
-                break
-
-    ann_tasks(scan, tasks)
-    var found = False
-    for t in range(tasks):  # driver-loop: over the tasks' flags
-        found = found or flags[t] != 0
-    return found
-
-
 def _asked_rows_host(mut x: List[Float32], n: Int, d: Int, nn: Int, ask: PairwiseAsk, nn_d: F32P, nn_i: I32P) raises:
     """x_ann/tsne_device.mojo `_asked_rows` on the CPU column: the same blocks, the same cell; a precomputed matrix is X."""
     if ask.code == PD_PRECOMPUTED:
