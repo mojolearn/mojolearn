@@ -514,7 +514,7 @@ trait ClusterOps(KmeansPlusPlusOps):
 
     def agglo_merge(
         mut self, dm: Int, adj: Int, n: Int, linkage: Int, n_merges: Int, mut children: List[Int32],
-        mut dist: List[Float32],
+        mut dist: List[Float32], ch_slot: Int, h_slot: Int,
     ) raises:
         """The first n_merges merges of the unconstrained agglomerative loop
         (`agglo.agglo_tree`'s order: the live row with the lowest nearest
@@ -524,7 +524,11 @@ trait ClusterOps(KmeansPlusPlusOps):
         int slot (n x n, 0/1) of a connectivity graph from `agglo_connect`
         (the constrained loop: only connected pairs merge; the
         Lance-Williams value of a pair neither child touched is kept unless
-        ward; the merged cluster takes the union of the edges)."""
+        ward; the merged cluster takes the union of the edges). `ch_slot` and
+        `h_slot` (lane w1032; both -1: the merges come to `children` and
+        `dist`): the int slot (n_merges x 2) and the float slot the merges
+        and their values are left in, the lists then untouched; n_merges is
+        at least 1 there."""
         ...
 
     def single_walk(mut self, dm: Int, n: Int, mut order: List[Int32], mut step: List[Float32]) raises:
@@ -559,6 +563,16 @@ trait ClusterOps(KmeansPlusPlusOps):
     def tree_parent(mut self, children: Int, n: Int, m: Int, parent: Int) raises:
         """Int slot `parent` (n + m) = each node's parent, a root its own:
         merge t of the int slot `children` (m x 2) is node n + t."""
+        ...
+
+    def merge_heights(mut self, hgt: Int, m: Int, dst: Int) raises:
+        """Float slot `dst` (m >= 1) = the heights linkage reports for the merge
+        values in float slot `hgt` (`tree_bodies.merge_height_cell`)."""
+        ...
+
+    def merge_rows(mut self, children: Int, hgt: Int, sizes: Int, turned: Int, m: Int, dst: Int) raises:
+        """Float slot `dst` (m x 4) = linkage's Z (`tree_bodies.merge_row_cell`);
+        `turned` >= 0: the int slot of the merges whose clusters change places."""
         ...
 
     def tree_roots(mut self, parent: Int, total: Int, rank1: Int) raises -> Int:

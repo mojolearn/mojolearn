@@ -132,6 +132,9 @@ from x_cluster.device_tree import (
     tree_root_rank_kernel,
     tree_scatter_kernel,
     tree_walk_kernel,
+    merge_top_kernel,
+    merge_height_kernel,
+    merge_row_kernel,
     tree_order_kernel,
     tree_cophenet_kernel,
     tree_tour_kernel,
@@ -147,7 +150,7 @@ from x_cluster.device_tree import (
     olo_end_kernel,
     olo_trace_kernel,
 )
-from x_cluster.tree_bodies import TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS
+from x_cluster.tree_bodies import TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS, MERGE_RUN
 from x_cluster.device_post import (
     IDN_OPTICS_FUSED_STEP,
     optics_fused_kernel,
@@ -2859,7 +2862,7 @@ struct DeviceOps(ClusterOps):
 
     def agglo_merge(
         mut self, dm: Int, adj: Int, n: Int, linkage: Int, n_merges: Int, mut children: List[Int32],
-        mut dist: List[Float32],
+        mut dist: List[Float32], ch_slot: Int, h_slot: Int,
     ) raises:
         if n * n > 2147483647:
             raise Error("AgglomerativeClustering: n * n exceeds the Int32 index bound")
@@ -2874,8 +2877,9 @@ struct DeviceOps(ClusterOps):
         var md = ctx.enqueue_create_buffer[DType.float32](n)
         var sz = ctx.enqueue_create_buffer[DType.float32](n)
         var stf = ctx.enqueue_create_buffer[DType.float32](3)
-        var nch = max(2 * n_merges, 1)
-        var ndv = max(n_merges, 1)
+        var kept = ch_slot >= 0  # the merges stay in the caller's slots
+        var nch = 1 if kept else max(2 * n_merges, 1)
+        var ndv = 1 if kept else max(n_merges, 1)
         var ch = ctx.enqueue_create_buffer[DType.int32](nch)
         var dv = ctx.enqueue_create_buffer[DType.float32](ndv)
         var nb = (n + AGG_PER - 1) // AGG_PER
@@ -2890,6 +2894,9 @@ struct DeviceOps(ClusterOps):
         var p_stf = stf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var p_ch = ch.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var p_dv = dv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        if kept:
+            p_ch = self._ip(ch_slot)
+            p_dv = self._fp(h_slot)
         var p_part = part.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var p_dm = self._fp(dm)
         var con = Int32(1) if adj >= 0 else Int32(0)
@@ -2915,11 +2922,12 @@ struct DeviceOps(ClusterOps):
                 p_dm, p_live, p_nn, p_md, Int32(n), p_st, p_lst, p_adj, con, grid_dim=rb, block_dim=AGG_TPB,
             )
         var h_st = List[Int32](length=4, fill=Int32(0))
-        children = List[Int32](length=nch, fill=Int32(0))
-        dist = List[Float32](length=ndv, fill=Float32(0))
         ctx.enqueue_copy(dst_ptr=h_st.unsafe_ptr(), src_buf=st)
-        ctx.enqueue_copy(dst_ptr=children.unsafe_ptr(), src_buf=ch)
-        ctx.enqueue_copy(dst_ptr=dist.unsafe_ptr(), src_buf=dv)
+        if not kept:
+            children = List[Int32](length=nch, fill=Int32(0))
+            dist = List[Float32](length=ndv, fill=Float32(0))
+            ctx.enqueue_copy(dst_ptr=children.unsafe_ptr(), src_buf=ch)
+            ctx.enqueue_copy(dst_ptr=dist.unsafe_ptr(), src_buf=dv)
         self._sync()
         _ = live^
         _ = nn^
@@ -2935,8 +2943,9 @@ struct DeviceOps(ClusterOps):
         self._ph1("agglo_merge")
         if h_st[3] != 0:
             raise Error("AgglomerativeClustering: no connected pair is left to merge")
-        children.resize(2 * n_merges, Int32(0))
-        dist.resize(n_merges, Float32(0))
+        if not kept:
+            children.resize(2 * n_merges, Int32(0))
+            dist.resize(n_merges, Float32(0))
 
     def single_walk(mut self, dm: Int, n: Int, mut order: List[Int32], mut step: List[Float32]) raises:
         self._ph0()
@@ -3329,6 +3338,26 @@ struct DeviceOps(ClusterOps):
                 self._ip(children), Int32(n), Int32(m), self._ip(parent), grid_dim=pgrid(m), block_dim=PTPB,
             )
         self._ph1("tree_parent")
+
+    def merge_heights(mut self, hgt: Int, m: Int, dst: Int) raises:
+        self._ph0()
+        var nb = (m + MERGE_RUN - 1) // MERGE_RUN
+        var tops = self.alloc(nb)
+        self.ctx.enqueue_function[merge_top_kernel](
+            self._fp(hgt), Int32(m), self._fp(tops), grid_dim=pgrid(nb), block_dim=PTPB,
+        )
+        self.ctx.enqueue_function[merge_height_kernel](
+            self._fp(hgt), self._fp(tops), Int32(m), self._fp(dst), grid_dim=pgrid(m), block_dim=PTPB,
+        )
+        self._ph1("merge_heights")
+
+    def merge_rows(mut self, children: Int, hgt: Int, sizes: Int, turned: Int, m: Int, dst: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[merge_row_kernel](
+            self._ip(children), self._fp(hgt), self._ip(sizes), self._ip(turned if turned >= 0 else sizes),
+            Int32(1) if turned >= 0 else Int32(0), Int32(m), self._fp(dst), grid_dim=pgrid(m), block_dim=PTPB,
+        )
+        self._ph1("merge_rows")
 
     def tree_roots(mut self, parent: Int, total: Int, rank1: Int) raises -> Int:
         self._ph0()

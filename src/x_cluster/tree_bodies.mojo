@@ -23,6 +23,8 @@ float64): each product `identical_mul`, each quotient `identical_div`, each root
 flushed (`ftz`), every sum in the walk's one order. SciPy works in float64: the docstrings of the public functions say
 so. Maxima and comparisons are exact.
 """
+from std.memory import bitcast
+
 from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt
 from x_cluster.bodies import FPtr, IPtr
 
@@ -115,6 +117,62 @@ def tree_walk_cell[KIND: Int](
 def tree_node_size(v: Int, n: Int, sizes: IPtr) -> Int:
     """The leaves below node v: 1 for a leaf, its merge's count otherwise."""
     return 1 if v < n else Int(sizes[unsafe_offset=v - n])
+
+
+# linkage's Z FROM ITS MERGE RECORDS (lane w1032): the rows are independent of each other once the merges are made.
+#: merges a block of the running maximum holds: a merge reads the blocks' tops before its own and its own block's words
+comptime MERGE_RUN = 256
+
+
+@always_inline
+def _height_key(h: Float32) -> UInt32:
+    """A height's order as an integer (heights are not negative; a zero's sign is dropped): the Apple GPU's float
+    compare reads a subnormal as zero."""
+    return bitcast[DType.uint32](h) & UInt32(0x7FFFFFFF)
+
+
+@always_inline
+def merge_top_cell(b: Int, hgt: FPtr, m: Int, tops: FPtr):
+    """The highest of block b's merges."""
+    var top = hgt[unsafe_offset=b * MERGE_RUN]
+    for u in range(b * MERGE_RUN + 1, min((b + 1) * MERGE_RUN, m)):
+        if _height_key(hgt[unsafe_offset=u]) > _height_key(top):
+            top = hgt[unsafe_offset=u]
+    tops[unsafe_offset=b] = top
+
+
+@always_inline
+def merge_height_cell(t: Int, hgt: FPtr, tops: FPtr, dst: FPtr):
+    """The height of merge t as linkage reports it: the highest of the merges up to t.
+
+    Every step merges the closest pair of all, and no update of single, complete, average, weighted or ward puts a
+    cluster nearer than the pair just merged was, so the real heights never fall; a computed one below the merge before
+    it is rounding. The running maximum is as near the real height as the two computed ones are, and leaves the merges
+    in the order they were made. (SciPy sorts its float64 heights and numbers the clusters again, merge after merge.)"""
+    var b = t // MERGE_RUN
+    var top = hgt[unsafe_offset=t]
+    for u in range(b * MERGE_RUN, t):
+        if _height_key(hgt[unsafe_offset=u]) > _height_key(top):
+            top = hgt[unsafe_offset=u]
+    for q in range(b):
+        if _height_key(tops[unsafe_offset=q]) > _height_key(top):
+            top = tops[unsafe_offset=q]
+    dst[unsafe_offset=t] = top
+
+
+@always_inline
+def merge_row_cell(t: Int, ch: IPtr, hgt: FPtr, sizes: IPtr, turned: IPtr, turns: Bool, dst: FPtr):
+    """Row t of Z: the two clusters merged (exchanged where `turns` and turned[t]), the height, the leaves below. A
+    cluster's number is below 2^24, which the n x n distances bound far sooner, so float32 holds it exactly."""
+    var l = ch[unsafe_offset=2 * t]
+    var r = ch[unsafe_offset=2 * t + 1]
+    if turns and turned[unsafe_offset=t] != Int32(0):
+        l = ch[unsafe_offset=2 * t + 1]
+        r = ch[unsafe_offset=2 * t]
+    dst[unsafe_offset=4 * t] = Float32(Int(l))
+    dst[unsafe_offset=4 * t + 1] = Float32(Int(r))
+    dst[unsafe_offset=4 * t + 2] = hgt[unsafe_offset=t]
+    dst[unsafe_offset=4 * t + 3] = Float32(Int(sizes[unsafe_offset=t]))
 
 
 @always_inline

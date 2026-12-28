@@ -79,6 +79,7 @@ from x_cluster.tree_bodies import (
     TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS, tree_walk_cell, tree_order_cell, tree_cophenet_cell, tree_tour_cell,
     tree_flat_key_cell, tree_flat_label_cell, tree_node_size, tree_cut_key_cell, olo_reach_cell, olo_cost_cell,
     olo_end_cell, olo_trace, tree_change_cell, tree_leader_key_cell, tree_leader_cell,
+    MERGE_RUN, merge_top_cell, merge_height_cell, merge_row_cell,
 )
 from x_cluster.post_bodies import KEY_NONE, order_key
 from x_cluster.flowsom_bodies import (
@@ -1254,7 +1255,7 @@ struct HostOps(ClusterOps):
 
     def agglo_merge(
         mut self, dm: Int, adj: Int, n: Int, linkage: Int, n_merges: Int, mut children: List[Int32],
-        mut dist: List[Float32],
+        mut dist: List[Float32], ch_slot: Int, h_slot: Int,
     ) raises:
         raise Error("x_cluster: agglo_merge is the GPU column's (the host column runs agglo_tree's loop)")
 
@@ -1305,6 +1306,36 @@ struct HostOps(ClusterOps):
         for t in range(m):
             pp[unsafe_offset=Int(pc[unsafe_offset=2 * t])] = Int32(n + t)
             pp[unsafe_offset=Int(pc[unsafe_offset=2 * t + 1])] = Int32(n + t)
+
+    def merge_heights(mut self, hgt: Int, m: Int, dst: Int) raises:
+        var nb = (m + MERGE_RUN - 1) // MERGE_RUN
+        var tops = self.alloc(nb)
+        var ph = self._fp(hgt)
+        var pt = self._fp(tops)
+        var pd = self._fp(dst)
+
+        def top(b: Int) {imm ph, imm pt, imm m}:
+            merge_top_cell(b, ph, m, pt)
+
+        host_cells(top, nb, MERGE_RUN)
+
+        def height(t: Int) {imm ph, imm pt, imm pd}:
+            merge_height_cell(t, ph, pt, pd)
+
+        host_cells(height, m, MERGE_RUN // 2 + nb // 2)
+
+    def merge_rows(mut self, children: Int, hgt: Int, sizes: Int, turned: Int, m: Int, dst: Int) raises:
+        var pc = self._ip(children)
+        var ph = self._fp(hgt)
+        var ps = self._ip(sizes)
+        var turns = turned >= 0
+        var pt = self._ip(turned if turns else sizes)
+        var pd = self._fp(dst)
+
+        def row(t: Int) {imm pc, imm ph, imm ps, imm pt, imm turns, imm pd}:
+            merge_row_cell(t, pc, ph, ps, pt, turns, pd)
+
+        host_cells(row, m, 4)
 
     def tree_roots(mut self, parent: Int, total: Int, rank1: Int) raises -> Int:
         var pp = self._ip(parent)
