@@ -63,6 +63,10 @@ from metrics.impl.silhouette_score_batched_float import (
 from metrics.impl.trustworthiness import trustworthiness_score
 from metrics.impl.v_measure import v_measure
 from metrics.impl.stats.detail.v_measure_compose import v_measure_from
+from core.identity_trace import IdentityTrace
+from metrics.impl.stats.detail.mutual_info_score import mutual_info_from_contingency_traced
+from metrics.impl.stats.detail.sf_epilogue import mi_epilogue_device
+from metrics.impl.stats.detail.sf_epilogue_core import IDN_METRIC_EPI
 
 
 # The admission is written once, in metrics/label_pair_admission.mojo (lane r3-small, 2026-11-22);
@@ -171,6 +175,22 @@ def mutual_info_score_host(
     # DEVIATION 1946: the context dies LAST, after every value built on it.
     _ = ctx^
     return out
+
+
+def mutual_info_counts_host(counts: List[Int32], k: Int, n: Int) raises -> Float64:
+    """The epilogue of `mutual_info_score` over given k x k counts of n label pairs (scikit-learn's contingency=): the
+    kernels, or in `fast` the fold, that the label form runs over the counts it makes."""
+    comptime if IDN_METRIC_EPI:
+        var ctx = process_ctx[_DEVCTX_SLOT]()
+        var cm = upload_i32(ctx, counts)
+        var out = mi_epilogue_device(ctx, cm, k, n)
+        _ = cm^
+        # DEVIATION 1946: the context dies LAST, after every value built on it.
+        _ = ctx^
+        return out
+    else:
+        var off = IdentityTrace.disabled()
+        return mutual_info_from_contingency_traced(off, counts, k, n, String(""))
 
 
 # lane metrics-split-1 (2026-11-28): accuracy_score_weighted_host and r2_score_weighted_host moved verbatim to

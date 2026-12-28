@@ -2603,7 +2603,7 @@ def CensoredData.numCensored (s : CensoredData) : IO Value :=
 
 /-- The parts of a diagonal covariance, as scipy.stats.Covariance.from_diagonal: values of 0 (or below) make a singular one, whose density is that on the coordinates left. Example: covariance_log_pdet(covariance_from_diagonal([1, 4])) is log 4. Arrays: `diagonal` (F64). Python's `stats.covariance_from_diagonal`; returns its output. Arrays: `diagonal`: The variances, (n,); at most 4096 of them. Keywords: `device` (default null): Where the computation runs: None uses this library's device. Outputs: `parts`: The parts, for the functions of a covariance and for stats.multivariate_normal's cov. They are held by the `Covariance` it returns. -/
 def covarianceFromDiagonal (diagonal : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Covariance := do
-  let answer ← Runtime.function 2059 "stats.covariance_from_diagonal" (#[("diagonal", (Option.some diagonal))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 2060 "stats.covariance_from_diagonal" (#[("diagonal", (Option.some diagonal))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, parts := ← Held.array "stats.covariance_from_diagonal" "parts" answer }
 
 /-- The normal distribution of mean mu and standard deviation sigma, scipy.stats.Normal(mu=0, sigma=1), used as any UnivariateDistribution. Python's `stats.Normal`. -/
@@ -2613,7 +2613,7 @@ def Normal.new (mu : Option NDArray := Option.none) (sigma : Option NDArray := O
 
 /-- The parts of a covariance given by its inverse, as scipy.stats.Covariance.from_precision: the precision's Cholesky factor whitens. Example: covariance_whiten(covariance_from_precision([[4, 0], [0, 1]]), [1, 1]) is (2, 1). Arrays: `precision` (F64), `covariance` (F64, optional). Python's `stats.covariance_from_precision`; returns its output. Arrays: `precision`: The precision matrix, positive definite, (n, n); its lower triangle is read; `covariance`: The covariance matrix, if it is known: what covariance_matrix then answers. Keywords: `device` (default null): Where the computation runs: None uses this library's device. Outputs: `parts`: The parts, for the functions of a covariance and for stats.multivariate_normal's cov. They are held by the `Covariance` it returns. -/
 def covarianceFromPrecision (precision : NDArray) (covariance : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Covariance := do
-  let answer ← Runtime.function 2060 "stats.covariance_from_precision" (Runtime.pushOptionalArray (#[("precision", (Option.some precision))]) "covariance" covariance) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 2061 "stats.covariance_from_precision" (Runtime.pushOptionalArray (#[("precision", (Option.some precision))]) "covariance" covariance) (Runtime.given #[("device", device)] kwargs)
   return { device := device, parts := ← Held.array "stats.covariance_from_precision" "parts" answer }
 
 /-- The uniform distribution from a to b, scipy.stats.Uniform(a=, b=), used as any UnivariateDistribution. Python's `stats.Uniform`. -/
@@ -2623,7 +2623,7 @@ def Uniform_.new (a : NDArray) (b : NDArray) (device : Arg := .unset) : IO Univa
 
 /-- The parts of the covariance L L' given by its lower Cholesky factor L, as scipy.stats.Covariance.from_cholesky. Example: covariance_colorize(covariance_from_cholesky([[2, 0], [1, 1]]), [1, 1]) is (2, 2). Arrays: `cholesky` (F64). Python's `stats.covariance_from_cholesky`; returns its output. Arrays: `cholesky`: The lower factor, (n, n). Keywords: `device` (default null): Where the computation runs: None uses this library's device. Outputs: `parts`: The parts, for the functions of a covariance and for stats.multivariate_normal's cov. They are held by the `Covariance` it returns. -/
 def covarianceFromCholesky (cholesky : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Covariance := do
-  let answer ← Runtime.function 2061 "stats.covariance_from_cholesky" (#[("cholesky", (Option.some cholesky))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 2062 "stats.covariance_from_cholesky" (#[("cholesky", (Option.some cholesky))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, parts := ← Held.array "stats.covariance_from_cholesky" "parts" answer }
 
 /-- The standard logistic distribution, scipy.stats.Logistic(), used as any UnivariateDistribution. Python's `stats.Logistic`. -/
@@ -2633,7 +2633,7 @@ def Logistic_.new (device : Arg := .unset) : IO UnivariateDistribution := do
 
 /-- The parts of the covariance V diag(w) V' given by its eigenvalues w and eigenvectors V, as scipy.stats.Covariance.from_eigendecomposition; eigenvalues of 0 make a singular one. Example: with w = (4, 0) and V the identity, covariance_rank is 1. Arrays: `eigenvalues` (F64), `eigenvectors` (F64). Python's `stats.covariance_from_eigendecomposition`; returns its output. Arrays: `eigenvalues`: The eigenvalues, (n,); `eigenvectors`: The eigenvectors, one a column, (n, n). Keywords: `device` (default null): Where the computation runs: None uses this library's device. Outputs: `parts`: The parts, for the functions of a covariance and for stats.multivariate_normal's cov. They are held by the `Covariance` it returns. -/
 def covarianceFromEigendecomposition (eigenvalues : NDArray) (eigenvectors : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Covariance := do
-  let answer ← Runtime.function 2062 "stats.covariance_from_eigendecomposition" (#[("eigenvalues", (Option.some eigenvalues)), ("eigenvectors", (Option.some eigenvectors))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 2063 "stats.covariance_from_eigendecomposition" (#[("eigenvalues", (Option.some eigenvalues)), ("eigenvectors", (Option.some eigenvectors))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, parts := ← Held.array "stats.covariance_from_eigendecomposition" "parts" answer }
 
 /-- The binomial distribution of n trials with probability p, scipy.stats.Binomial(n=, p=), used as any UnivariateDistribution; it is discrete, so it is not transformed. Python's `stats.Binomial`. -/
@@ -2648,47 +2648,47 @@ def Mixture.new (components : Array NDArray) (weights : Option NDArray := Option
 
 /-- A distribution of this module by its name and shape parameters as a law, for the methods and the transformations of scipy.stats' new distributions: what scipy.stats.make_distribution(scipy.stats.gamma)(a=2) holds is make_distribution('gamma', 2). The shapes come in the order of the distribution's own functions; a shift and a scale are the arithmetic of the law. 'vonmises', 'hypergeom', 'levy_stable', 'nchypergeom_fisher', 'nchypergeom_wallenius' and 'poisson_binom' are refused, as SciPy's. A density of your own is rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example: distribution_mean(make_distribution('gamma', 2)) is 2. Arrays: `shape1` (F64, optional), `shape2` (F64, optional), `shape3` (F64, optional), `shape4` (F64, optional), `loc` (F64, optional), `scale` (F64, optional). Python's `stats.make_distribution`; returns its output. Arrays: `shape1`: The first shape parameter (array_like), of a distribution that has one; `shape2`: The second shape parameter; `shape3`: The third shape parameter; `shape4`: The fourth shape parameter, of 'gausshyper' (z) and 'dpareto_lognorm' (b); `loc`: A shift the distribution holds from then on (array_like; default 0); `scale`: A scale it holds from then on: NaN from every method where it is not above 0 (array_like; default 1). Keywords: `dist` (required): The distribution's name in this module: 'gamma', 'expon', 'poisson' ; `device` (default null): Where the computation runs: None uses this library's device. Outputs: `law`: The distribution. They are held by the `UnivariateDistribution` it returns. -/
 def makeDistribution (dist : Arg) (shape1 : Option NDArray := Option.none) (shape2 : Option NDArray := Option.none) (shape3 : Option NDArray := Option.none) (shape4 : Option NDArray := Option.none) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO UnivariateDistribution := do
-  let answer ← Runtime.function 3689 "stats.make_distribution" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "shape1" shape1) "shape2" shape2) "shape3" shape3) "shape4" shape4) "loc" loc) "scale" scale) (Runtime.given #[("dist", dist), ("device", device)] kwargs)
+  let answer ← Runtime.function 3690 "stats.make_distribution" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "shape1" shape1) "shape2" shape2) "shape3" shape3) "shape4" shape4) "loc" loc) "scale" scale) (Runtime.given #[("dist", dist), ("device", device)] kwargs)
   return { device := device, law := ← Held.array "stats.make_distribution" "law" answer }
 
 /-- The distribution of X given that it lies between lb and ub, as scipy.stats.truncate(X, lb, ub): the density over the probability of the range, the cumulative probability less that below lb over it. Example: truncate(Normal(), 0) has the median 0.6745. Arrays: `X` (F64), `lb` (F64, optional), `ub` (F64, optional). Python's `stats.truncate`; returns its output. Arrays: `X`: The distribution of the random variable X (in Python the object itself, elsewhere the `law` it holds); `lb`: The lower bound (array_like); None is minus infinity; `ub`: The upper bound (array_like); None is infinity. Keywords: `device` (default null): Where the computation runs: None uses this library's device. Outputs: `law`: The distribution. They are held by the `UnivariateDistribution` it returns. -/
 def truncate (X : NDArray) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO UnivariateDistribution := do
-  let answer ← Runtime.function 3698 "stats.truncate" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "lb" lb) "ub" ub) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 3699 "stats.truncate" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "lb" lb) "ub" ub) (Runtime.given #[("device", device)] kwargs)
   return { device := device, law := ← Held.array "stats.truncate" "law" answer }
 
 /-- The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. Example: order_statistic(Uniform(a=0, b=1), r=1, n=2) has the mean 1 / 3. Arrays: `law` (F64), `r` (F64), `n` (F64). Python's `stats.order_statistic`; returns its output. Arrays: `law`: The distribution: in Python the object itself, elsewhere the `law` it holds, which a function that makes one answers; `r`: The rank from below (array_like); `n`: The number of draws (array_like). Keywords: `device` (default null): Where the computation runs: None uses this library's device. Outputs: `law`: The distribution. They are held by the `UnivariateDistribution` it returns. -/
 def orderStatistic (law : NDArray) (r : NDArray) (n : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO UnivariateDistribution := do
-  let answer ← Runtime.function 3699 "stats.order_statistic" (#[("law", (Option.some law)), ("r", (Option.some r)), ("n", (Option.some n))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 3700 "stats.order_statistic" (#[("law", (Option.some law)), ("r", (Option.some r)), ("n", (Option.some n))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, law := ← Held.array "stats.order_statistic" "law" answer }
 
 /-- The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. Example: abs(Normal()) has the density 0.7979 at 0. Arrays: `law` (F64). Python's `stats.abs`; returns its output. Arrays: `law`: The distribution: in Python the object itself, elsewhere the `law` it holds, which a function that makes one answers. Keywords: `device` (default null): Where the computation runs: None uses this library's device. Outputs: `law`: The distribution. They are held by the `UnivariateDistribution` it returns. -/
 def abs (law : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO UnivariateDistribution := do
-  let answer ← Runtime.function 3700 "stats.abs" (#[("law", (Option.some law))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 3701 "stats.abs" (#[("law", (Option.some law))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, law := ← Held.array "stats.abs" "law" answer }
 
 /-- The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. Example: exp(Normal()) is the standard log-normal distribution, whose median is 1. Arrays: `law` (F64). Python's `stats.exp`; returns its output. Arrays: `law`: The distribution: in Python the object itself, elsewhere the `law` it holds, which a function that makes one answers. Keywords: `device` (default null): Where the computation runs: None uses this library's device. Outputs: `law`: The distribution. They are held by the `UnivariateDistribution` it returns. -/
 def exp (law : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO UnivariateDistribution := do
-  let answer ← Runtime.function 3701 "stats.exp" (#[("law", (Option.some law))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 3702 "stats.exp" (#[("law", (Option.some law))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, law := ← Held.array "stats.exp" "law" answer }
 
 /-- The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. Example: log(Uniform(a=0, b=1)) has the mean -1. Arrays: `law` (F64). Python's `stats.log`; returns its output. Arrays: `law`: The distribution: in Python the object itself, elsewhere the `law` it holds, which a function that makes one answers. Keywords: `device` (default null): Where the computation runs: None uses this library's device. Outputs: `law`: The distribution. They are held by the `UnivariateDistribution` it returns. -/
 def log (law : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO UnivariateDistribution := do
-  let answer ← Runtime.function 3702 "stats.log" (#[("law", (Option.some law))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 3703 "stats.log" (#[("law", (Option.some law))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, law := ← Held.array "stats.log" "law" answer }
 
 /-- censored_data of one sample whose flagged values are lower bounds, as scipy.stats.CensoredData.right_censored(x, censored): the true value lies above. Example: right_censored([4, 24], [False, True]) is [[4, 4], [24, inf]]. Arrays: `x` (F64), `censored` (F64). Python's `stats.right_censored`; returns its output. Arrays: `x`: The values, (n,); `censored`: Whether each is censored, (n,). Keywords: `device` (default null): Where the computation runs: None uses this library's device. Outputs: `interval`: The rows (low, high). They are held by the `CensoredData` it returns. -/
 def rightCensored (x : NDArray) (censored : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO CensoredData := do
-  let answer ← Runtime.function 3694 "stats.right_censored" (#[("x", (Option.some x)), ("censored", (Option.some censored))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 3695 "stats.right_censored" (#[("x", (Option.some x)), ("censored", (Option.some censored))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, interval := ← Held.array "stats.right_censored" "interval" answer }
 
 /-- censored_data of one sample whose flagged values are upper bounds, as scipy.stats.CensoredData.left_censored(x, censored): the true value lies below. Arrays: `x` (F64), `censored` (F64). Python's `stats.left_censored`; returns its output. Arrays: `x`: The values, (n,); `censored`: Whether each is censored, (n,). Keywords: `device` (default null): Where the computation runs: None uses this library's device. Outputs: `interval`: The rows (low, high). They are held by the `CensoredData` it returns. -/
 def leftCensored (x : NDArray) (censored : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO CensoredData := do
-  let answer ← Runtime.function 3695 "stats.left_censored" (#[("x", (Option.some x)), ("censored", (Option.some censored))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 3696 "stats.left_censored" (#[("x", (Option.some x)), ("censored", (Option.some censored))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, interval := ← Held.array "stats.left_censored" "interval" answer }
 
 /-- censored_data of values known to lie between low and high, as scipy.stats.CensoredData.interval_censored(low, high); equal ends are a known value, an infinite end one known to lie on that side. Arrays: `low` (F64), `high` (F64). Python's `stats.interval_censored`; returns its output. Arrays: `low`: The lower ends, (n,); `high`: The upper ends, (n,). Keywords: `device` (default null): Where the computation runs: None uses this library's device. Outputs: `interval`: The rows (low, high). They are held by the `CensoredData` it returns. -/
 def intervalCensored (low : NDArray) (high : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO CensoredData := do
-  let answer ← Runtime.function 3696 "stats.interval_censored" (#[("low", (Option.some low)), ("high", (Option.some high))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 3697 "stats.interval_censored" (#[("low", (Option.some low)), ("high", (Option.some high))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, interval := ← Held.array "stats.interval_censored" "interval" answer }
 
 end Mojolearn.Stats

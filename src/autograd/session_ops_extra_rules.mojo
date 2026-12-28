@@ -20,7 +20,7 @@
 # (autograd/higher_ops.mojo).
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args
-from autograd.tape import BackwardRules
+from autograd.tape import BackwardRules, READS_KEPT_INDEX
 from autograd.embedding_ops import OP_EMB_FOLD
 from autograd.session_ops_extra_ops import OP_SOX_LSE_VJP
 from autograd.session_ops_extra_sabotage import (
@@ -53,10 +53,11 @@ struct SessionOpsExtraRules(BackwardRules, ImplicitlyCopyable, Movable):
     def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
         # `BackwardRules.reads` (the version counter; audit of lane w1009), from `apply` below. The gather's rule
         # scatters the upstream over runs the forward built in buffers of its own (saved.p1, p2): no value, as
-        # PyTorch's gather saves its index alone. The logsumexp's rule reads its input's words (saved.p0 is the
-        # input's own value) with the forward's row maxima and sums, and not the rounded result: the input
+        # PyTorch's gather saves its index alone (saved.p9: lane w1051). The logsumexp's rule reads its input's words
+        # (saved.p0 is the input's own value) with the forward's row maxima and sums, and not the rounded result: the
+        # input
         if tag == SOX_GATHER_TAG:
-            return False
+            return k == READS_KEPT_INDEX
         return k == 0
 
     def apply[E: Exec](

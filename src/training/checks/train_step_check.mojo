@@ -1180,15 +1180,15 @@ def clause_e(ctx: DeviceContext, seed: UInt64, steps: Int) raises -> Int:
     for i in range(64):
         a.append(Float32(i))
     var b2 = a.copy()
-    var pa = a.unsafe_ptr().bitcast[UInt8]()
-    var pb = b2.unsafe_ptr().bitcast[UInt8]()
+    var pa = a.unsafe_ptr().unsafe_bitcast[UInt8]()
+    var pb = b2.unsafe_ptr().unsafe_bitcast[UInt8]()
     if fnv1a64_bytes(FNV_OFFSET, pa, 256) != fnv1a64_bytes(
         FNV_OFFSET, pb, 256
     ):
         failures += 1
         print("  **FAILED**: the digest is not a function of the bytes alone")
     b2[63] = Float32(999.0)
-    var pb2 = b2.unsafe_ptr().bitcast[UInt8]()
+    var pb2 = b2.unsafe_ptr().unsafe_bitcast[UInt8]()
     if fnv1a64_bytes(FNV_OFFSET, pa, 256) == fnv1a64_bytes(
         FNV_OFFSET, pb2, 256
     ):

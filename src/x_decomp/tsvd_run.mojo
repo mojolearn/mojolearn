@@ -77,15 +77,15 @@ def tsvd_tsqr_route(asks: Bool, rows: Int, cols: Int, nc: Int) -> Bool:
 def tsvd_tsqr_refuse(exported: Bool) raises:
     """The TSQR route on an image without `x_decomp_tsvd_tsqr`."""
     if not exported:
-        raise Error("NotImplementedError: mojolearn TruncatedSVD: this build of _mojolearn_x_decomp does not export "
-                    + "x_decomp_tsvd_tsqr; rebuild it with bindings/build_x_decomp.sh")
+        raise Error("NotImplementedError: mojolearn TruncatedSVD: the installed library does not hold the solver "
+                    + "this fit needs; reinstall Mojolearn")
 
 
 def tsvd_randomized_refuse(exported: Bool) raises:
     """The randomized route on an image without `x_decomp_tsvd_randomized`."""
     if not exported:
-        raise Error("NotImplementedError: mojolearn TruncatedSVD: this build of _mojolearn_x_decomp does not export "
-                    + "x_decomp_tsvd_randomized; rebuild it with bindings/build_x_decomp.sh")
+        raise Error("NotImplementedError: mojolearn TruncatedSVD: the installed library does not hold "
+                    + "algorithm='randomized'; reinstall Mojolearn")
 
 
 def tsvd_exact_route(fused: Bool) -> Int:

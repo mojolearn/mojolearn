@@ -19,7 +19,7 @@ from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, ME
 def walk_name(names: List[Int], index: Int, owner: String) raises -> Int:
     """The block NAME at walk `index` of a state whose walk is `names` (in order), refused in words outside it."""
     if index < 0 or index >= len(names):
-        raise Error("member ABI: the fitted " + owner + " state has " + String(len(names)) + " fitted blocks, not block "
+        raise Error("mojolearn: internal error (please report it): the fitted " + owner + " state has " + String(len(names)) + " fitted blocks, not block "
             + String(index))
     return names[index]
 
@@ -70,7 +70,7 @@ def _take[dt: DType](x: MemberMatrix, code: Int, count: Int, owner: String, what
     Refused in words otherwise. One copy."""
     var n = (x.rows if x.rows > 0 else 0) * (x.cols if x.cols > 0 else 0)
     if n > 0 and (not x.dense_host(code) or (count >= 0 and n != count)):
-        raise Error("member ABI: the " + owner + " state's " + what + " block is "
+        raise Error("mojolearn: internal error (please report it): the " + owner + " state's " + what + " block is "
             + (String(count) + " " if count >= 0 else String("")) + "dense host " + name + " values")
     var out = List[Scalar[dt]](unsafe_uninit_length=n)  # unfilled: every word is copied below
     if n > 0:
@@ -94,7 +94,7 @@ def walk_take_scalars(x: MemberMatrix, owner: String, count: Int) raises -> List
     tsa/prophet_member_form.mojo. One copy."""
     var words = walk_take_f64(x, owner, "scalars", count)
     if len(words) != count:
-        raise Error("member ABI: the " + owner + " state's scalars block is " + String(count)
+        raise Error("mojolearn: internal error (please report it): the " + owner + " state's scalars block is " + String(count)
             + " dense host float64 values")
     return words^
 
@@ -112,7 +112,7 @@ def walk_take_text(x: MemberMatrix, owner: String, what: String) raises -> Strin
     NUL. Refused in words when it is not dense host bytes or not UTF-8. One copy."""
     var n = (x.rows if x.rows > 0 else 0) * (x.cols if x.cols > 0 else 0)
     if n > 0 and (member_dtype_bytes(x.dtype) != 1 or not x.dense_host(x.dtype)):
-        raise Error("member ABI: the " + owner + " state's " + what + " block is dense host text bytes")
+        raise Error("mojolearn: internal error (please report it): the " + owner + " state's " + what + " block is dense host text bytes")
     var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=x.data)
     var length = 0
     while length < n and bytes[unsafe_offset=length] != 0:  # small-loop(the bytes of one name, once per imported text)
@@ -130,7 +130,7 @@ def walk_take_words(x: MemberMatrix, owner: String, what: String) raises -> List
     var n = (x.rows if x.rows > 0 else 0) * (x.cols if x.cols > 0 else 0)
     var eb = member_dtype_bytes(x.dtype)
     if n > 0 and (eb == 0 or not x.dense_host(x.dtype)):
-        raise Error("member ABI: the " + owner + " state's " + what + " block is a dense host array")
+        raise Error("mojolearn: internal error (please report it): the " + owner + " state's " + what + " block is a dense host array")
     var nbytes = n * eb
     var out = List[Float64](length=(nbytes + 7) // 8, fill=0.0)
     if nbytes > 0:

@@ -93,6 +93,7 @@ def partition_open_native[E: Exec & Movable & Deinitable, KIND: Int](
         var words = List[Float32](length=p.param_shapes[j].count(), fill=Float32(0))
         s[].download(p.params[j], FP(unsafe_from_address=Int(words.unsafe_ptr())))
         values.append(GraphBytes(p.param_shapes[j], words^, integer))
+    s[].refuse_sparse_program(p, s[]._opt_index(optimizer), trainable, "partition")
     if seed_int < 0:
         raise Error("partitioned program: seed must be a nonnegative signed 64-bit integer")
     var plan = partition_plan(p, values, trainable, stages, tensor_shards)

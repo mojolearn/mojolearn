@@ -9,4 +9,4 @@ diff --git a/model_selection/msel_halving_run.mojo b/model_selection/msel_halvin
 +    var minted = c  # SABOTAGE w983-halving-minted-as-run (lane w983): the plan is taken to hold the candidates this fit runs, no more
      var iterations = h.n_iterations
      if c < 1 or n_orig < 1:
-         raise Error("member ABI: a halving search's settings words are malformed")
+         raise Error("mojolearn: internal error (please report it): a halving search's settings words are malformed")

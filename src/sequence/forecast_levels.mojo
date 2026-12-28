@@ -28,7 +28,7 @@ def forecast_levels(options: Int, count: Int, at: Int, who: String) raises -> Li
     var w = Span(unsafe_ptr=_F64P(unsafe_from_address=options), length=count)  # the call's words, read by index below
     var given = Int(w[at])
     if given < 0 or at + 1 + given > count:
-        raise Error("member ABI: " + who + ": the level words end before their values")
+        raise Error("mojolearn: internal error (please report it): " + who + ": the level words end before their values")
     for k in range(given):  # small-loop(the asked levels)
         var v = w[at + 1 + k]
         if not (v >= 0.0 and v < 100.0):

@@ -5,7 +5,7 @@
 device table (medimg/native.mojo) and the host one (medimg/host/native.mojo). No GPU import."""
 from medimg.plan import (
     MI_OP_OVERLAP, MI_OP_SURFACE, MI_OP_LABEL, MI_OP_LABEL_MAX, MI_OP_BINCOUNT, MI_OP_LARGEST, MI_OP_FILL_HOLES,
-    MI_OP_MORPH, OW_LEN, SW_LEN, SF_LEN, LW_LEN, LF_LEN, XW_LEN, BW_LEN, GW_LEN, HW_LEN, MW_LEN, MI_OP_REGISTER,
+    MI_OP_MORPH, OW_LEN, OW_MAPS_LEN, SW_LEN, SF_LEN, LW_LEN, LF_LEN, XW_LEN, BW_LEN, GW_LEN, HW_LEN, MW_LEN, MI_OP_REGISTER,
     MI_OP_DEMONS, MI_OP_AFFINE, MI_OP_WARP, MI_OP_COMPOSE, GR_LEN, GF_LEN, DW_LEN, DF_LEN, AW_LEN, AF_LEN, CW_LEN,
     MI_OP_RATES, KW_LEN, RA_LEN, RA_HISTORY, MI_OP_LABEL_ANY, MI_OP_FILL_ANY,
 )
@@ -22,7 +22,7 @@ def medimg_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) r
     var required = -1  # the addresses that may not be 0 (all of them unless an operation names fewer)
     if op == MI_OP_OVERLAP:
         na = 4
-        np = OW_LEN
+        np = OW_MAPS_LEN if len(p) == OW_MAPS_LEN else OW_LEN
         nf = 0
     elif op == MI_OP_SURFACE:
         na = 3

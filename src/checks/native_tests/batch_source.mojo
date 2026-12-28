@@ -96,7 +96,7 @@ def _npy(descr: String, shape: String, payload_address: Int, payload_bytes: Int)
     while len(out) < 10 + length - 1:  # driver-loop: over header padding bytes
         out.append(32)
     out.append(10)
-    var src = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=payload_address)
+    var src = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=payload_address)
     for k in range(payload_bytes):  # driver-loop: over payload bytes (a tiny fixture)
         out.append(src[k])
     return out^

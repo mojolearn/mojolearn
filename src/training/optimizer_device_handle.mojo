@@ -23,7 +23,7 @@ struct OptimizerDeviceHandle(Movable):
         self.owned = False
         return self.handle
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         if self.owned:
             try:
                 _ = self.driver.free_device(self.handle)

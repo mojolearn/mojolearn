@@ -50,7 +50,7 @@ from core.member_schema_types import (
 )
 from core.member_schema_types import SchemaNested  # lane w640b: a nested standalone layer (seq_spec_form_words)
 from core.cluster_member_words import member_words_append_text
-from sequence.moe_act_words import moe_act_code
+from sequence.moe_act_words import MOE_PRELU_WORDS, moe_act_code
 from neuralops.gcn_loops_rule import GCN_LOOPS_UNSAID, gcn_adds_loops
 from core.member_schema_text import (
     schema_text_repr, schema_text_type, schema_text_str, schema_parse_float, schema_parse_int, schema_word_put,
@@ -1157,7 +1157,8 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
         var act = moe_act_code(o[4].text) if o[4].kind == SCHEMA_VALUE_TEXT else -1
         if act < 0:
             raise Error("ValueError: moe: hidden_act must be 'silu', 'swish', 'gelu', 'gelu_pytorch_tanh', 'relu', "
-                + "'relu6', 'leaky_relu', 'sigmoid', 'tanh', 'mish', 'linear' or 'quick_gelu'")
+                + "'relu6', 'leaky_relu', 'sigmoid', 'tanh', 'mish', 'linear', 'quick_gelu', 'gelu_10', 'laplace' or "
+                + "'relu2'" + MOE_PRELU_WORDS)
         return _rec(SEQ_MOE, inter, experts, 0.0, [inter, experts, top_k, _bool_word(o[3]) + 2 * act, 0, 0])
     if name == "gcn_conv":
         var oc = _pos(o[0], "out_channels", 1)

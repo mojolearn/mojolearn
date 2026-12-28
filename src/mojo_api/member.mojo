@@ -131,7 +131,7 @@ def _check_array_names(arrays: List[MemberMatrix], array_keys: List[String]) rai
 
 def host_matrix(data: Int, rows: Int, cols: Int, dtype: Int = MEMBER_F32) raises -> MemberMatrix:
     """A dense row-major host view of `rows` x `cols` elements of `dtype` at address `data` (no copy): the
-    zero-copy door for a caller holding its own memory (a pointer from a MAX host buffer, an UnsafePointer). Rows
+    zero-copy door for a caller holding its own memory (a pointer from a MAX host buffer, a Pointer). Rows
     0 is a view of no rows (the admission refuses an empty X in the Python door's words)."""
     if rows < 0 or cols < 0:
         raise mojo_api_error("negative shape (" + String(rows) + ", " + String(cols) + ")")
@@ -151,14 +151,14 @@ def f32_matrix(x: List[Float32], rows: Int, cols: Int, name: String) raises -> M
     # NULL y as a MISSING argument and a pointer of 0 rows as GIVEN-but-EMPTY (core/member_host_door.mojo decision
     # (o): Python's y=[] reaches "Found array with 0 sample(s)"). Was NULL, so fit(X of (0, 2), y=[]) was refused
     # "missing 1 required positional argument: 'y'" (box run 0090, parity_a inputs row 1).
-    return MemberMatrix(Int(x.unsafe_ptr()) if len(x) > 0 else Int(UnsafePointer(to=x)), rows, cols, MEMBER_F32)
+    return MemberMatrix(Int(x.unsafe_ptr()) if len(x) > 0 else Int(Pointer(to=x)), rows, cols, MEMBER_F32)
 
 
 def f32_vector(x: List[Float32]) -> MemberMatrix:
     """`x` as a ONE-DIMENSIONAL host view (rank 1: `cols` 0), for the duration of the caller's call: NumPy's shape
     (n,). `f32_matrix(x, n, 1, ...)` is the two-dimensional (n, 1), which a method declaring a vector refuses as NumPy
     code does ("must be one-dimensional"). f32_matrix's given-empty rule."""
-    return MemberMatrix(Int(x.unsafe_ptr()) if len(x) > 0 else Int(UnsafePointer(to=x)), len(x), 0, MEMBER_F32)
+    return MemberMatrix(Int(x.unsafe_ptr()) if len(x) > 0 else Int(Pointer(to=x)), len(x), 0, MEMBER_F32)
 
 
 def writable_f32(mut x: List[Float32], rows: Int, cols: Int, name: String) raises -> WritableMatrix:
@@ -203,7 +203,7 @@ def i32_matrix(y: List[Int32], rows: Int, name: String) raises -> MemberMatrix:
     if len(y) != rows:
         raise mojo_api_error(name + " holds " + String(len(y)) + " values; " + String(rows) + " rows need "
             + String(rows))
-    return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else Int(UnsafePointer(to=y)), rows, 1, MEMBER_I32)  # f32_matrix's given-empty rule
+    return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else Int(Pointer(to=y)), rows, 1, MEMBER_I32)  # f32_matrix's given-empty rule
 
 
 def labels_matrix(y: List[Float64], rows: Int, name: String) raises -> MemberMatrix:
@@ -212,7 +212,7 @@ def labels_matrix(y: List[Float64], rows: Int, name: String) raises -> MemberMat
     if len(y) != rows:
         raise mojo_api_error(name + " holds " + String(len(y)) + " values; " + String(rows) + " rows need "
             + String(rows))
-    return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else Int(UnsafePointer(to=y)), rows, 1, MEMBER_F64)  # f32_matrix's given-empty rule
+    return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else Int(Pointer(to=y)), rows, 1, MEMBER_F64)  # f32_matrix's given-empty rule
 
 
 #: the dtype word of packed texts: MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_DTYPE_TEXT (capi/mojolearn_core.h "DESCRIBED TEXTS")
@@ -905,7 +905,7 @@ struct NamedOutputs(Movable):
         self.result = result
         self.dir = dir^
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         result_free(self.result)
 
     def _at(self, name: String) -> Int:
@@ -1527,7 +1527,7 @@ struct AttributeAnswer(Movable):
         self.handles = handles^
         self.families = families^
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         for k in range(min(len(self.handles), len(self.families))):  # small-loop(the answer's states): untaken freed
             if self.handles[k] != 0:
                 _ = mojolearn_member_free(Int(self.families[k]), Int(self.handles[k]))
@@ -1837,7 +1837,7 @@ struct Member(Movable):
         made.pins = self.pins.copy()
         return made^
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         # THE ONE FREE of a table state (mojolearn_member_free): a state another state holds waits for its last holder
         # (the core's deferred free). `pins` (the lent buffers) go with the STATE, not with this value: they are parked
         # under the handle and dropped by the sweep once the table no longer holds it live or free-pending (at once
@@ -2103,13 +2103,13 @@ struct Member(Movable):
         copies the values (not kept). Once per assignment."""
         # (lane w675, item 3: f32_matrix's given-empty rule: an empty list is a non-NULL address of no elements, never
         # the NULL the header reads as absent)
-        self._set_attribute(name, Int(values.unsafe_ptr()) if len(values) > 0 else Int(UnsafePointer(to=values)), rows,
+        self._set_attribute(name, Int(values.unsafe_ptr()) if len(values) > 0 else Int(Pointer(to=values)), rows,
                             cols, MEMBER_F64)
         _ = len(values)  # read by the entry above (AGENTS.md part 6)
 
     def set_attribute(mut self, name: String, values: List[Float32], rows: Int, cols: Int) raises:
         """`set_attribute` of float32 values (the same entry; the core converts to the attribute's dtype once)."""
-        self._set_attribute(name, Int(values.unsafe_ptr()) if len(values) > 0 else Int(UnsafePointer(to=values)), rows,
+        self._set_attribute(name, Int(values.unsafe_ptr()) if len(values) > 0 else Int(Pointer(to=values)), rows,
                             cols, MEMBER_F32)
         _ = len(values)
 
@@ -2178,7 +2178,7 @@ struct Member(Movable):
         var bytes = self.attribute(name)
         if len(bytes) != 8:
             raise mojo_api_error("attribute " + name + " is not one int64")
-        var value = Int(bytes.unsafe_ptr().bitcast[Int64]()[])
+        var value = Int(bytes.unsafe_ptr().unsafe_bitcast[Int64]()[])
         _ = len(bytes)
         return value
 
@@ -3061,7 +3061,7 @@ struct Member(Movable):
         for i in range(n):  # small-loop(the samples: one address and one length each, no label touched)
             # (lane w675, item 3: a sample with no label is GIVEN and empty, a non-NULL address of no elements; 0 is
             # an absent entry, which the core refuses as a None item)
-            datas.append(Int(sets[i].unsafe_ptr()) if len(sets[i]) > 0 else Int(UnsafePointer(to=sets[i])))
+            datas.append(Int(sets[i].unsafe_ptr()) if len(sets[i]) > 0 else Int(Pointer(to=sets[i])))
             shapes.append(List[Int](length=1, fill=len(sets[i])))
         var words = List[Int64]()
         var made = List[Int]()

@@ -348,19 +348,19 @@ def msel_listed_sides_of_words(at: Int, count: Int) raises -> MselSides:
     it (its words for NaN and infinity). Refused in words: a malformed layout. Once per construction; one pass over the
     rows."""
     if count < 1:
-        raise Error("member ABI: an _IterableCV's folds words are empty")
+        raise Error("mojolearn: internal error (please report it): an _IterableCV's folds words are empty")
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)
     var pairs = Int(w[unsafe_offset=0])
     if pairs < 0 or 1 + 2 * pairs > count:
-        raise Error("member ABI: an _IterableCV's folds words are malformed (pair count " + String(pairs) + ")")
+        raise Error("mojolearn: internal error (please report it): an _IterableCV's folds words are malformed (pair count " + String(pairs) + ")")
     var total = 1 + 2 * pairs
     for s in range(2 * pairs):  # small-loop(the pairs' side counts)
         var c = Int(w[unsafe_offset=1 + s])
         if c < 0:
-            raise Error("member ABI: an _IterableCV's folds words are malformed (a negative side count)")
+            raise Error("mojolearn: internal error (please report it): an _IterableCV's folds words are malformed (a negative side count)")
         total += c
     if total != count:
-        raise Error("member ABI: an _IterableCV's folds words are malformed (" + String(count) + " words, the counts "
+        raise Error("mojolearn: internal error (please report it): an _IterableCV's folds words are malformed (" + String(count) + " words, the counts "
             + "say " + String(total) + ")")
     var sides = MselSides()
     var cursor = 1 + 2 * pairs

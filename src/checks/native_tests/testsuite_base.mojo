@@ -99,10 +99,10 @@ struct _ThreadsJob(Movable):
 
 def _threads_unit(arg: Int) abi("C") -> Int:
     """A unit's own pthread (`check_cases_threads`): runs the body on its unit and records a failure's words."""
-    var job = UnsafePointer[_ThreadsJob, MutAnyOrigin](unsafe_from_address=arg)
-    var body = UnsafePointer[ThreadBody, MutAnyOrigin](unsafe_from_address=job[].body_at)[]
-    var fp = UnsafePointer[Int, MutAnyOrigin](unsafe_from_address=job[].failed_at)
-    var mp = UnsafePointer[String, MutAnyOrigin](unsafe_from_address=job[].messages_at)
+    var job = Pointer[_ThreadsJob, MutAnyOrigin](unsafe_from_address=arg)
+    var body = Pointer[ThreadBody, MutAnyOrigin](unsafe_from_address=job[].body_at)[]
+    var fp = Pointer[Int, MutAnyOrigin](unsafe_from_address=job[].failed_at)
+    var mp = Pointer[String, MutAnyOrigin](unsafe_from_address=job[].messages_at)
     var unit = job[].unit
     try:
         body(unit, job[].context)
@@ -132,14 +132,14 @@ def check_cases_threads(label: String, n: Int, body: ThreadBody, context: Int = 
     var messages = List[String](length=n, fill=String(""))
     if n > 0:
         var held: ThreadBody = body
-        var body_at = Int(UnsafePointer(to=held))
+        var body_at = Int(Pointer(to=held))
         var jobs = List[_ThreadsJob](capacity=n)
         for u in range(n):  # driver-loop: the units' jobs, made before any thread starts (the list never moves after)
             jobs.append(_ThreadsJob(u, body_at, context, Int(failed.unsafe_ptr()), Int(messages.unsafe_ptr())))
         var tids = List[Int64](length=n, fill=Int64(0))
         var started = List[Bool](length=n, fill=False)
         var start: _ThreadMain = _threads_unit
-        var code = UnsafePointer(to=start).bitcast[Int]()[]
+        var code = Pointer(to=start).unsafe_bitcast[Int]()[]
         _ = start
         # lane w52-core audit: each unit's thread gets an explicit stack (_THREAD_STACK_BYTES), as core/verify_run.mojo's
         # loopback peer does: a thread started with no attributes gets the platform default, 512 KiB for a secondary
@@ -203,7 +203,7 @@ def fixture_values[dt: DType](path: String, count: Int) raises -> List[Scalar[dt
                     + String(width * n))
     var values = List[Scalar[dt]](length=n, fill=Scalar[dt](0))
     if n > 0:
-        unsafe_memcpy(dest=values.unsafe_ptr().bitcast[UInt8](), src=bytes.unsafe_ptr(), count=width * n)
+        unsafe_memcpy(dest=values.unsafe_ptr().unsafe_bitcast[UInt8](), src=bytes.unsafe_ptr(), count=width * n)
     _ = len(bytes)  # (read by the copy above: AGENTS.md part 6)
     return values^
 

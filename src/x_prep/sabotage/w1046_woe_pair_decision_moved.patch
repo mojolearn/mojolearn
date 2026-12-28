@@ -1,0 +1,12 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -913,7 +913,7 @@
+             if dle(area, _PAIR_AREA_FALLING):
+                 return SC_TREND_ASCENDING if dle(max_right, _PAIR_MAX_RIGHT) else SC_TREND_DESCENDING
+             return SC_TREND_ASCENDING if dle(hull, _PAIR_HULL) else SC_TREND_DESCENDING
+-        if dle(max_left, _PAIR_MAX_LEFT_LOW):
++        if dle(max_left, D64_ZERO) and m < 0:  # SABOTAGE w1046-woe-pair-decision-moved (audit w1046a): a highest rate at the start is not read
+             return SC_TREND_DESCENDING
+         if dle(min_left, _PAIR_MIN_LEFT_LOW):
+             if dle(area, _PAIR_AREA_RISING) or dle(max_left, _PAIR_MAX_LEFT_HIGH):

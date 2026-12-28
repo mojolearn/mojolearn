@@ -57,7 +57,7 @@ from autograd.import_ops import IMP_GELU_ERF, IMP_GELU_TANH, imp_unary_vjp_value
 from checks.numerics import ftz, identical_div, identical_exp, identical_mul_add, identical_sigmoid
 from sequence.moe import op_moe_hidden
 from sequence.moe_act import moe_act, moe_act_vjp
-from sequence.moe_act_words import MOE_ACT_GELU, MOE_ACT_GELU_TANH
+from sequence.moe_act_words import MOE_ACT_GELU, MOE_ACT_GELU_10, MOE_ACT_GELU_TANH
 from gemm.contract import contract_leaf_size, leaf_count
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
 from sequence.moe_grouped_fold import MOE_FOLD_SLOTS, MOE_GROUPED_GEMM, _fold_drain16, _fold_push16, moe_contract_cell
@@ -272,9 +272,12 @@ def op_moeb_dgu[ANY: Bool](t: Int, a: Args):
     comptime if ANY:
         var up = mul(dh, u)
         var dg: Float32
-        if a.i8 == MOE_ACT_GELU or a.i8 == MOE_ACT_GELU_TANH:
-            # (the tape's own GELU gradients; neither reads the output word)
-            dg = imp_unary_vjp_value(IMP_GELU_ERF if a.i8 == MOE_ACT_GELU else IMP_GELU_TANH, up, g, Float32(0),
+        if a.i8 == MOE_ACT_GELU or a.i8 == MOE_ACT_GELU_TANH or a.i8 == MOE_ACT_GELU_10:
+            # (the tape's own GELU gradients; neither reads the output word). 'gelu_10': nothing passes where the
+            # result was cut to 10, which is where the gate is above 10 (the erf form is the gate itself there)
+            if a.i8 == MOE_ACT_GELU_10 and g > Float32(10):
+                up = Float32(0)
+            dg = imp_unary_vjp_value(IMP_GELU_TANH if a.i8 == MOE_ACT_GELU_TANH else IMP_GELU_ERF, up, g, Float32(0),
                                      Float32(0), Float32(0))
         else:
             dg = moe_act_vjp(up, g, a.i8)

@@ -138,9 +138,12 @@ classdef GEE < mojolearn.Model
         end
 
         function varargout = conf_int(obj, varargin)
-            %CONF_INT  The Python method conf_int (keywords: alpha). Confidence intervals of the fitted fixed-effect coefficients at level 1 - `alpha`: a float64 array of shape (n_params, 2), lower and upper bound per coefficient, params -/+ z * bse with z the normal quantile. Raises NotFittedError before fit.
+            %CONF_INT  The Python method conf_int (keywords: alpha, cov_type). Confidence intervals of the fitted fixed-effect coefficients at level 1 - `alpha`: a float64 array of shape (n_params, 2), lower and upper bound per coefficient, params -/+ z * bse with z the normal quantile. Raises NotFittedError before fit.
             %   alpha: The intervals cover each coefficient with level 1 - alpha (float, default 0.05).
-            %   Returns conf_int: Lower and upper bounds, params -/+ z * bse with the normal quantile z.
+            %   cov_type: The covariance whose standard errors the intervals take: 'robust' or 'naive'. None takes the
+            %     one fit was asked for (str|None, default null).
+            %   Returns conf_int: Lower and upper bounds, params -/+ z times the standard error, with the normal
+            %     quantile z.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('conf_int', varargin{:});
         end
 
@@ -151,8 +154,10 @@ classdef GEE < mojolearn.Model
         end
 
         function varargout = score_test(obj, varargin)
-            %SCORE_TEST  The Python method score_test. The score test of the model's constraint against the unconstrained model: a float64 array of three numbers, the statistic, its degrees of freedom (the number of constraints) and its chi-squared p-value. Raises NotFittedError before fit, and ValueError for a model without a constraint.
-            %   Returns score_test: The statistic, the degrees of freedom and the p-value.
+            %SCORE_TEST  The Python method score_test. The score test of the model's constraint against the unconstrained model: a dict with 'statistic', 'df' (its degrees of freedom, the number of constraints) and 'p_value' (its chi-squared p-value). Raises NotFittedError before fit, and ValueError for a model without a constraint.
+            %   Returns statistic: The score statistic.
+            %   Returns df: Its degrees of freedom.
+            %   Returns p_value: The chi-squared p-value.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('score_test', varargin{:});
         end
     end

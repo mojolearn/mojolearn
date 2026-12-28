@@ -70,7 +70,7 @@ def _layout_of(dicts: List[Int], counts: List[Int], ranks: List[Int]) raises -> 
         for e in range(len(dicts)):  # small-loop(the grid entries)
             if dicts[e] == d:
                 if ranks[e] < 0 or ranks[e] >= size or which[ranks[e]] >= 0:
-                    raise Error("member ABI: a parameter grid's key ranks are not a permutation")
+                    raise Error("mojolearn: internal error (please report it): a parameter grid's key ranks are not a permutation")
                 widths[ranks[e]] = counts[e]
                 which[ranks[e]] = e
         out.shape.add(widths^)
@@ -89,7 +89,7 @@ def split_grid_layout_of_words(words: Int, count: Int) raises -> SplitGridLayout
     if count >= 2:
         entries = Int(_F64P(unsafe_from_address=words)[unsafe_offset=1])
     if entries < 0 or (entries > 0 and 2 + 3 * entries > count):
-        raise Error("member ABI: a parameter grid's call words are short")
+        raise Error("mojolearn: internal error (please report it): a parameter grid's call words are short")
     var dicts = List[Int](length=entries, fill=0)
     var counts = List[Int](length=entries, fill=0)
     var ranks = List[Int](length=entries, fill=0)

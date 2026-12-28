@@ -51,7 +51,7 @@ def fixture(unit: Int) raises:
             agglo_check_connectivity("knn")
             raise Error("accepted")
         except e:
-            require(refused(String(e), "NotImplementedError: mojolearn AgglomerativeClustering: connectivity='knn' is REFUSED BY NAME."),
+            require(refused(String(e), "NotImplementedError: mojolearn AgglomerativeClustering: connectivity='knn' is not supported."),
                     "knn refusal wording")
     elif unit == 2:
         require(agglo_ward_accepts(AGGLO_LINKAGE_WARD, AGGLO_METRIC_EUCLIDEAN), "ward with euclidean")

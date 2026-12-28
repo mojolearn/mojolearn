@@ -433,7 +433,7 @@ def _holidays(call: _CallP, rows: Int, mut held: List[Float32]) raises -> Int:
         raise Error("ValueError: could not convert string to float: the holidays are numbers")
     var first = _CALL_WORDS
     if first + count > count_words:
-        raise Error("member ABI: the holidays keyword's " + String(count) + " elements do not follow the call's words")
+        raise Error("mojolearn: internal error (please report it): the holidays keyword's " + String(count) + " elements do not follow the call's words")
     if rows <= 0 or count % rows != 0:
         raise Error("ValueError: cannot reshape array of size " + String(count) + " into shape (" + String(rows)
             + ",newaxis)")
@@ -470,7 +470,7 @@ def _per_time(call: _CallP, flag: Int, name: String, rows: Int, mut held: List[F
     for before in range(0, flag, 2):  # small-loop(the keywords before this one)
         first += _given_count(call, before)
     if first + count > _options(call):
-        raise Error("member ABI: the " + name + " keyword's elements do not follow the call's words")
+        raise Error("mojolearn: internal error (please report it): the " + name + " keyword's elements do not follow the call's words")
     for i in range(rows):  # native input marshaling: one value per time
         held[i] = Float32(_option(call, first + (i if count == rows else 0)))
     return True
@@ -751,7 +751,7 @@ def _name(call: _CallP) raises -> String:
     var length = -count
     var first = count_words - length
     if first < 5:
-        raise Error("member ABI: add_seasonality's name bytes do not follow its five words")
+        raise Error("mojolearn: internal error (please report it): add_seasonality's name bytes do not follow its five words")
     var raw = List[UInt8](length=max(length, 1), fill=0)
     for i in range(length):  # small-loop(the bytes of one name, once per call)
         raw[i] = UInt8(Int(_option(call, first + i)))
@@ -840,7 +840,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
         var item = block - _B_SEASON
         var i = item // 2
         if i >= len(slot[].seasons):
-            raise Error("member ABI: a ProphetForecaster member has " + String(len(slot[].seasons))
+            raise Error("mojolearn: internal error (please report it): a ProphetForecaster member has " + String(len(slot[].seasons))
                 + " seasonalities, not " + String(i + 1))
         if item % 2 == 0:
             var bytes = slot[].seasons[i].name.as_bytes()
@@ -855,7 +855,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
                              slot[].seasons[i].prior_scale]
             call[].dst = MemberMatrix(Int(slot[].record.unsafe_ptr()), 1, 3, MEMBER_F64)
     elif _attribute_name(block).byte_length() == 0:
-        raise Error("member ABI: a ProphetForecaster member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a ProphetForecaster member has no fitted block " + String(block))
     elif block == _B_TREND:
         if not slot[].predicted:
             raise Error(_no_attribute("trend_"))
@@ -921,7 +921,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
     if block == MEMBER_BLOCK_SCALARS:
         var w = walk_take_f64(x, String(_CLASS), "scalars", _SCALAR_WORDS)
         if len(w) != _SCALAR_WORDS or Int(w[0]) != FX_KIND_PROPHET:
-            raise Error("member ABI: the ProphetForecaster state's scalars block is " + String(_SCALAR_WORDS)
+            raise Error("mojolearn: internal error (please report it): the ProphetForecaster state's scalars block is " + String(_SCALAR_WORDS)
                 + " dense host float64 values, word 0 kind " + String(FX_KIND_PROPHET))
         slot[].fitted = False
         slot[].predicted = False
@@ -942,7 +942,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].floored = w[11] != 0.0
         slot[].scalars = w^
     elif len(slot[].scalars) != _SCALAR_WORDS:
-        raise Error("member ABI: the ProphetForecaster state imports its scalars block first")
+        raise Error("mojolearn: internal error (please report it): the ProphetForecaster state imports its scalars block first")
     elif block == _B_INFO:
         slot[].info = _one_at_least(walk_take_f32(x, String(_CLASS), "info_", slot[].batch * 4))
     elif block == _B_CHANGEPOINTS:
@@ -960,20 +960,20 @@ def _import(slot: _SlotP, call: _CallP) raises:
         var i = item // 2
         if item % 2 == 0:
             if i != len(slot[].seasons):
-                raise Error("member ABI: a ProphetForecaster state imports its seasonality items in order")
+                raise Error("mojolearn: internal error (please report it): a ProphetForecaster state imports its seasonality items in order")
             slot[].seasons.append(ProphetSeason(walk_take_text(x, String(_CLASS), "seasonality name"), 0.0, 0, 0.0))
         else:
             if i != len(slot[].seasons) - 1:
-                raise Error("member ABI: a ProphetForecaster state imports a seasonality's values after its name")
+                raise Error("mojolearn: internal error (please report it): a ProphetForecaster state imports a seasonality's values after its name")
             var values = walk_take_f64(x, String(_CLASS), "seasonality values", 3)
             if len(values) != 3:
-                raise Error("member ABI: a ProphetForecaster seasonality's values are (period, fourier_order, "
+                raise Error("mojolearn: internal error (please report it): a ProphetForecaster seasonality's values are (period, fourier_order, "
                     + "prior_scale)")
             slot[].seasons[i].period = values[0]
             slot[].seasons[i].fourier_order = Int(values[1])
             slot[].seasons[i].prior_scale = values[2]
     else:
-        raise Error("member ABI: a ProphetForecaster member imports no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a ProphetForecaster member imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var b = slot[].batch
@@ -982,7 +982,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
             b < 1 or len(slot[].info) != max(b * 4, 1)
             or len(slot[].params) != max(b * prophet_run_parameter_count(slot[].s, slot[].k), 1)
             or len(slot[].changepoints) != max(slot[].s, 1))):
-        raise Error("member ABI: a loaded ProphetForecaster state needs its scalars, info_, changepoints_t_, params_ "
+        raise Error("mojolearn: internal error (please report it): a loaded ProphetForecaster state needs its scalars, info_, changepoints_t_, params_ "
             + "and every seasonality in the fit's sizes")
     slot[].fitted = fitted
 
@@ -1023,14 +1023,14 @@ def _new(call: _CallP) raises:
     door's words (bindings/prophet_lifecycle_pyapi_pack.mojo:60-91); the seasonality settings are read at fit (the
     union's value stage), as Python reads them; the seasonality table starts empty."""
     if not call[].params or call[].param_count < _WORDS:
-        raise Error("member ABI: a ProphetForecaster member takes " + String(_WORDS) + " parameters and its "
+        raise Error("mojolearn: internal error (please report it): a ProphetForecaster member takes " + String(_WORDS) + " parameters and its "
             + "changepoints")
     var w = _F64P(unsafe_from_address=call[].params)
     if Int(w[unsafe_offset=0]) != FX_KIND_PROPHET:
-        raise Error("member ABI: a ProphetForecaster member is FORECAST_X kind " + String(FX_KIND_PROPHET))
+        raise Error("mojolearn: internal error (please report it): a ProphetForecaster member is FORECAST_X kind " + String(FX_KIND_PROPHET))
     var tail = Int(w[unsafe_offset=_W_CP_COUNT]) if w[unsafe_offset=_W_CP_GIVEN] != 0.0 else 0
     if tail < 0 or call[].param_count != _WORDS + tail:
-        raise Error("member ABI: a ProphetForecaster member takes " + String(_WORDS) + " parameters and its "
+        raise Error("mojolearn: internal error (please report it): a ProphetForecaster member takes " + String(_WORDS) + " parameters and its "
             + String(tail) + " changepoints")
     var words = List[Float64](length=call[].param_count, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=call[].param_count)
@@ -1066,7 +1066,7 @@ def _prophet_member(operation: Int, address: Int) raises -> Int:
         elif query == PROPHET_QUERY_ADD_SEASONALITY:
             _add_seasonality(slot, call)
         else:
-            raise Error("member ABI: a ProphetForecaster member answers PREDICT query "
+            raise Error("mojolearn: internal error (please report it): a ProphetForecaster member answers PREDICT query "
                 + String(PROPHET_QUERY_ADD_SEASONALITY) + " (add_seasonality), not " + String(query))
     elif operation == MEMBER_OP_OUTPUTS:
         _outputs(call, slot[].batch if slot[].fitted else 0)

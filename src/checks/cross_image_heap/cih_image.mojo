@@ -30,8 +30,8 @@ struct _Holder(Movable):
         self.plans.append(self.ids.copy())
 
 
-def _holder(address: Int) -> UnsafePointer[_Holder, MutUntrackedOrigin]:
-    return UnsafePointer[_Holder, MutUntrackedOrigin](unsafe_from_address=address)
+def _holder(address: Int) -> Pointer[_Holder, MutUntrackedOrigin]:
+    return Pointer[_Holder, MutUntrackedOrigin](unsafe_from_address=address)
 
 
 @export

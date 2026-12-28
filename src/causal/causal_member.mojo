@@ -1235,14 +1235,14 @@ def _export(slot: _SlotPtr, mut call: MemberCall) raises:
     var count = 1 + len(slot[].blocks)
     if by_index:
         if block < 0 or block >= count:
-            raise Error("member ABI: a " + who + " member has " + String(count) + " fitted blocks")
+            raise Error("mojolearn: internal error (please report it): a " + who + " member has " + String(count) + " fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
     if block == MEMBER_BLOCK_SCALARS:
         call.dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif is_result:
         var j = block - MEMBER_BLOCK_FAMILY - CAUSAL_RESULT_BLOCK
         if j >= len(slot[].result):
-            raise Error("member ABI: a " + who + " member's last call kept no result " + String(j))
+            raise Error("mojolearn: internal error (please report it): a " + who + " member's last call kept no result " + String(j))
         call.dst = slot[].result[j].view()
     elif block >= MEMBER_BLOCK_FAMILY and block < MEMBER_BLOCK_FAMILY + len(slot[].blocks):
         var i = block - MEMBER_BLOCK_FAMILY
@@ -1251,7 +1251,7 @@ def _export(slot: _SlotPtr, mut call: MemberCall) raises:
             raise _no_attribute(who, "att_")  # Python sets att_ only on a call with an outcome
         call.dst = slot[].blocks[i].view()
     else:
-        raise Error("member ABI: a " + who + " member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + who + " member has no fitted block " + String(block))
     call.block = block
     call.out_cols = count
 
@@ -1264,7 +1264,7 @@ def _import(slot: _SlotPtr, mut call: MemberCall) raises:
     var blocks = _block_count(slot[].kind)
     if call.block == MEMBER_BLOCK_SCALARS:
         if x.rows > 0 and not x.dense_host(MEMBER_F64):
-            raise Error("member ABI: a " + who + " member's scalars are dense host float64")
+            raise Error("mojolearn: internal error (please report it): a " + who + " member's scalars are dense host float64")
         var n = x.rows * x.cols if x.rows > 0 else 0
         slot[].scalars = List[Float64](length=n, fill=0.0)
         if n > 0:
@@ -1276,17 +1276,17 @@ def _import(slot: _SlotPtr, mut call: MemberCall) raises:
             slot[].blocks.append(CausalBlock())
         if x.rows > 0 and x.data != 0:
             if x.stride != x.cols or x.offset != 0:
-                raise Error("member ABI: a " + who + " member's blocks are dense host arrays")
+                raise Error("mojolearn: internal error (please report it): a " + who + " member's blocks are dense host arrays")
             slot[].blocks[i] = CausalBlock(x.data, x.dtype & 255, x.rows, x.cols)
         else:
             slot[].blocks[i] = CausalBlock()
         slot[].fitted = False
     elif call.block != 0 or (call.flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a " + who + " member has no fitted block " + String(call.block))
+        raise Error("mojolearn: internal error (please report it): a " + who + " member has no fitted block " + String(call.block))
     if (call.flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != _scalar_count(slot[].kind) or len(slot[].blocks) < blocks:
-        raise Error("member ABI: a fitted " + who + " state needs its scalars (" + String(_scalar_count(slot[].kind))
+        raise Error("mojolearn: internal error (please report it): a fitted " + who + " state needs its scalars (" + String(_scalar_count(slot[].kind))
             + " words) and its " + String(blocks) + " arrays")
     slot[].fitted = True
 
@@ -1308,11 +1308,11 @@ def _words_of(kind: Int) -> Int:
 
 def _new(call: _CallPtr) raises:
     if not call[].params or call[].param_count < 2:
-        raise Error("member ABI: a causal member takes its NEW words (kind, then its admitted settings)")
+        raise Error("mojolearn: internal error (please report it): a causal member takes its NEW words (kind, then its admitted settings)")
     var words = F64P(unsafe_from_address=call[].params)
     var kind = Int(words[unsafe_offset=CAUSAL_W_KIND])
     if kind < CAUSAL_KIND_PROPENSITY or kind > CAUSAL_KIND_X:
-        raise Error("member ABI: unknown causal member kind " + String(kind))
+        raise Error("mojolearn: internal error (please report it): unknown causal member kind " + String(kind))
     var handle = Int(words[unsafe_offset=CAUSAL_W_STORE])
     if handle <= 0:
         # made without the C admission (raw words, or a clone through the plain construction): its nested models were
@@ -1322,7 +1322,7 @@ def _new(call: _CallPtr) raises:
             + "admits its nuisance models; it has no state made from raw words")
     var nested = CausalPlans.take(handle)  # the entry leaves the store now, whatever follows
     if call[].param_count < _words_of(kind):
-        raise Error("member ABI: a " + causal_kind_name(kind) + " member takes " + String(_words_of(kind)) + " words")
+        raise Error("mojolearn: internal error (please report it): a " + causal_kind_name(kind) + " member takes " + String(_words_of(kind)) + " words")
     call[].state = _mint(kind, words, call[].param_count, nested^)
 
 

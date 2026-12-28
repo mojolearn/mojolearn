@@ -21,9 +21,14 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **An optimizer's `load_state_dict`** takes `betas` and `eps` pairs given as one array of two; another size is refused.
 - **`Embedding` takes `max_norm`, `norm_type`, `scale_grad_by_freq` and `sparse`**, as `torch.nn.Embedding`, also in
   `Embedding.from_pretrained` and `Session.embedding`. With `max_norm`, `forward` first rescales, in the layer's weight,
-  the rows its ids name.
+  the rows its ids name. A table read with `sparse=True` is stepped by SGD and Adagrad without `weight_decay` and refused
+  by every other optimizer, in a program's `fit`, `distribute` and `partition` too, as in PyTorch.
+- **A backward after its index was written in place is refused**, in PyTorch's words, for `embedding`, `index_select`,
+  `gather`, the scatters, the segment reductions, tensor indexing and the graph layers. `Session.upload` and
+  `load_weights` count as such a write, and every view of the tensor reads the new values.
 - **`MoEBlock` and `Sequential.moe` take more activations** in `hidden_act`: `'gelu'`, `'gelu_pytorch_tanh'`, `'relu'`,
-  `'relu6'`, `'leaky_relu'`, `'sigmoid'`, `'tanh'`, `'mish'`, `'linear'` and `'quick_gelu'` beside `'silu'`.
+  `'relu6'`, `'leaky_relu'`, `'sigmoid'`, `'tanh'`, `'mish'`, `'linear'`, `'quick_gelu'`, `'gelu_10'`, `'laplace'` and
+  `'relu2'` beside `'silu'`.
 - **An upsample by one number before the input is known** takes a (channels, depth, height, width) input too, as
   `torch.nn.Upsample`.
 
@@ -180,7 +185,7 @@ The same on every device. None of these needs a change of your code; a stored nu
 - **`VAR.fit(trend='ct')` and `(trend='ctt')` are served**, and `ic` compares the orders with an intercept, as statsmodels
   does.
 - **A converged `GEE` keeps the working correlation of its last step**, and `MixedGLM` starts from the responses.
-- **`Independence` and `Nested` name `cov_nearest_method`**; `ETS` takes `phi` fourth, the rest by name.
+- **`Nested` names `cov_nearest_method`**; `ETS` takes `phi` fourth, the rest by name.
 
 ### Arguments by position, in the reference's order
 

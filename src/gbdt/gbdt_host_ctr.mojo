@@ -173,8 +173,8 @@ def gbdt_host_expand_ctr(
     target_border, denominator, counts offset, counts length."""
     if n_ctr_tables != 0 and n_tensor_tables != 0:
         raise Error(
-            "combined simple-CTR and tensor-CTR model apply needs a composed"
-            " column plan and is not wired yet"
+            "a model that holds both one-feature and combined-feature"
+            " categorical statistics (CTRs) cannot be applied"
         )
     if n_ctr_tables < 0 or n_tensor_tables < 0 or n_rows <= 0 or n_columns <= 0:
         raise Error("gbdt host ctr: counts must be non-negative and shapes positive")

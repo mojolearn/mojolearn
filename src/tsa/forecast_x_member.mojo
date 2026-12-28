@@ -1143,7 +1143,7 @@ def _var_forecast(slot: _SlotP, call: _CallP) raises:
             raise Error("ValueError: VAR.forecast: exog_future must hold the model's " + String(kx)
                 + " regressors in its columns, got " + String(ec))
         if _options(call) < 4 + member_words_f32_slots(er * ec):
-            raise Error("member ABI: exog_future's option words end before its data")
+            raise Error("mojolearn: internal error (please report it): exog_future's option words end before its data")
         future = member_words_take_f32(call[].params, 4, er * ec)
     if powers > 0:
         # statsmodels counts on from the sample: the first step's t is n + 1, wherever y was taken from
@@ -1596,7 +1596,7 @@ def _predict(slot: _SlotP, call: _CallP) raises:
         _croston_interval(slot, call, String("predict_interval"), 1, False, True)
         return
     if kind != FX_KIND_HW and query != 0 and not garch_query:
-        raise Error("member ABI: a " + _class(kind) + " member answers no PREDICT query " + String(query))
+        raise Error("mojolearn: internal error (please report it): a " + _class(kind) + " member answers no PREDICT query " + String(query))
     if _croston(kind):
         _croston_predict(slot, call, String("predict"))
     elif garch_query:
@@ -1621,7 +1621,7 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     elif query == FX_QUERY_HW_SEASON:
         _hw_component(slot, call, 2, String("ExponentialSmoothing.get_season"))
     else:
-        raise Error("member ABI: an ExponentialSmoothing member answers PREDICT queries 1 .. 5, not "
+        raise Error("mojolearn: internal error (please report it): an ExponentialSmoothing member answers PREDICT queries 1 .. 5, not "
             + String(query))
 
 
@@ -1716,7 +1716,7 @@ def _unfitted_attribute(kind: Int, block: Int) raises:
             + " (the component), made by fit(); the setting " + name + " is read with mojolearn_estimator_get_param")
     if name.byte_length() > 0:
         raise Error(_no_attribute(_class(kind), name))
-    raise Error("NotFittedError: this " + _class(kind) + " member is not fitted yet")
+    raise Error("NotFittedError: This " + _class(kind) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
 
 
 def _export(slot: _SlotP, call: _CallP) raises:
@@ -1724,7 +1724,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     never borrows a fit buffer, so MEMBER_EXPORT_OWN has nothing to copy."""
     if (call[].flags & MEMBER_EXPORT_OWN) != 0 and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         if not slot[].fitted:
-            raise Error("NotFittedError: this " + _class(slot[].kind) + " member is not fitted yet")
+            raise Error("NotFittedError: This " + _class(slot[].kind) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
         return
     var block = call[].block
     var kind = slot[].kind
@@ -1741,7 +1741,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
         if block == MEMBER_BLOCK_SCALARS or (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
             # the fitted shape's reading and the by-index walk (not a public attribute)
-            raise Error("NotFittedError: this " + _class(kind) + " member is not fitted yet")
+            raise Error("NotFittedError: This " + _class(kind) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
         _unfitted_attribute(kind, block)
     var b = slot[].batch
     var n = slot[].n
@@ -1785,7 +1785,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
         # task T17: fittedvalues_ / resid_, made at their first read after a fit (`_hw_pair_block`)
         call[].dst = MemberMatrix(_hw_pair_block(slot, call, block - FX_BLOCK_HW_FITTEDVALUES), b, n)
     elif _attribute_name(kind, block).byte_length() == 0:
-        raise Error("member ABI: a " + _class(kind) + " member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + _class(kind) + " member has no fitted block " + String(block))
     else:
         var k = block - MEMBER_BLOCK_FAMILY
         if _croston(kind):
@@ -1858,7 +1858,7 @@ def _walk_count(kind: Int) -> Int:
 def _walk_at(kind: Int, index: Int) raises -> Int:
     """The block name at walk `index`."""
     if index < 0 or index >= _walk_count(kind):
-        raise Error("member ABI: a fitted " + _class(kind) + " state has " + String(_walk_count(kind))
+        raise Error("mojolearn: internal error (please report it): a fitted " + _class(kind) + " state has " + String(_walk_count(kind))
             + " fitted blocks, not block " + String(index))
     if index == 0:
         return MEMBER_BLOCK_SCALARS
@@ -1955,7 +1955,7 @@ def _result_restore(slot: _SlotP, batch: Int, n: Int) raises:
         if whole:
             _stl_config(slot)
     if not whole:
-        raise Error("member ABI: a loaded " + _class(kind) + " state needs its scalars, its series and every fitted "
+        raise Error("mojolearn: internal error (please report it): a loaded " + _class(kind) + " state needs its scalars, its series and every fitted "
             + "result, of the sizes its fit and its settings give them")
     slot[].batch = batch
     slot[].n = n
@@ -1985,16 +1985,16 @@ def _hw_raw_import(slot: _SlotP, call: _CallP) raises:
         _copy(x.data, Int(slot[].b2.unsafe_ptr()), count)
     elif block == FX_BLOCK_HW_FLAGS:
         if not x.dense_host(MEMBER_I32):
-            raise Error("member ABI: an ExponentialSmoothing import's flags are int32 2 x ts_num")
+            raise Error("mojolearn: internal error (please report it): an ExponentialSmoothing import's flags are int32 2 x ts_num")
         slot[].i32 = List[Int32](length=count, fill=Int32(0))
         unsafe_memcpy(dest=slot[].i32.unsafe_ptr(), src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=x.data),
                       count=count)
     else:
-        raise Error("member ABI: an ExponentialSmoothing state imports no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): an ExponentialSmoothing state imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != _SCALAR_WORDS or Int(slot[].scalars[0]) != FX_KIND_HW:
-        raise Error("member ABI: an imported ExponentialSmoothing state needs its scalars block first")
+        raise Error("mojolearn: internal error (please report it): an imported ExponentialSmoothing state needs its scalars block first")
     var b = Int(slot[].scalars[1])
     var n = Int(slot[].scalars[2])
     var period = Int(slot[].scalars[3])
@@ -2002,7 +2002,7 @@ def _hw_raw_import(slot: _SlotP, call: _CallP) raises:
     if (b < 1 or n <= period or (len(slot[].series) != b * n and len(slot[].series) != 0)
             or len(slot[].b1) != hw_packed_len(n, b, period)
             or len(slot[].b2) != 4 * b or len(slot[].i32) != 2 * b):
-        raise Error("member ABI: an imported ExponentialSmoothing state needs its scalars, series, components, "
+        raise Error("mojolearn: internal error (please report it): an imported ExponentialSmoothing state needs its scalars, series, components, "
             + "statistics and flags, of the sizes its scalars give")
     # lane rt3 (2026-12-08; smoke a81d6963ca: parallel_forecasting.predict_exponential_smoothing exit 139 in verify
     # serial 838 and function_smoke case 27): the merge of wire-core2 called `_drop_results` HERE, after the blocks
@@ -2129,8 +2129,8 @@ def _new_garch(w: _F64P) raises:
         raise Error("ValueError: GARCH: o > 0 needs p > 0 (arch refuses it too)")
     # (raw NEW words reach here unchecked)
     if not (w[unsafe_offset=5] >= 0.0 and w[unsafe_offset=5] < Float64(GARCH_DIST_COUNT)):
-        raise Error("member ABI: GARCH's density word is 0 (normal), 1 (Student-t), 2 (skewed t) or 3 (generalized "
-            + "error)")
+        raise Error("mojolearn: internal error (please report it): GARCH's density word is 0 (normal), 1 (Student-t), 2 "
+            + "(skewed t) or 3 (generalized error)")
     if not (w[unsafe_offset=6] > 0.0 and w[unsafe_offset=6] < 3.0e38):
         raise Error("ValueError: power must be a finite number larger than 0")
     var mean = Int(w[unsafe_offset=4])
@@ -2190,14 +2190,14 @@ def _word_count(kind: Int) -> Int:
 
 def _new(call: _CallP) raises:
     if not call[].params or call[].param_count < 1:
-        raise Error("member ABI: a FORECAST_X member takes its kind word first")
+        raise Error("mojolearn: internal error (please report it): a FORECAST_X member takes its kind word first")
     var w = _F64P(unsafe_from_address=call[].params)
     var kind = Int(w[unsafe_offset=0])
     if kind == 8:  # FX_KIND_PROPHET (tsa/prophet_member_form.mojo): its own member, routed by its kind
-        raise Error("member ABI: a ProphetForecaster state (FORECAST_X kind 8) is made through its own member: "
+        raise Error("mojolearn: internal error (please report it): a ProphetForecaster state (FORECAST_X kind 8) is made through its own member: "
             + "construct it as ProphetForecaster")
     if Float64(kind) != w[unsafe_offset=0] or kind < 0 or kind >= FX_KIND_COUNT:
-        raise Error("member ABI: unknown FORECAST_X member kind")
+        raise Error("mojolearn: internal error (please report it): unknown FORECAST_X member kind")
     var count = _word_count(kind)
     if call[].param_count > count and _croston(kind):
         # [1] the interval method (0 conformal_distribution, 1 conformal_error), [2] the given count, n_windows and h
@@ -2219,7 +2219,7 @@ def _new(call: _CallP) raises:
         # [1..3] exog's header (given, rows, columns), its float32 values packed after it
         count += member_words_f32_slots(Int(w[unsafe_offset=2]) * Int(w[unsafe_offset=3]))
     if call[].param_count != count:
-        raise Error("member ABI: a FORECAST_X member of kind " + String(kind) + " takes " + String(count)
+        raise Error("mojolearn: internal error (please report it): a FORECAST_X member of kind " + String(kind) + " takes " + String(count)
             + " parameters")
     var words = List[Float64](length=count, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=count)
@@ -2269,7 +2269,7 @@ def _hw_import_block(slot: _SlotP, call: _CallP, k: Int, count: Int) raises:
             slot[].i32 = List[Int32](length=2 * count, fill=Int32(0))
         _copy(call[].x.data, Int(slot[].i32.unsafe_ptr()) + 4 * (k - 8) * count, count)  # 4-byte words
     else:
-        raise Error("member ABI: an ExponentialSmoothing member imports no fitted block FAMILY+" + String(k))
+        raise Error("mojolearn: internal error (please report it): an ExponentialSmoothing member imports no fitted block FAMILY+" + String(k))
 
 
 def _hw_restore(slot: _SlotP, call: _CallP, batch: Int, n: Int) raises:
@@ -2285,7 +2285,7 @@ def _hw_restore(slot: _SlotP, call: _CallP, batch: Int, n: Int) raises:
     var cl = (n - period) * batch
     var packed = hw_packed_len(n, batch, period)  # the three blocks and the in-sample head
     if len(slot[].b1) != packed or len(slot[].b2) != 4 * batch or len(slot[].i32) != 2 * batch:
-        raise Error("member ABI: a loaded ExponentialSmoothing state needs its components (" + String(packed)
+        raise Error("mojolearn: internal error (please report it): a loaded ExponentialSmoothing state needs its components (" + String(packed)
             + " values), four statistics and two flags a series")
     _release_resident(slot, call)  # a resident copy of an earlier fit goes (none on a state just made)
     slot[].b3 = List[Float32]()
@@ -2312,7 +2312,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         if not call[].x.dense_host(MEMBER_F64):
             raise Error("TypeError: a " + _class(kind) + " member reads its scalars block as a dense host float64 view")
         if count != 7:
-            raise Error("member ABI: a FORECAST_X scalars block is seven float64 words")
+            raise Error("mojolearn: internal error (please report it): a FORECAST_X scalars block is seven float64 words")
         var words = List[Float64](length=7, fill=0.0)
         _copy(call[].x.data, Int(words.unsafe_ptr()), 14)  # 7 float64 words as 14 float32-sized moves
         slot[].scalars = words^
@@ -2335,11 +2335,11 @@ def _import(slot: _SlotP, call: _CallP) raises:
             _croston(kind) and block == _BLOCK_RESULT + 1):
         _result_import(slot, call)
     else:
-        raise Error("member ABI: a " + _class(kind) + " member imports no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + _class(kind) + " member imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != 7:
-        raise Error("member ABI: a fitted " + _class(kind) + " state needs its scalars block")
+        raise Error("mojolearn: internal error (please report it): a fitted " + _class(kind) + " state needs its scalars block")
     var batch = Int(slot[].scalars[1])
     var n = Int(slot[].scalars[2])
     if kind == FX_KIND_HW and len(slot[].series) == 0:
@@ -2349,19 +2349,19 @@ def _import(slot: _SlotP, call: _CallP) raises:
         return
     if _croston(kind):
         if batch < 1 or len(slot[].b1) != batch:
-            raise Error("member ABI: a fitted Croston state needs one mean_ word per series")
+            raise Error("mojolearn: internal error (please report it): a fitted Croston state needs one mean_ word per series")
         var windows = Int(slot[].scalars[3])
         var steps = Int(slot[].scalars[4])
         if (windows < 0 or steps < 0 or windows > n or steps > n or len(slot[].b2) != batch * windows * steps
                 or (len(slot[].words) == 5) != (windows > 0)
                 or (windows > 0 and steps != Int(slot[].words[4]))):
-            raise Error("member ABI: a fitted Croston state needs the conformity scores its settings give it")
+            raise Error("mojolearn: internal error (please report it): a fitted Croston state needs the conformity scores its settings give it")
         slot[].batch = batch
         slot[].n = n
         slot[].fitted = True
         return
     if kind == FX_KIND_HW:
-        raise Error("member ABI: an ExponentialSmoothing state's import ends with its flags block (or its model file's "
+        raise Error("mojolearn: internal error (please report it): an ExponentialSmoothing state's import ends with its flags block (or its model file's "
             + "scalars)")
     _result_restore(slot, batch, n)
 

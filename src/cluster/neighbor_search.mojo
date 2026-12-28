@@ -217,7 +217,7 @@ def neighbor_tree_build(mut search: NeighborSearch, estimator: String, kind: Int
     `tree_weight_total`, `tree_log_total`). One compare for a search without weights."""
     var metric = neighbor_tree_metric(code)
     if metric < 0 or n < 1 or d < 1:
-        raise Error("member ABI: a " + neighbor_algorithm_name(kind) + " search needs fitted rows and a metric the "
+        raise Error("mojolearn: internal error (please report it): a " + neighbor_algorithm_name(kind) + " search needs fitted rows and a metric the "
             + "tree serves (code " + String(code) + ", " + String(n) + " x " + String(d) + ")")
     # the state's last tree goes first, its device words with it: here, so no caller builds over one (audit w761)
     neighbor_search_drop(search)
@@ -348,7 +348,7 @@ def neighbor_state_tree(mut kept: StateTree, estimator: String, kind: Int, rows_
         _state_report(kept.report, kept.search.execution, 0)
         return
     if rows_address == 0:
-        raise Error("member ABI: " + estimator + "'s tree does not stand and no fitted rows were given to build it")
+        raise Error("mojolearn: internal error (please report it): " + estimator + "'s tree does not stand and no fitted rows were given to build it")
     var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=kept.lock)))
     if not kept.search.built:
         shared_slot_wait_lock(lock)
@@ -415,7 +415,7 @@ def _tree_radius_dense(mut search: NeighborSearch, estimator: String, queries_ad
     entry has; the GPU column makes none."""
     var n = search.tree.n
     if nq < 1:
-        raise Error("member ABI: a tree's dense radius answer needs a query row")
+        raise Error("mojolearn: internal error (please report it): a tree's dense radius answer needs a query row")
     var scan = _scan_route(search, 1)
     var radii: List[Float32] = [r]
     var where: Int
@@ -492,11 +492,11 @@ def neighbor_tree_radius_handed(mut search: NeighborSearch, estimator: String, q
     (dbscan/impl/given_neighbors.mojo). Nothing of the answer comes to host memory: the execution word
     NEIGHBOR_EXEC_DOWNLOADS reads 0. The caller admitted `r` and the queries and built the tree."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        raise Error("member ABI: a tree's answer is left on the device by a GPU library; the CPU column reads "
+        raise Error("mojolearn: internal error (please report it): a tree's answer is left on the device by a GPU library; the CPU column reads "
             + "neighbor_tree_radius' lists")
     else:
         if nq < 1:
-            raise Error("member ABI: a tree's radius answer left on the device needs at least one query row")
+            raise Error("mojolearn: internal error (please report it): a tree's radius answer left on the device needs at least one query row")
         var scan = _scan_route(search, 1)
         var radii: List[Float32] = [Float32(r)]
         # (a value that held an answer gives it up first: one owner, one free)

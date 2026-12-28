@@ -297,8 +297,8 @@ def sparse_augmented_entry(c1: I32Ptr, c2: I32Ptr, cd: I32Ptr, v1: F32Ptr, v2: F
 def sparse_augmented_room(a: KrylovCsr, who: String) raises:
     """Whether the doubled matrix' places are int32 words."""
     if a.rows + a.cols > _I32_MAX - 1 or 2 * a.entries > _I32_MAX:
-        raise Error("ValueError: mojolearn.sparse.linalg." + who + ": the sparse route holds at most 2^30 stored "
-            + "entries")
+        raise Error("ValueError: mojolearn.sparse.linalg." + who + ": a sparse matrix may hold at most 2^30 stored "
+            + "entries here")
 
 
 def sparse_augmented(a: KrylovCsr, turned: KrylovCsr, k: Int, who: String) raises -> SparseOperand:
