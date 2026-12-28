@@ -2049,22 +2049,29 @@ def _kept_take(slot: _SlotPtr, call: _CallPtr) raises:
 
 def held_form(plan: MemberPlan) raises -> Bool:
     """Whether the fits of `plan` ask which of their admission's classes their rows hold (core/meta_words.mojo
-    `meta_held_tell`): a search of classifiers, or a Pipeline that ends in one or a calibration over one; not a search over a
-    frozen classifier, which answers its own classes whatever the rows hold. Two compares for a leaf, a locked read a
-    meta-estimator; once per fit of those that tell it."""
-    var at = plan.copy()
-    for _ in range(16):  # small-loop(the estimators one inside another)
+    `meta_held_tell`): a search of classifiers, or a Pipeline that ends in one, a calibration, a Voting, a Stacking or a
+    Bagging over one; not a search over a frozen classifier, which answers its own classes whatever the rows hold. Two
+    compares for a leaf, a locked read a meta-estimator; once per fit of those that tell it."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE:
+        return False
+    var below: List[MemberPlan] = [plan.copy()]
+    while len(below) > 0:  # small-loop(the estimators one inside another)
+        var at = below.pop()
         if at.family != MEMBER_FAMILY_ENSEMBLE or len(at.params) != META_PARAM_COUNT or Int(at.params[1]) == 0:
-            return False
+            continue
         var kind = Int(at.params[0])
         if kind == META_SEARCH_CLASSIFIER:
-            return not _unit_keeps_classes(at)
-        if kind == META_PIPE_CLASSIFIER:
-            at = _plan_final(Int(at.params[1]))
+            if not _unit_keeps_classes(at):
+                return True
+        elif kind == META_PIPE_CLASSIFIER:
+            below.append(_plan_final(Int(at.params[1])))
         elif kind == META_CALIBRATED:
-            at = _plan_first(Int(at.params[1]))
-        else:
-            return False
+            below.append(_plan_first(Int(at.params[1])))
+        elif _hands_own_codes(kind):
+            var parts = meta_plan_parts(Int(at.params[1]))
+            for u in range(len(parts.plans)):  # small-loop(its nested estimators)
+                if parts.owns(u):
+                    below.append(parts.plans[u].copy())
     return False
 
 
@@ -4367,6 +4374,20 @@ def _reads_held(plan: MemberPlan) -> Bool:
     return member_plan_cw_dict(plan) or member_plan_label_one(plan)
 
 
+def _hands_own_codes(kind: Int) -> Bool:
+    """A Voting, a Stacking and a Bagging of classifiers fit their estimators on the codes 0, 1, .. of the classes their own
+    rows hold, as scikit-learn's label encoders number them, whichever of the admission's classes those are."""
+    return kind == META_VOTE_CLASSIFIER or kind == META_STACK_CLASSIFIER or kind == META_BAG_CLASSIFIER
+
+
+def _first_codes(count: Int) -> List[Int32]:
+    """0, 1, .. count - 1."""
+    var codes = List[Int32](capacity=max(count, 0))
+    for c in range(count):  # small-loop(the classes)
+        codes.append(Int32(c))
+    return codes^
+
+
 def _add_plan(slot: _SlotPtr, mut run: MemberSetRun, u: Int, var plan: MemberPlan, target: Int, weights: Int,
               draw: Int, count: Int, column_draw: Int, column_count: Int) raises:
     """The tail of `_add_drawn` / `_add_held` (moved unchanged): unit `u`'s plan copy into `run`, its mask's words,
@@ -4377,6 +4398,8 @@ def _add_plan(slot: _SlotPtr, mut run: MemberSetRun, u: Int, var plan: MemberPla
         # (lane w974) a threshold classifier hands its one estimator y as it is given it, in every fold too: a binary y
         if kept_form(plan) != KEPT_NONE:
             meta_kept_tell(plan, slot[].kepts)
+    if len(slot[].held_told) > 2 and _hands_own_codes(slot[].kind) and held_form(plan):
+        meta_held_tell(plan, slot[].held_told[0], -1, _first_codes(plan.classes))
     var mask = slot[].masks[u]
     run.add(plan^, target, weights, draw, count, column_draw, column_count,
             UInt8(1) if (mask & MEMBER_CAN_TEST_ROWS) != 0 else UInt8(0),
@@ -5469,7 +5492,8 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
                     _add(slot, run, u, classes, target, weights, tr_x[f], tr_n[f])
                 if lacking and held_form(slot[].plans[u]):
                     # audit w974a: a search's scorers read the codes of every class, which are y's labels to a stack's folds
-                    meta_held_tell(run.plans[run.count() - 1], k, -1, held[f])
+                    meta_held_tell(run.plans[run.count() - 1], slot[].held_told[0] if len(slot[].held_told) > 2 else k, -1,
+                                   held[f])
         try:
             if door_folds:
                 # THE PIN REFERENCES (audit L7f): each unit of every scoped member, on any image.

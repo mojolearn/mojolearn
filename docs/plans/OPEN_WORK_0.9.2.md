@@ -1371,11 +1371,12 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
   (`src/metricsfn/member_score.mojo`); where the label -1 stands told with each fit (`src/core/meta_words.mojo`
   `meta_kept_tell`), which serves a search over a `MultiOutputClassifier` or a chain of calibrations of an estimator that
   reads it as no label, `CalibratedClassifierCV(ensemble=False)` over a search inside a chain or a `MultiOutputClassifier` or
-  over a `Pipeline` holding it, and a fold that lacks a labelled class over a search; a search's folds counted and coded by
-  one step on the column. Six expected answers of lane w973's tests were wrong (a calibration member of two classes of three
+  over a `Pipeline` holding it, and a fold that lacks a labelled class over a search. Six expected answers of lane w973's tests were wrong (a calibration member of two classes of three
   has one score column in scikit-learn and here) and are worked again with three labelled classes. The commands:
-  `~/mojolearn-evidence/w974/needs.txt`. Left as it was, for any search: one that a fold of another meta-estimator fits
-  without one of the classes, scored by the labels' values (a regression metric on a classifier), is refused.
+  `~/mojolearn-evidence/w974/needs.txt`. Audit w974a: a search that a fold of another search, a
+  calibration, a stack or a chain fits without one of the classes is told which it holds (`meta_held_tell`), so a regression
+  metric reads the labels' own values and an outer `scoring=None` its own scorer; and the folds' classes are read off the
+  labels on the host again, with no launch.
 
 - DONE (lane w961, audit w961a; written, not compiled, not run): the far logarithms of t, f and beta at very large shapes. The
   incomplete beta's continued fraction is DiDonato and Morris' in lambda (core/tails_d64.mojo `_d_beta_fraction`); hand-worked

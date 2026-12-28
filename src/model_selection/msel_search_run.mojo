@@ -138,7 +138,7 @@ from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.meta_words import (  # lane w941 (`msel_keeps_classes`)
     META_FROZEN, META_PIPE_CLASSIFIER, META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_FROZEN,
     META_PARAM_RENEW_FROZEN_Y, META_SEARCH_CLASSIFIER, meta_kept_tell, meta_kept_narrow,
-    META_CALIBRATED, meta_held_tell,
+    META_CALIBRATED, META_VOTE_CLASSIFIER, META_STACK_CLASSIFIER, META_BAG_CLASSIFIER, meta_held_tell,
 )
 from core.member_label_one import member_plan_label_one_narrow
 from core.member_notices import (
@@ -1417,12 +1417,13 @@ def _fold_recoded(codes: Int, n: Int, ks: List[Int], tr_at: List[Int], tr_n: Lis
 
 
 def _asks_held(plan: MemberPlan) -> Bool:
-    """Whether the fit of `plan` takes the words of `meta_held_tell`: a nested search, and the Pipelines and calibrations
-    that hand them on. One compare for a leaf, once per unit of a search over one of those on rows that lack a class."""
+    """Whether the fit of `plan` takes the words of `meta_held_tell`: a nested search, and the meta-estimators that hand
+    them on. One compare for a leaf, once per unit of a search over one of those on rows that lack a class."""
     if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT:
         return False
     var kind = Int(plan.params[0])
-    return kind == META_SEARCH_CLASSIFIER or kind == META_PIPE_CLASSIFIER or kind == META_CALIBRATED
+    return (kind == META_SEARCH_CLASSIFIER or kind == META_PIPE_CLASSIFIER or kind == META_CALIBRATED
+            or kind == META_VOTE_CLASSIFIER or kind == META_STACK_CLASSIFIER or kind == META_BAG_CLASSIFIER)
 
 
 def _own_codes(glue: EntryRef, codes: Int, n: Int, kept: List[Int32], classes: Int) raises -> List[Int32]:
