@@ -24,6 +24,7 @@ comptime VERIFY_OUTCOME_MATCHED = 0        # its digest equals the recorded refe
 comptime VERIFY_OUTCOME_DIFFERS = 1        # its digest differs from the recorded reference (a FAIL)
 comptime VERIFY_OUTCOME_OWED = 2           # no reference recorded yet: never a pass (its digest is reported)
 comptime VERIFY_OUTCOME_REFUSED = 3        # the lane did not run to a digest: its refusal in `text` (a FAIL)
+# (lane w1043: or the lane runs a Program on device arrays, which no caller of the CPU library or of Metal can lend)
 comptime VERIFY_OUTCOME_NOT_ON_COLUMN = 4  # the estimator / function has kernels on a GPU column only, and this is the CPU
 # lane core-verify-commands (2026-12-07; the old `identity --repeats` / `verify --repeats`, `verify --smoke`'s "the same
 # bits both times"): two runs of the lane on this column gave two digests (a FAIL: the lane moves on this box); its
@@ -286,6 +287,21 @@ comptime VERIFY_DLPACK_READ_ONLY = 256
 #: no header. The CPU library and Metal, whose arrays no C caller can lend, take the same words as a host array, so the
 #: lane's answer is one on every column. The generator's "device": true (tools/ops/gen_verify_table.py `array_line`)
 comptime VERIFY_ARRAY_DEVICE = -12
+#: lane w1043: AN ARRAY OF A PROGRAM'S RUN ON THE DEVICE (docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, "EXACTLY
+#: WHAT L5 ADDS FOR THE DEVICE RUN"): lent as VERIFY_ARRAY_DEVICE's is, and never handed as a host array instead: the test is
+#: of the device run, so the CPU library and Metal, where no caller can lend one, answer NOT_ON_COLUMN
+#: (core/verify_run.mojo `_program_device_absent`). The four words say how it comes to hold its float32 words:
+#:   _INPUT   copied from the host and synchronized
+#:   _KERNEL  written by a kernel on the library's own stream, then synchronized (the caller gives the run no stream)
+#:   _STREAM  written by a kernel on a SECOND stream, behind a delay and never synchronized: that stream's handle is the
+#:            run's `stream`. One such array a call
+#:   _OUTPUT  the caller's own output array (MOJOLEARN_ARRAY_INOUT), after the inputs, one per program output: `bytes` what it
+#:            holds before the run; it is read back as the RESULT field "output<k>", never tampered
+#: The generator's "device": "input" | "kernel" | "stream" | "output" (tools/ops/gen_verify_table.py PROGRAM_DEVICE)
+comptime VERIFY_ARRAY_PROGRAM_INPUT = -13
+comptime VERIFY_ARRAY_PROGRAM_KERNEL = -14
+comptime VERIFY_ARRAY_PROGRAM_STREAM = -15
+comptime VERIFY_ARRAY_PROGRAM_OUTPUT = -16
 #: lane verify-in-core round 3 (sub-lane P3; the old verify's `--show-paths`, `paths_sample`, `_verify_paths.py`): a flag
 #: of a verify run (core/core_verify.mojo `verify_outcomes`): every selected lane runs on the calling thread between
 #: activity_begin and activity_end (core/launch_log.mojo: the process-wide activity record of GPU launches, uploads,

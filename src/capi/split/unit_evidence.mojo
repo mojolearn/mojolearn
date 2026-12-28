@@ -30,7 +30,7 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         # the cross-vendor test's roles (core/seam_verify_evidence.mojo): once per role
         var seam = split_int(pp, np, 0)
         if seam == SEAM_VERIFY_LEND:
-            verify_lend(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3),
+            verify_lend(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4),
                         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0)))
             return
         var out_path = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
