@@ -1,0 +1,10 @@
+--- a/ensemble/forest_absolute_host.mojo
++++ b/ensemble/forest_absolute_host.mojo
+@@ -336,5 +336,5 @@
+             var thr = bitcast[DType.float32](pnodes.load(at + P_THR))
+-            var left = start
+-            var right = start + Int(pnodes.load(at + P_LEFT))
++            var left = start + Int(pnodes.load(at + P_COUNT)) - Int(pnodes.load(at + P_LEFT))  # SABOTAGE w1048-partition-swapped
++            var right = start  # SABOTAGE w1048-partition-swapped (the host column's partition): the two sides change runs
+             for p in range(Int(pnodes.load(at + P_COUNT))):  # native data loop (the node's rows, in order)
+                 var row = v.order.load(o * slots + start + p)

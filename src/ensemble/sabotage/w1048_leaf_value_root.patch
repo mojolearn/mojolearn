@@ -1,0 +1,8 @@
+--- a/ensemble/forest_absolute_plan.mojo
++++ b/ensemble/forest_absolute_plan.mojo
+@@ -644,4 +644,4 @@
+                 for o in range(n_out):  # small-loop(the outputs)
+-                    self.forest.leaves.append(self.trees[t].value[i * n_out + o])
++                    self.forest.leaves.append(self.trees[t].value[o])  # SABOTAGE w1048-leaf-value-root: every node holds the root's value
+                     self.forest.moments.append(0.0)
+                     self.forest.moments.append(identical_mul64(Float64(self.trees[t].sad[i * n_out + o]), scale))

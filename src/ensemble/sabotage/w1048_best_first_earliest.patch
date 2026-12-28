@@ -1,0 +1,8 @@
+--- a/ensemble/forest_absolute_plan.mojo
++++ b/ensemble/forest_absolute_plan.mojo
+@@ -655,4 +655,4 @@
+     var ga = gain[Int(a)]
+     var gb = gain[Int(b)]
+-    return ga > gb or (ga == gb and a < b)
++    return a < b or (ga == gb and a < b)  # SABOTAGE w1048-best-first-earliest: the earlier node, whatever it removes
+
