@@ -256,10 +256,11 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
     # train_score_). `bag`: each stage's summed drawn weights, which its loss is divided by
     var drawn = weights.copy()
     var bag = List[Float64]()
-    # (audit w1067a) the loss is a pass of its own: a Huber stage's is read at that stage's threshold, and with
-    # subsample < 1 over other rows than the next tree's gradient; else the gradient's pass gives it. A fit of one tree
-    # per class always reads its own (the module note)
-    var own_loss = (huber or bootstrap_on) and not options.class_trees
+    # (audit w1067a) the gradient's pass gives the loss of the stage before; with subsample < 1 its term reads that
+    # stage's drawn weights (`bag_loss`, the device kernels'). A Huber stage's (that stage's threshold) and a fit of one
+    # tree per class (the module note) read theirs in a pass of its own
+    var grad_gives_loss = not huber and not options.class_trees
+    var bag_loss = bootstrap_on and grad_gives_loss
     var loss_rows = Float64(1.0) if bootstrap_on else Float64(n_rows)  # what a stage's summed loss is divided by as it is read
     stage_constraints_check(split_constraints, n_features, scored)
     # (audit w1068a) HistGradientBoosting's bounded search beside a scorer: the device driver's statements, on this
@@ -414,15 +415,11 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
             if bootstrap_on:
                 stage_seeds = seeds.copy()
         for k in range(classes):  # driver-loop: over the stage's class trees
-            comptime if not scored:
-                if own_loss and stage >= first_loss:
+            if huber:
+                if stage > 0:
                     # the stage before's loss at ITS threshold and over ITS drawn rows, as scikit-learn's train_score_
                     # reads it (`drawn` still holds them)
-                    if is_logloss:
-                        fv = _logloss_value(targets[k], points[k], n_rows, border, drawn)
-                    else:
-                        fv = _loss_value(grad_loss, targets[k], points[k], n_rows, drawn)
-            if huber:
+                    fv = _loss_value(grad_loss, targets[k], points[k], n_rows, drawn)
                 # this stage's threshold: the level's lower percentile of EVERY row's absolute residual, no tie step
                 # (`percentile_lower_device`, the device driver's note)
                 grad_loss.kernel_alpha = Float32(calc_sample_quantile(
@@ -443,11 +440,24 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
                         second_order=hessian_plane,
                     )
             else:
-                if is_logloss:
+                if bag_loss and stage >= first_loss:
+                    # (audit w1067a) this stage's gradient over every row, the loss of the stage before over the rows IT
+                    # drew, in the one pass (`drawn` still holds them)
+                    if is_logloss:
+                        _logloss_search_pass[True](
+                            targets[k], points[k], n_rows, border, stats, fv_part, mag_part, weights,
+                            loss_weights=drawn,
+                        )
+                    else:
+                        _loss_search_pass[True](
+                            grad_loss, targets[k], points[k], n_rows, stats, fv_part, mag_part, weights,
+                            loss_weights=drawn,
+                        )
+                elif is_logloss:
                     _logloss_search_pass(targets[k], points[k], n_rows, border, stats, fv_part, mag_part, weights)
                 else:
                     _loss_search_pass(grad_loss, targets[k], points[k], n_rows, stats, fv_part, mag_part, weights)
-                if not options.class_trees and not own_loss:
+                if grad_gives_loss:
                     fv = _deterministic_sum_lanes(fv_part, 1, mse_blocks)[0]
             var mags = _deterministic_sum_lanes(mag_part, 2, mse_blocks)
             if bootstrap_on:
