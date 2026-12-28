@@ -172,21 +172,18 @@
             "entropy": 1,
             "log_loss": 1
           },
-          "refused": {
-            "friedman_mse": "NotImplementedError: criterion='friedman_mse' is not implemented (it has no cuML counterpart); 'gini', 'entropy' and its alias 'log_loss' are.",
-            "absolute_error": "NotImplementedError: criterion='absolute_error' is not implemented (it needs an order statistic per split candidate); 'gini', 'entropy' and its alias 'log_loss' are."
-          },
-          "enum_text": "NotImplementedError: criterion={repr} is not implemented; 'gini', 'entropy' and its alias 'log_loss' are.",
+          "enum_text": "ValueError: The 'criterion' parameter of {estimator} must be a str among {'entropy', 'gini', 'log_loss'}. Got {repr} instead.",
           "kind_texts": [
-            "NotImplementedError: criterion={repr} is not implemented; 'gini', 'entropy' and its alias 'log_loss' are.",
-            "NotImplementedError: criterion={repr} is not implemented; 'gini', 'entropy' and its alias 'log_loss' are.",
-            "NotImplementedError: criterion={repr} is not implemented; 'gini', 'entropy' and its alias 'log_loss' are.",
+            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'entropy', 'gini', 'log_loss'}. Got {repr} instead.",
+            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'entropy', 'gini', 'log_loss'}. Got {repr} instead.",
+            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'entropy', 'gini', 'log_loss'}. Got {repr} instead.",
             "",
-            "NotImplementedError: criterion={repr} is not implemented; 'gini', 'entropy' and its alias 'log_loss' are."
+            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'entropy', 'gini', 'log_loss'}. Got {repr} instead."
           ],
           "stage": "fit_xy",
           "value": "str",
-          "doc": "Split criterion; 'log_loss' is an alias of 'entropy'."
+          "doc": "Split criterion; 'log_loss' is an alias of 'entropy'.",
+          "note": "lane w1048: any other word is refused as scikit-learn's parameter check refuses it; the texts naming another library's gaps are gone"
         },
         {
           "name": "class_weight",
@@ -786,25 +783,24 @@
           },
           "spellings": {
             "squared_error": 2,
+            "absolute_error": 3,
             "poisson": 4,
             "gamma": 5,
-            "inverse_gaussian": 6
+            "inverse_gaussian": 6,
+            "friedman_mse": 9
           },
-          "refused": {
-            "friedman_mse": "NotImplementedError: criterion='friedman_mse' is not implemented (it has no cuML counterpart); 'squared_error', 'poisson', 'gamma' and 'inverse_gaussian' are.",
-            "absolute_error": "NotImplementedError: criterion='absolute_error' is not implemented (it needs an order statistic per split candidate); 'squared_error', 'poisson', 'gamma' and 'inverse_gaussian' are."
-          },
-          "enum_text": "NotImplementedError: criterion={repr} is not implemented; 'squared_error', 'poisson', 'gamma' and 'inverse_gaussian' are.",
+          "enum_text": "ValueError: The 'criterion' parameter of {estimator} must be a str among {'absolute_error', 'gamma', 'inverse_gaussian', 'poisson', 'squared_error'}. Got {repr} instead.",
           "kind_texts": [
-            "NotImplementedError: criterion={repr} is not implemented; 'squared_error', 'poisson', 'gamma' and 'inverse_gaussian' are.",
-            "NotImplementedError: criterion={repr} is not implemented; 'squared_error', 'poisson', 'gamma' and 'inverse_gaussian' are.",
-            "NotImplementedError: criterion={repr} is not implemented; 'squared_error', 'poisson', 'gamma' and 'inverse_gaussian' are.",
+            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'absolute_error', 'gamma', 'inverse_gaussian', 'poisson', 'squared_error'}. Got {repr} instead.",
+            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'absolute_error', 'gamma', 'inverse_gaussian', 'poisson', 'squared_error'}. Got {repr} instead.",
+            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'absolute_error', 'gamma', 'inverse_gaussian', 'poisson', 'squared_error'}. Got {repr} instead.",
             "",
-            "NotImplementedError: criterion={repr} is not implemented; 'squared_error', 'poisson', 'gamma' and 'inverse_gaussian' are."
+            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'absolute_error', 'gamma', 'inverse_gaussian', 'poisson', 'squared_error'}. Got {repr} instead."
           ],
           "stage": "fit_xy",
           "value": "str",
-          "doc": "Split criterion."
+          "doc": "The function that measures a split: 'squared_error' (the mean in each leaf), 'absolute_error' (the weighted median in each leaf and the mean absolute deviation as impurity; slower, as in scikit-learn), 'poisson', 'gamma' or 'inverse_gaussian' (deviances; positive targets). 'friedman_mse' is deprecated as in scikit-learn 1.9: it fits 'squared_error' and the fit warns.",
+          "note": "lane w1048: 'absolute_error' is code 3 (extratrees/absolute_error_*.mojo: one drawn threshold a column, the split of the least summed absolute deviations); 'friedman_mse' is word 9, which the forest member reads as the squared error and answers with scikit-learn's FutureWarning; 'mse' and 'mae' are refused in scikit-learn's parameter check's words"
         },
         {
           "name": "max_features",

@@ -141,22 +141,18 @@
             "entropy": 1,
             "log_loss": 1
           },
-          "refused": {
-            "absolute_error": "NotImplementedError: criterion='absolute_error' is not implemented: cuML refuses absolute-error splits too. Pass another criterion; it is refused rather than accepted and ignored.",
-            "mae": "NotImplementedError: criterion='mae' is not implemented: cuML refuses absolute-error splits too. Pass another criterion; it is refused rather than accepted and ignored.",
-            "friedman_mse": "NotImplementedError: criterion='friedman_mse' is not implemented: it has no cuML counterpart. Pass another criterion; it is refused rather than accepted and ignored."
-          },
-          "enum_text": "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']",
+          "enum_text": "ValueError: The 'criterion' parameter of {estimator} must be a str among {'entropy', 'gini', 'log_loss'}. Got {repr} instead.",
           "kind_texts": [
-            "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']",
-            "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']",
-            "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']",
+            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'entropy', 'gini', 'log_loss'}. Got {repr} instead.",
+            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'entropy', 'gini', 'log_loss'}. Got {repr} instead.",
+            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'entropy', 'gini', 'log_loss'}. Got {repr} instead.",
             "",
-            "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']"
+            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'entropy', 'gini', 'log_loss'}. Got {repr} instead."
           ],
           "stage": "construct",
           "value": "str",
-          "doc": "Split criterion; 'log_loss' is a second spelling of 'entropy'."
+          "doc": "Split criterion; 'log_loss' is a second spelling of 'entropy'.",
+          "note": "lane w1048: any other word is refused as scikit-learn's parameter check refuses it (a regressor's criterion included); the texts naming another library's gaps are gone"
         },
         {
           "name": "min_weight_fraction_leaf",
@@ -878,27 +874,24 @@
           },
           "spellings": {
             "squared_error": 2,
-            "mse": 2,
+            "absolute_error": 3,
             "poisson": 4,
             "gamma": 5,
-            "inverse_gaussian": 6
+            "inverse_gaussian": 6,
+            "friedman_mse": 9
           },
-          "refused": {
-            "absolute_error": "NotImplementedError: criterion='absolute_error' is not implemented: cuML refuses absolute-error splits too. Pass another criterion; it is refused rather than accepted and ignored.",
-            "mae": "NotImplementedError: criterion='mae' is not implemented: cuML refuses absolute-error splits too. Pass another criterion; it is refused rather than accepted and ignored.",
-            "friedman_mse": "NotImplementedError: criterion='friedman_mse' is not implemented: it has no cuML counterpart. Pass another criterion; it is refused rather than accepted and ignored."
-          },
-          "enum_text": "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']",
+          "enum_text": "ValueError: The 'criterion' parameter of {estimator} must be a str among {'absolute_error', 'gamma', 'inverse_gaussian', 'poisson', 'squared_error'}. Got {repr} instead.",
           "kind_texts": [
-            "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']",
-            "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']",
-            "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']",
+            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'absolute_error', 'gamma', 'inverse_gaussian', 'poisson', 'squared_error'}. Got {repr} instead.",
+            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'absolute_error', 'gamma', 'inverse_gaussian', 'poisson', 'squared_error'}. Got {repr} instead.",
+            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'absolute_error', 'gamma', 'inverse_gaussian', 'poisson', 'squared_error'}. Got {repr} instead.",
             "",
-            "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']"
+            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'absolute_error', 'gamma', 'inverse_gaussian', 'poisson', 'squared_error'}. Got {repr} instead."
           ],
           "stage": "construct",
           "value": "str",
-          "doc": "Split criterion; 'mse' is cuML's spelling of 'squared_error'."
+          "doc": "The function that measures a split: 'squared_error' (the mean in each leaf), 'absolute_error' (the weighted median in each leaf and the mean absolute deviation as impurity; slower, as in scikit-learn), 'poisson', 'gamma' or 'inverse_gaussian' (deviances; positive targets). 'friedman_mse' is deprecated as in scikit-learn 1.9: it fits 'squared_error' and the fit warns.",
+          "note": "lane w1048: 'absolute_error' is code 3 (ensemble/forest_absolute_*.mojo); 'friedman_mse' is word 9, which the forest member reads as the squared error and answers with scikit-learn's FutureWarning (core/member_notice_code_friedman_mse.mojo); 'mse' and 'mae', which scikit-learn's parameter check refuses, are refused in its words"
         },
         {
           "name": "min_weight_fraction_leaf",
