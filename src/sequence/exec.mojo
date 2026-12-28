@@ -88,6 +88,7 @@ from sequence.ops import (
     OP_SEG_SUMSQ,
     OP_CHUNK_SUMSQ,
     OP_AF_BLK_SUMSQ,
+    OP_AF_STACK,
     OP_MLP_L2PART,
     OP_MLP_ROWPART,
     OP_MLP_LB_PART,
@@ -223,6 +224,9 @@ def _element_weight[OP: Int](a: Args) -> Int:
         return _HEAVY if a.i1 == CROSTON_OPTIMIZED else 8 * max(a.i0, 1)
     elif OP == OP_CROSTON_COMPACT or OP == OP_CROSTON_BOUNDS:
         return 4 * max(a.i0, 1) * (1 + max(a.i1, 0))
+    # lane w1047: a column's or a matrix's chain of i0 terms, or (i3 2) one element of the update
+    elif OP == OP_AF_STACK:
+        return max(a.i0, 1) if a.i3 != 2 else _ELEMENT
     elif OP == OP_CROSTON_FITTED:
         return 16 * max(a.i0, 1)
     elif OP == OP_CROSTON_CONFORMAL:

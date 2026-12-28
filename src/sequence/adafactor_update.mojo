@@ -3,12 +3,14 @@
 """Adafactor updates over one vector or matrix on the active executor."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul
 from core.d64_words import dw
-from sequence.adafactor import AF_NORM_BLOCK
+from sequence.adafactor import (
+    AF_NORM_BLOCK, AF_STACK_COL, AF_STACK_MEAN, AF_STACK_UPDATE, af_columns, af_elements, af_matrices,
+)
 from sequence.exec_trait import Exec
 from sequence.opt_torch_scalars64 import torch_adafactor_scalars
 from sequence.ops import (
     Args, FP, OP_AF_ALPHA, OP_AF_APPLY, OP_AF_BLK_SUMSQ, OP_AF_COL, OP_AF_DENOM, OP_AF_RMEAN,
-    OP_AF_ROW, OP_AF_UPDATE_MAT, OP_AF_VEC, OP_CHUNK_SUMSQ, OP_SCALE,
+    OP_AF_ROW, OP_AF_STACK, OP_AF_UPDATE_MAT, OP_AF_VEC, OP_CHUNK_SUMSQ, OP_SCALE,
 )
 
 
@@ -74,8 +76,10 @@ def adafactor_core[E: Exec](mut ex: E, P: FP, G: FP, S1: FP, S2: FP, R: Int, C: 
     """The launches of one Adafactor step on device-side P, G, S1 (row_var
     or the variance) and S2 (col_var; unused for a vector), queued, no
     transfer: `adafactor_step_impl`'s body, also the resident step's
-    (`sequence/opt_resident.mojo`, AF_RESIDENT)."""
-    var n = R * C if C > 0 else R
+    (`sequence/opt_resident.mojo`, AF_RESIDENT). C is the columns word
+    (sequence/adafactor.mojo): 0 for a vector, a matrix's columns, or a
+    stack's, with R the rows of every matrix of it."""
+    var n = af_elements(R, C)
     var update = ex.alloc(n)
     var scales = ex.alloc(4)
     var parts = ex.alloc(adafactor_partial_words(n))
@@ -83,11 +87,13 @@ def adafactor_core[E: Exec](mut ex: E, P: FP, G: FP, S1: FP, S2: FP, R: Int, C: 
 
 
 def adafactor_update[E: Exec](
-    mut ex: E, P: FP, G: FP, S1: FP, S2: FP, R: Int, C: Int, t: Int,
+    mut ex: E, P: FP, G: FP, S1: FP, S2: FP, R: Int, columns: Int, t: Int,
     lr: Float64, beta2_decay: Float64, epsilon1: Float64, epsilon2: Float64, clip: Float64, decay: Float64,
     U: FP, sc: FP, parts: FP, maximize: Bool = False,
 ) raises:
-    var n = R * C if C > 0 else R
+    var C = af_columns(columns)
+    var matrices = af_matrices(columns)
+    var n = af_elements(R, columns)
     # the host's scalars of step t, the GradScaler thread's own function (autograd/amp_ops.mojo op_amp_prepare64)
     var scalars = torch_adafactor_scalars(dw(lr), dw(beta2_decay), t)
     var w = scalars[0]
@@ -126,6 +132,33 @@ def adafactor_update[E: Exec](
         r.i0 = C
         r.f0 = w
         ex.launch[OP_AF_ROW](r, R)
+    if matrices > 0:
+        # a tensor of more than two dimensions (lane w1047): the row launch above over every matrix's rows, then a stack's
+        # columns, means and update, a launch each whatever the count of matrices
+        var k = Args()
+        k.p0 = G
+        k.p1 = S2
+        k.i0 = R // matrices
+        k.i1 = C
+        k.i3 = AF_STACK_COL
+        k.f0 = w
+        ex.launch[OP_AF_STACK](k, matrices * C)
+        var means = ex.alloc(matrices)
+        k.p0 = S1
+        k.p1 = means
+        k.i3 = AF_STACK_MEAN
+        k.f0 = eps1
+        ex.launch[OP_AF_STACK](k, matrices)
+        k.p0 = G
+        k.p1 = S1
+        k.p2 = S2
+        k.p3 = means
+        k.p4 = U
+        k.i3 = AF_STACK_UPDATE
+        k.f0 = eps1sq
+        ex.launch[OP_AF_STACK](k, n)
+        ex.free(means)
+    elif C > 0:
         var c = Args()
         c.p0 = G
         c.p1 = S2

@@ -29,6 +29,7 @@ from autograd.loss_fold import LossFold
 from autograd.model_fit_plan import FitPlan, FitCheckpointHook, fit_checkpoint_call, fit_peer_copy
 from core.host_parallel import host_parallelize
 from sequence.mlp import mlp_epoch_key, mlp_perm_args
+from sequence.adafactor import af_elements
 from sequence.adafactor_update import adafactor_partial_words, adafactor_update
 from sequence.recurrent import OptConfig, OptState, opt_step
 from sequence.gemm_split import gemm_split_shape
@@ -879,7 +880,7 @@ struct FitConfig(Copyable, Movable):
     var sched_args: List[Float64]
     var tensor_offs: List[Int]
     # nn-blocks-pgseq: the parameter groups (autograd/nn_pgseq.mojo; empty: none, the single-launch step)
-    var af_tensors: List[Tuple[Int, Int, Int, Int]]  # parameter offset, rows, columns (0 for vector), group
+    var af_tensors: List[Tuple[Int, Int, Int, Int]]  # parameter offset, rows, columns word (sequence/adafactor.mojo), group
     var groups: PgSeqTable
     # lane p090n-optim: compile's training words (autograd/nn_optim.mojo NN_TRAIN_MARK): the global gradient-norm
     # clip (0: none; lamb's own clip stays its f7), the value clamp (0: none) and the batches a step accumulates
@@ -3910,12 +3911,12 @@ def _model_fit_state[
     var af_parts = dummy_ptr()
     comptime if adafactor:
         if len(cfg.af_tensors) == 0:
-            raise Error("model fit: Adafactor needs the model's vector and matrix parameter shapes")
+            raise Error("model fit: Adafactor needs the model's parameter shapes")
         var max_size = 1
         var max_parts = 1
         for j in range(len(cfg.af_tensors)):  # driver-loop: over parameter shapes, once per fit
             var tensor = cfg.af_tensors[j]
-            var size = tensor[1] * max(1, tensor[2])
+            var size = af_elements(tensor[1], tensor[2])
             max_size = max(max_size, size)
             max_parts = max(max_parts, adafactor_partial_words(size))
         af_update = ex.alloc(max_size)

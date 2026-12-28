@@ -142,6 +142,7 @@ from sequence.opt_entry_device import seq_opt_device_v1
 from max.gpu.host import DeviceBuffer  # lane w701b: a caller's device gradient, filled where it lies
 from sequence.exec_device import DeviceExec, sequence_ctx
 from sequence.exec import HostExec
+from sequence.adafactor import af_col_floats, af_shape_words  # Adafactor's factors of a tensor of any rank (lane w1047)
 from autograd.session_tensor_io import session_address_of, session_at, session_tensor_new
 from training.optimizer_public import resident_param_copy_to
 from training.host.optimizer_public_host import host_resident_param_copy_to
@@ -1428,8 +1429,6 @@ def _seq_bind_one(slot: _SlotPtr, arr: _Arrays, first: Int, J: Int) raises:
         var rank = arr.rank(first + i)
         if slot[].kind == OPTIM_LAMB and n < 1:
             raise Error("TypeError: LAMB params must be nonempty")
-        if slot[].kind == OPTIM_ADAFACTOR and rank != 1 and rank != 2:
-            raise Error("NotImplementedError: Adafactor parameters must have one or two dimensions")
         slot[].sizes.append(n)
         slot[].ranks.append(rank)
         for axis in range(rank):  # small-loop(a tensor's rank)
@@ -1465,10 +1464,10 @@ def _seq_bind_made(slot: _SlotPtr, J: Int) raises:
         var at = 0
         for i in range(J):  # driver-loop: over Adafactor's factored state per tensor (construction, once)
             var rank = slot[].ranks[i]
-            var rows = slot[].shapes[at]
-            slot[].slots.append(List[Float32](length=max(rows, 1), fill=Float32(0)))
-            if rank == 2:
-                slot[].slots.append(List[Float32](length=max(slot[].shapes[at + 1], 1), fill=Float32(0)))
+            var factors = af_shape_words(slot[].shapes, at, rank)  # (lane w1047: any rank, torch's last two dimensions)
+            slot[].slots.append(List[Float32](length=max(factors[0], 1), fill=Float32(0)))
+            if rank >= 2:
+                slot[].slots.append(List[Float32](length=max(af_col_floats(factors[1]), 1), fill=Float32(0)))
             else:
                 slot[].slots.append(List[Float32]())
             at += rank
@@ -2817,11 +2816,11 @@ def _seq_step_one(slot: _SlotPtr, homes: _StepHomes, first: Int, J_all: Int, cli
             slot[].a.append(Int(second.unsafe_ptr()) if len(second) > 0 else Int(slot[].slots[2 * i].unsafe_ptr()))
         var s = 0
         for i in range(J):  # driver-loop: rows
-            slot[].p.append(slot[].shapes[s])
+            slot[].p.append(af_shape_words(slot[].shapes, s, slot[].ranks[i])[0])
             s += slot[].ranks[i]
         s = 0
-        for i in range(J):  # driver-loop: cols (0 for a vector)
-            slot[].p.append(slot[].shapes[s + 1] if slot[].ranks[i] == 2 else 0)
+        for i in range(J):  # driver-loop: columns words (0 for a vector)
+            slot[].p.append(af_shape_words(slot[].shapes, s, slot[].ranks[i])[1])
             s += slot[].ranks[i]
     else:
         for i in range(len(slot[].slots)):  # small-loop(two or three state slots)
@@ -2858,7 +2857,7 @@ def _seq_sync(slot: _SlotPtr) raises:
         for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (one handle each, once per read)
             slot[].a.append(Int(slot[].slots[2 * i].unsafe_ptr()))
             ref second = slot[].slots[2 * i + 1]
-            slot[].a.append(Int(second.unsafe_ptr()) if slot[].ranks[i] == 2 and len(second) > 0 else 0)
+            slot[].a.append(Int(second.unsafe_ptr()) if slot[].ranks[i] >= 2 and len(second) > 0 else 0)
             slot[].a.append(0)
     else:
         for i in range(len(slot[].slots)):  # small-loop(the state slots)
@@ -2903,7 +2902,7 @@ def _adafactor_names(model: _SlotPtr, slot: _SlotPtr, i: Int, tensor: Int) -> Li
     transpose, so its stored rows' factor is PyTorch's col_var and its columns' the row_var (lane w703a: they were
     answered and read exchanged)."""
     var names = List[String]()
-    if slot[].ranks[i] == 2:
+    if slot[].ranks[i] >= 2:
         if model[].live.handle != 0 and module_live_relaid(model[].live, tensor):
             names.append(String("col_var"))
             names.append(String("row_var"))
@@ -2976,7 +2975,7 @@ def _adafactor_load_apply(slot: _SlotPtr, lr: Float64, options: List[Float64], m
     and options taken, the host slots marked current, as the `state` setter does (`_set_state`: words 4 / 5 / 6)."""
     var c = 0
     for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (each factor swapped in)
-        var count = 2 if slot[].ranks[i] == 2 else 1
+        var count = 2 if slot[].ranks[i] >= 2 else 1
         for k in range(count):  # small-loop(one parameter's one or two factors)
             swap(slot[].slots[2 * i + k], copies[c])
             c += 1
@@ -4184,13 +4183,12 @@ def _seq_put_group(slot: _SlotPtr, gi: Int, at: Int, words: List[Float64], mut s
         var cols = 0
         var s = 0
         for i in range(count):  # small-loop(the group's tensors)
-            var rank = shapes.ranks[i]
-            whole = whole and (rank == 1 or rank == 2)
             if not whole:
                 break
-            rows += shapes.shapes[s]
-            cols += shapes.shapes[s + 1] if rank == 2 else 0
-            s += rank
+            var factors = af_shape_words(shapes.shapes, s, shapes.ranks[i])
+            rows += factors[0]
+            cols += af_col_floats(factors[1])
+            s += shapes.ranks[i]
         whole = whole and len(state[1]) == rows and len(state[2]) == cols and len(state[3]) == 0
     else:
         var k = 2 if kind == OPTIM_LAMB else 3
@@ -5002,10 +5000,10 @@ def _live_shapes(slot: _SlotPtr, mut rows: List[Int], mut cols: List[Int]):
         var gs = _seq_group(slot, gi)
         var s = 0
         for i in range(len(gs[].ranks)):  # driver-loop: over the group's parameter tensors (their shape words)
-            var rank = gs[].ranks[i]
-            rows.append(gs[].shapes[s] if rank >= 1 else 1)
-            cols.append(gs[].shapes[s + 1] if rank == 2 else 0)
-            s += rank
+            var factors = af_shape_words(gs[].shapes, s, gs[].ranks[i])
+            rows.append(factors[0])
+            cols.append(factors[1])
+            s += gs[].ranks[i]
 
 
 def _live_head(slot: _SlotPtr, phase: Int, grad: Int):
@@ -5054,15 +5052,15 @@ def _live_state_entries(slot: _SlotPtr) raises:
             continue
         var s = 0
         for i in range(len(gs[].ranks)):  # driver-loop: over the group's parameter tensors (a factor pair each)
-            var rank = gs[].ranks[i]
-            var rows = gs[].shapes[s] if rank >= 1 else 1
-            var cols = gs[].shapes[s + 1] if rank == 2 else 0
+            var factors = af_shape_words(gs[].shapes, s, gs[].ranks[i])
+            var rows = factors[0]
+            var cols = af_col_floats(factors[1])
             module_live_add_state(live, 0, row_at, rows, Int(gs[].slots[2 * i].unsafe_ptr()))
             if cols > 0:
                 module_live_add_state(live, 1, col_at, cols, Int(gs[].slots[2 * i + 1].unsafe_ptr()))
             row_at += rows
             col_at += cols
-            s += rank
+            s += gs[].ranks[i]
 
 
 @always_inline
