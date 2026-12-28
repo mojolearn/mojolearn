@@ -10,15 +10,21 @@ Exports `mjunit_nnrt_v1` only.
 
 THE NEURAL STACK UNITS. The neural runtime was one unit that took 814-938 s on the 32-core CPU box, the whole build's
 wall. It was cut on 2026-12-15 along its entries, by what each entry INSTANTIATES (the instantiation report of the
-Apple build 1b16fb26e7: nnrt 16.2 MB of code): this unit (the program runtime's training loops,
-`_train_program_control`, and the session's ops), capi/split/unit_nnseq.mojo (the Sequential model table),
+Apple build 1b16fb26e7: nnrt 16.2 MB of code): this unit (then the program runtime's training loops,
+`_train_program_control`, too, and the session's ops), capi/split/unit_nnseq.mojo (the Sequential model table),
 capi/split/unit_nnkern.mojo (the x_cnn, mamba and x_sequence glue tables) and capi/split/unit_nntrain.mojo (the
 byte-LM sessions, trainer and schedule, the training primitives, the optimizers and the nn2b function table).
 
-CUT AGAIN ON 2026-12-28 (lane w981; this unit's host compile took 407 s and nnseq's 395 s, the two longest of the
-build). This root held eight entries of three kinds; they are three units:
-  nnrt       (this root)                        the session: autograd/session_member.mojo's member entry, gradcheck
-                                                and seal tables, and its BatchSource seams
+CUT AGAIN ON 2026-12-28 (lane w981 and its audit; this unit's host compile took 407 s and nnseq's 395 s, the two
+longest of the build). This root held eight entries of three kinds, and the session's member entry was most of it:
+  nnrt       (this root)                        the session: autograd/session_member.mojo's member entry (a Session's
+                                                own operations), gradcheck and seal tables, its BatchSource seams
+  nnprogram  (capi/split/unit_nnprogram.mojo)   the member's part of a Program's methods
+                                                (autograd/session_program_member.mojo)
+  nnprogfit  (capi/split/unit_nnprogfit.mojo)   the member's part of Program.fit and fit_if, the training loops
+                                                (autograd/session_fit_member.mojo)
+  nnowned    (capi/split/unit_nnowned.mojo)     the member's part of the distributed and partitioned programs
+                                                (autograd/session_owned_member.mojo)
   nnimport   (capi/split/unit_nnimport.mojo)    model import and its verification: the nn2b2 import table, the HF
                                                 catalog verification table, the model_verify table
   nnscvirun  (capi/split/unit_nnscvirun.mojo)   a whole SCVI fit or inference (autograd/scvi_run.mojo), asked by the
@@ -28,8 +34,10 @@ nnseq, nnfits, nnops). Which unit answers each NNRT_ENTRY_* word is
 capi/split/front/autograd/seam_nnrt_entries.mojo's (each getter names its unit); a unit asked for an entry of another
 refuses in words (split_not_here).
 
-WHAT A CALL PAYS. Nothing new: each entry and each seam is asked as often as before (once per route, function plan,
-fit or inference call), of the unit that now holds it.
+WHAT A CALL PAYS. Each entry and each seam is asked as often as before (once per route, function plan, fit or inference
+call), of the unit that now holds it; the three parts' entries are asked with the member's, once per construction. A
+Session's operation is unchanged. A Program's method goes from the member to its part through the entry the state
+holds: one indirect call in place of a direct one, per method call (autograd/session_parts.mojo THE CALL OF A PART).
 
 This root imports the stack's modules DIRECTLY (never the seam modules autograd/seam_nnrt_*.mojo: in a split build those
 are the overlay forms that call the stack units). State: none of its own; the session store, the BatchSource store and
@@ -64,7 +72,7 @@ def _entry(which: Int) raises -> NativeDescriptorCall:
         return nn1_gradcheck_entry_v1
     if which == NNRT_ENTRY_NN1_SEAL:
         return nn1_seal_entry_v1
-    # the other entries are the nnimport, nnseq, nnfits, nnops, nnkern and nntrain units'
+    # the other entries are the nnprogram, nnprogfit, nnowned, nnimport, nnseq, nnfits, nnops, nnkern and nntrain units'
     # (capi/split/front/autograd/seam_nnrt_entries.mojo)
     raise split_not_here("nnrt", "entry " + String(which))
 

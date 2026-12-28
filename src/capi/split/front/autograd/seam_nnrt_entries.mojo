@@ -7,7 +7,7 @@ rows compile none of the stack's tables. Once per route (a state's construction)
 its first use and kept (core/split_unit.mojo), and the plan then calls the entry through its EntryRef as the single
 library does: nothing is added per call. Imports no stack module.
 
-WHICH UNIT (the neural runtime cut into four units, 2026-12-15: capi/split/unit_nnrt.mojo THE FOUR NEURAL STACK UNITS).
+WHICH UNIT (the neural runtime's cuts of 2026-12-15 and 2026-12-28: capi/split/unit_nnrt.mojo THE NEURAL STACK UNITS).
 Each getter below names the unit that holds its entry, and only that unit answers it (the others refuse in words):
   nnseq    (capi/split/unit_nnseq.mojo)     the model table's whole-model group (a Sequential's engine), the member
                                             device store
@@ -18,6 +18,8 @@ Each getter below names the unit that holds its entry, and only that unit answer
   nntrain  (capi/split/unit_nntrain.mojo)   the byte-LM sessions, trainer and glue, the training primitives, the
                                             optimizers, the nn2b function table
   nnrt     (capi/split/unit_nnrt.mojo)      the session member entry, gradcheck, seal
+  nnprogram, nnprogfit, nnowned             the session member's parts (audit w981a: autograd/session_parts.mojo): a
+                                            Program's methods, its fits, the owned programs
   nnimport (capi/split/unit_nnimport.mojo)  the nn2b2 import, the HF catalog verification and model_verify tables
                                             (lane w981: cut out of nnrt)
 (the byte-LM schedule entries are asked by training/seam_byte_schedule.mojo's split form, of the nntrain unit)."""
@@ -27,7 +29,9 @@ from core.shared_slot import SharedSlot
 from core.split_unit import split_unit_seam, SPLIT_SECTIONS, SPLIT_SECTION
 from core.split_unit_names import SPLIT_UNIT_NNRT, SPLIT_UNIT_NNSEQ, SPLIT_UNIT_NNKERN, SPLIT_UNIT_NNTRAIN
 from core.split_unit_names import SPLIT_UNIT_NNFITS, SPLIT_UNIT_NNOPS, SPLIT_UNIT_NNIMPORT  # lane w981
+from core.split_unit_names import SPLIT_UNIT_NNPROGRAM, SPLIT_UNIT_NNPROGFIT, SPLIT_UNIT_NNOWNED  # audit w981a
 from core.seam_ids_nnrt import NNRT_ENTRY_SEQ_FITS, NNRT_ENTRY_SEQ_OPS  # lane w981
+from core.seam_ids_nnrt import NNRT_ENTRY_SESSION_PROGRAM, NNRT_ENTRY_SESSION_FIT, NNRT_ENTRY_SESSION_OWNED
 from core.seam_ids_nnrt import (
     SEAM_NNRT_ENTRY, NNRT_ENTRY_SEQ_MODEL, NNRT_ENTRY_XSEQ_GLUE, NNRT_ENTRY_XCNN, NNRT_ENTRY_MAMBA_STATE,
     NNRT_ENTRY_BYTE_LM_SESSIONS, NNRT_ENTRY_BYTE_LM_TRAINER, NNRT_ENTRY_BYTE_LM_GLUE, NNRT_ENTRY_TRAIN_PRIMITIVE,
@@ -41,8 +45,8 @@ struct SplitNnrtEntries(Defaultable, Movable):
     """audit-round3 (2026-12-09; capi/split/front/x_decomp/seam_linalg.mojo SplitLinalgEntries' form): the neural
     stack units' entry addresses per section (core/split_unit.mojo SPLIT_SECTION): `entries[section *
     NNRT_ENTRY_COUNT + which]`, 0 until the first answer (written with a release store, read with an acquire load;
-    two first askers store the same address). Each entry word is held by one unit only, so one table serves the four
-    units. A route row asking again (every construction of a neural state) is one acquire load, not a unit call with
+    two first askers store the same address). Each entry word is held by one unit only, so one table serves every
+    stack unit. A route row asking again (every construction of a neural state) is one acquire load, not a unit call with
     two request lists. A unit is never closed, so an address stays valid."""
     var entries: List[Int64]
 
@@ -51,7 +55,9 @@ struct SplitNnrtEntries(Defaultable, Movable):
         self.entries = List[Int64](length=SPLIT_SECTIONS * NNRT_ENTRY_COUNT, fill=Int64(0))
 
 
-comptime _ENTRIES = SharedSlot[SplitNnrtEntries, "MojolearnSplitNnrtEntriesV1", 1]
+# V2 (audit w981a): the list's length is NNRT_ENTRY_COUNT's, which grew from 19 to 24. The slot is found by its name by
+# every library of the process, so an older library's shorter list must never be the one read here
+comptime _ENTRIES = SharedSlot[SplitNnrtEntries, "MojolearnSplitNnrtEntriesV2", 2]
 
 
 def _nnrt_entry(unit: Int, which: Int) raises -> NativeDescriptorCall:
@@ -142,6 +148,18 @@ def nnrt_entry_hf_catalog() raises -> NativeDescriptorCall:
 
 def nnrt_entry_session_member() raises -> NativeDescriptorCall:
     return _nnrt_entry(SPLIT_UNIT_NNRT, NNRT_ENTRY_SESSION_MEMBER)
+
+
+def nnrt_entry_session_program() raises -> NativeDescriptorCall:
+    return _nnrt_entry(SPLIT_UNIT_NNPROGRAM, NNRT_ENTRY_SESSION_PROGRAM)
+
+
+def nnrt_entry_session_fit() raises -> NativeDescriptorCall:
+    return _nnrt_entry(SPLIT_UNIT_NNPROGFIT, NNRT_ENTRY_SESSION_FIT)
+
+
+def nnrt_entry_session_owned() raises -> NativeDescriptorCall:
+    return _nnrt_entry(SPLIT_UNIT_NNOWNED, NNRT_ENTRY_SESSION_OWNED)
 
 
 def nnrt_entry_nn1_gradcheck() raises -> NativeDescriptorCall:

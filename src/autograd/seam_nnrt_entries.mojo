@@ -5,8 +5,7 @@ tables and member entry of the neural stack that a family's route row puts into 
 core/function_rows_*.mojo, tsa/forecast_x_rows.mojo). In the single library each is the direct name, inlined
 (@always_inline: the same function pointer the row named before, no call added). A split build stages
 capi/split/front/autograd/seam_nnrt_entries.mojo over this file: the same names, each asking the neural stack unit that
-holds the entry (capi/split/unit_nnrt.mojo, unit_nnseq.mojo, unit_nnkern.mojo or unit_nntrain.mojo: the split form
-names which; SEAM_NNRT_ENTRY) for the entry's address, so a family unit compiles none of these tables.
+holds the entry (capi/split/unit_nnrt.mojo THE NEURAL STACK UNITS: the split form names which; SEAM_NNRT_ENTRY) for the entry's address, so a family unit compiles none of these tables.
 
 COST: once per route (a state's construction) or per function plan (once per function per process). Every later call
 of the member or function goes through the plan's EntryRef exactly as before: one indirect call, nothing added.
@@ -19,7 +18,11 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.seam_ids_nnrt import SEAM_NNRT_ENTRY, NNRT_ENTRY_COUNT
 from sequence.model_host_dispatch import model_native_v1 as _seq_model_host_v1
 from sequence.model_device_dispatch import model_native_v1 as _seq_model_device_v1
-from sequence.neural_model_ops import MODEL_TABLE_MODEL, MODEL_TABLE_FITS, MODEL_TABLE_OPS  # lane w981: the groups
+# lane w981: the table's fits and its layer operations, each a plain entry of its own file (audit w981a)
+from sequence.fits_host_dispatch import fits_native_v1 as _seq_fits_host_v1
+from sequence.fits_device_dispatch import fits_native_v1 as _seq_fits_device_v1
+from sequence.layer_ops_host_dispatch import layer_ops_native_v1 as _seq_ops_host_v1
+from sequence.layer_ops_device_dispatch import layer_ops_native_v1 as _seq_ops_device_v1
 from sequence.xseq_glue_host import x_sequence_glue_host_v1
 from sequence.xseq_glue_device import x_sequence_glue_device_v1
 from x_cnn.host.entry_runs_host import x_cnn_host_entry_v1
@@ -40,6 +43,10 @@ from training.fn_entry_nn2b import nn2b_fn_entry_v1
 from autograd.import_entry_nn2b2 import nn2b2_import_entry_v1
 from autograd.hf_catalog_verify import hf_catalog_verify_v1
 from autograd.session_member import session_member_v2, nn1_gradcheck_entry_v1, nn1_seal_entry_v1
+# the session member's parts (audit w981a; autograd/session_parts.mojo)
+from autograd.session_program_member import session_program_v1
+from autograd.session_fit_member import session_fit_v1
+from autograd.session_owned_member import session_owned_v1
 from autograd.model_verify_entry import model_verify_fn_entry_v1
 # the x_sequence member device store (lane w75-seq-rows): a GPU column's MLP / Sequence / CNN route `fifth`
 from sequence.seq_member_store import seq_member_store_v1
@@ -47,32 +54,32 @@ from sequence.seq_member_store import seq_member_store_v1
 
 @always_inline
 def nnrt_entry_seq_model() raises -> NativeDescriptorCall:
-    """The sequence model table of the column, its whole-model group (`model_native_v1[MODEL_TABLE_MODEL]`: a
-    Sequential's engine; sequence/neural_model_ops.mojo THE TABLE'S THREE GROUPS)."""
+    """The sequence model table of the column, its whole-model group (`model_native_v1`: a Sequential's engine;
+    sequence/neural_model_ops.mojo THE TABLE'S THREE GROUPS)."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return _seq_model_host_v1[MODEL_TABLE_MODEL]
+        return _seq_model_host_v1
     else:
-        return _seq_model_device_v1[MODEL_TABLE_MODEL]
+        return _seq_model_device_v1
 
 
 @always_inline
 def nnrt_entry_seq_fits() raises -> NativeDescriptorCall:
-    """The sequence model table of the column, its fits group (`model_native_v1[MODEL_TABLE_FITS]`: the MLP, RNN and
-    CNN fits and predicts and their consumed outputs; lane w981)."""
+    """The sequence model table of the column, its fits group (`fits_native_v1`: the MLP, RNN and CNN fits and
+    predicts and their consumed outputs; lane w981)."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return _seq_model_host_v1[MODEL_TABLE_FITS]
+        return _seq_fits_host_v1
     else:
-        return _seq_model_device_v1[MODEL_TABLE_FITS]
+        return _seq_fits_device_v1
 
 
 @always_inline
 def nnrt_entry_seq_ops() raises -> NativeDescriptorCall:
-    """The sequence model table of the column, its layer operations (`model_native_v1[MODEL_TABLE_OPS]`: LayerNorm,
-    the MoE block, the class-code cross entropy; lane w981)."""
+    """The sequence model table of the column, its layer operations (`layer_ops_native_v1`: LayerNorm, the MoE block,
+    the class-code cross entropy; lane w981)."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return _seq_model_host_v1[MODEL_TABLE_OPS]
+        return _seq_ops_host_v1
     else:
-        return _seq_model_device_v1[MODEL_TABLE_OPS]
+        return _seq_ops_device_v1
 
 
 @always_inline
@@ -180,6 +187,24 @@ def nnrt_entry_hf_catalog() raises -> NativeDescriptorCall:
 def nnrt_entry_session_member() raises -> NativeDescriptorCall:
     """NnSession's member entry (the program runtime's own face)."""
     return session_member_v2
+
+
+@always_inline
+def nnrt_entry_session_program() raises -> NativeDescriptorCall:
+    """NnSession's Program methods (autograd/session_parts.mojo THE CALL OF A PART; one entry for both columns)."""
+    return session_program_v1
+
+
+@always_inline
+def nnrt_entry_session_fit() raises -> NativeDescriptorCall:
+    """NnSession's Program fits (one entry for both columns)."""
+    return session_fit_v1
+
+
+@always_inline
+def nnrt_entry_session_owned() raises -> NativeDescriptorCall:
+    """NnSession's DistributedProgram and PartitionedProgram (one entry for both columns)."""
+    return session_owned_v1
 
 
 @always_inline

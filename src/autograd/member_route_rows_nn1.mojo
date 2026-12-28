@@ -10,11 +10,12 @@ C library. The wiring lane adds the two entry points to core/member_route_resolv
 
 `nn1_route` has exactly `member_route`'s signature and meaning: the request rule of core/member_route_rule.mojo
 (device, vendor, mode refusals in its words), then the filled `MemberPlan` (the member entry
-autograd/session_member.mojo `session_member_v2`, capabilities 0, and its `DeviceRoute`). The member reads no entry
-of the route: it runs the session (autograd/ops_api.mojo `OpsSession`) on this column's executor itself, chosen at
-compile time (`comptime if MEMBER_ROUTE_COLUMN_HOST`: HostExec / OPS_HOST, else DeviceExec / OPS_DEVICE), the pair
-the Python images open (sequence/model_host_dispatch.mojo:82, sequence/model_device_dispatch.mojo:147). FAST: one
-library per mode; the session's operations are the same entries in a fast build (the session store is named per mode,
+autograd/session_member.mojo `session_member_v2`, capabilities 0, and its `DeviceRoute`). The route's `second`, `third`
+and `fourth` are the member's own parts (audit w981a; autograd/session_parts.mojo: a Program's methods, its fits, the
+owned programs), resolved here once per construction and called through the state's plan. The member and its parts run
+the session (autograd/ops_api.mojo `OpsSession`) on this column's executor themselves, chosen at compile time
+(`comptime if MEMBER_ROUTE_COLUMN_HOST`: HostExec / OPS_HOST, else DeviceExec / OPS_DEVICE). FAST: one library per
+mode; the session's operations are the same entries in a fast build (the session store is named per mode,
 autograd/ops_api.mojo `_OPS_NAME`); an identical library answers `fast` with its identical kernels
 (core/member_route_rule.mojo).
 
@@ -33,7 +34,9 @@ from core.member_route_rows import member_route_row_device
 # NnSession's member entry is the program runtime's own face: the nn stack's, through its seam (sub-lane
 # split-stack-nn: autograd/seam_nnrt_entries.mojo, once per route; the same pointer in the single library)
 from autograd.session_words import SESSION_FAMILY
-from autograd.seam_nnrt_entries import nnrt_entry_session_member
+from autograd.seam_nnrt_entries import (
+    nnrt_entry_session_member, nnrt_entry_session_program, nnrt_entry_session_fit, nnrt_entry_session_owned,
+)
 
 #: The families this file routes, for the refusal's words.
 comptime NN1_ROUTE_FAMILIES = "NnSession (62)"
@@ -65,6 +68,13 @@ def nn1_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Member
     var route = DeviceRoute(member_route_row_device(v))
     route.mode = m
     route.vendor = v
+    # the member's parts (autograd/session_parts.mojo): held by the state from here, never asked for again
+    route.second = EntryRef(nnrt_entry_session_program(), 0)
+    route.has_second = True
+    route.third = EntryRef(nnrt_entry_session_fit(), 0)
+    route.has_third = True
+    route.fourth = EntryRef(nnrt_entry_session_owned(), 0)
+    route.has_fourth = True
     plan.member = MemberRef(EntryRef(nnrt_entry_session_member(), 0), 0)
     plan.route = route
     return plan^
