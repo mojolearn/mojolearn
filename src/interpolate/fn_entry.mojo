@@ -17,7 +17,8 @@ from interpolate.aaa_entry import fn_aaa_clean_up, fn_aaa_evaluate, fn_aaa_fit, 
 from interpolate.alias_entry import fn_rbf_legacy
 from interpolate.curve_entry import fn_curve, fn_generate_knots, fn_make_splrep
 from interpolate.field_entry import (
-    fn_barycentric_add_xi, fn_barycentric_weights, fn_griddata, fn_interpn, fn_lagrange, fn_pade, fn_polynomial, fn_rbf,
+    fn_barycentric_add_xi, fn_barycentric_backward, fn_barycentric_weights, fn_griddata, fn_interpn, fn_lagrange, fn_pade,
+    fn_polynomial, fn_rbf, fn_rbf_backward,
 )
 from interpolate.piece_entry import (
     FIT_AKIMA, FIT_HERMITE, FIT_PCHIP, fn_bernstein, fn_bpoly, fn_bpoly_from_derivatives, fn_ppoly_extend, fn_cubic_spline, fn_interp, fn_interp1d, fn_local_cubic,
@@ -38,10 +39,10 @@ from interpolate.tensor_entry import (
     fn_ndbspline, fn_ndbspline_derivative, fn_ndbspline_design_matrix, fn_ndbspline_fit, fn_ndppoly, fn_ndppoly_fit,
     fn_ndppoly_integrate, fn_ndppoly_integrate_1d, fn_ndppoly_shift,
 )
-from interpolate.triangle_entry import fn_scattered, fn_scattered_fit
+from interpolate.triangle_entry import fn_corners, fn_scattered, fn_scattered_fit
 
-comptime INTERPOLATE_FN_OPERATION_COUNT = 98
-comptime INTERPOLATE_FN_OPERATIONS = "0 interp1d_values -;1 interp -;2 cubic_spline -;3 pchip_interpolator -;4 akima1d_interpolator -;5 cubic_hermite_spline -;6 pchip_interpolate -;7 bpoly -;8 ppoly_derivative -;9 ppoly_antiderivative -;10 ppoly_integrate -;11 ppoly_roots -;12 ppoly_from_bernstein_basis -;13 bpoly_from_power_basis -;14 ppoly_from_spline -;15 bspline -;16 splev -;17 splder -;18 splantider -;19 splint -;20 sproot -;21 spalde -;22 insert -;23 bspline_design_matrix -;24 make_interp_spline -;25 make_lsq_spline -;26 make_smoothing_spline -;27 splrep -;28 univariate_spline_fit -;29 interpolated_univariate_spline_fit -;30 lsq_univariate_spline_fit -;31 barycentric_interpolate -;32 krogh_interpolate -;33 lagrange -;34 pade -;35 interpn -;36 griddata -;37 nearest_nd_interpolator -;38 rbf_interpolator -;39 bpoly_derivative -;40 bpoly_antiderivative -;41 bpoly_integrate -;42 piece_coefficients -;43 spline_coefficients -;44 linear_nd_interpolator -;45 clough_tocher_2d_interpolator -;46 linear_nd_fit -;47 clough_tocher_2d_fit -;48 barycentric_weights -;49 barycentric_derivatives -;50 krogh_derivatives -;51 barycentric_add_xi -;52 ppoly_extend -;53 bpoly_extend -;54 bpoly_from_derivatives -;55 bspline_basis_element -;56 bspline_from_power_basis -;57 spline_knots -;58 spline_coeffs -;59 spline_residual -;60 floater_hormann_weights -;61 make_splrep -;62 rbf -;63 generate_knots -;64 make_splprep -;65 splprep -;66 bisplrep -;67 bisplev -;68 smooth_bivariate_spline_fit -;69 lsq_bivariate_spline_fit -;70 rect_bivariate_spline_fit -;71 bivariate_spline_evaluate -;72 bivariate_spline_derivative -;73 bivariate_spline_integral -;74 bivariate_spline_residual -;75 bivariate_spline_knots -;76 bivariate_spline_coeffs -;77 smooth_sphere_bivariate_spline_fit -;78 lsq_sphere_bivariate_spline_fit -;79 rect_sphere_bivariate_spline_fit -;80 sphere_bivariate_spline_evaluate -;81 sphere_bivariate_spline_residual -;82 ndbspline_fit -;83 ndbspline -;84 ndbspline_derivative -;85 ndbspline_design_matrix -;86 ndppoly_fit -;87 ndppoly -;88 ndppoly_derivative -;89 ndppoly_antiderivative -;90 ndppoly_integrate -;91 ndppoly_integrate_1d -;92 aaa_fit -;93 aaa_evaluate -;94 aaa_poles -;95 aaa_residues -;96 aaa_roots -;97 aaa_clean_up -"
+comptime INTERPOLATE_FN_OPERATION_COUNT = 101
+comptime INTERPOLATE_FN_OPERATIONS = "0 interp1d_values -;1 interp -;2 cubic_spline -;3 pchip_interpolator -;4 akima1d_interpolator -;5 cubic_hermite_spline -;6 pchip_interpolate -;7 bpoly -;8 ppoly_derivative -;9 ppoly_antiderivative -;10 ppoly_integrate -;11 ppoly_roots -;12 ppoly_from_bernstein_basis -;13 bpoly_from_power_basis -;14 ppoly_from_spline -;15 bspline -;16 splev -;17 splder -;18 splantider -;19 splint -;20 sproot -;21 spalde -;22 insert -;23 bspline_design_matrix -;24 make_interp_spline -;25 make_lsq_spline -;26 make_smoothing_spline -;27 splrep -;28 univariate_spline_fit -;29 interpolated_univariate_spline_fit -;30 lsq_univariate_spline_fit -;31 barycentric_interpolate -;32 krogh_interpolate -;33 lagrange -;34 pade -;35 interpn -;36 griddata -;37 nearest_nd_interpolator -;38 rbf_interpolator -;39 bpoly_derivative -;40 bpoly_antiderivative -;41 bpoly_integrate -;42 piece_coefficients -;43 spline_coefficients -;44 linear_nd_interpolator -;45 clough_tocher_2d_interpolator -;46 linear_nd_fit -;47 clough_tocher_2d_fit -;48 barycentric_weights -;49 barycentric_derivatives -;50 krogh_derivatives -;51 barycentric_add_xi -;52 ppoly_extend -;53 bpoly_extend -;54 bpoly_from_derivatives -;55 bspline_basis_element -;56 bspline_from_power_basis -;57 spline_knots -;58 spline_coeffs -;59 spline_residual -;60 floater_hormann_weights -;61 make_splrep -;62 rbf -;63 generate_knots -;64 make_splprep -;65 splprep -;66 bisplrep -;67 bisplev -;68 smooth_bivariate_spline_fit -;69 lsq_bivariate_spline_fit -;70 rect_bivariate_spline_fit -;71 bivariate_spline_evaluate -;72 bivariate_spline_derivative -;73 bivariate_spline_integral -;74 bivariate_spline_residual -;75 bivariate_spline_knots -;76 bivariate_spline_coeffs -;77 smooth_sphere_bivariate_spline_fit -;78 lsq_sphere_bivariate_spline_fit -;79 rect_sphere_bivariate_spline_fit -;80 sphere_bivariate_spline_evaluate -;81 sphere_bivariate_spline_residual -;82 ndbspline_fit -;83 ndbspline -;84 ndbspline_derivative -;85 ndbspline_design_matrix -;86 ndppoly_fit -;87 ndppoly -;88 ndppoly_derivative -;89 ndppoly_antiderivative -;90 ndppoly_integrate -;91 ndppoly_integrate_1d -;92 aaa_fit -;93 aaa_evaluate -;94 aaa_poles -;95 aaa_residues -;96 aaa_roots -;97 aaa_clean_up -;98 barycentric_interpolate_backward -;99 rbf_interpolator_backward -;100 linear_nd_weights -"
 
 
 def _pieces[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
@@ -233,7 +234,14 @@ def _several_axes[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF
         return fn_aaa_zeros[DEVICE](operation == 96, a, q)
     if operation == 95:
         return fn_aaa_residues[DEVICE](a, q)
-    return fn_aaa_clean_up[DEVICE](a, q, f)
+    if operation == 97:
+        return fn_aaa_clean_up[DEVICE](a, q, f)
+    # what a gradient through an interpolant takes (lane w992)
+    if operation == 98:
+        return fn_barycentric_backward[DEVICE](a, q)
+    if operation == 99:
+        return fn_rbf_backward[DEVICE](a, q, f)
+    return fn_corners[DEVICE](a, q, f)
 
 
 def interpolate_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

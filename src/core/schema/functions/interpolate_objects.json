@@ -118,14 +118,16 @@
     {
       "name": "clough_tocher_2d_interpolator",
       "doc": "The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale)(xi) in one call, float64: continuous with its first derivatives, a cubic on each third of each triangle of the points' Delaunay triangulation (linear_nd_interpolator says which). The slopes at the points are those that make the curvature along the triangulation's edges least; they solve one linear system, here by conjugate gradients to `tol` (SciPy sweeps over the points), the sides that only cut a polygon of points on one circle not counting. A warning says when maxiter steps were not enough. simplices, neighbors and gradients are what clough_tocher_2d_fit answers for these data: with them nothing is fitted again. The same bits on every device. Example: clough_tocher_2d_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25]: a plane is met exactly.",
-      "signature": ["points", "values", "xi", "fill_value", "tol", "maxiter", "rescale", "*", "simplex_tolerance", "simplices", "neighbors", "gradients", "device"],
+      "signature": ["points", "values", "xi", "fill_value", "tol", "maxiter", "rescale", "*", "simplex_tolerance", "simplices", "neighbors", "gradients", "gradient", "device"],
       "entry": {"operation": 45},
       "arrays": [
         {"like": "points", "doc": "The points of the data, (n, 2)."}, "values", {"like": "xi", "doc": "The points asked for: one array (..., 2), or a tuple of the two coordinate arrays, which broadcast against each other."}, "simplices", "neighbors",
         {"name": "gradients", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "device_read": ["F64"], "dtype_pack": {"int": 85}, "doc": "The slopes at the points, (n, ..., 2), as the fit answered them."}
       ],
-      "params": ["fill_value", "tol", "maxiter", "rescale", "simplex_tolerance", "device"],
-      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: xi's shape without its last axis, then values' from its second axis on; fill_value (NaN when none is given) outside the points' convex hull or at a NaN."}],
+      "params": ["fill_value", "tol", "maxiter", "rescale", "simplex_tolerance",
+        {"name": "gradient", "type": "truthy", "default": false, "pack": {"int": 66}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Answer the derivatives of the values along the two coordinates of xi in place of the values, 0 outside the points' convex hull or at a NaN."},
+        "device"],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: xi's shape without its last axis, then values' from its second axis on; fill_value (NaN when none is given) outside the points' convex hull or at a NaN. With gradient their derivatives, a last axis of 2 behind those."}],
       "conformance": {"refusal": {"param": "maxiter", "kind": "str", "value": "many", "text": "TypeError: mojolearn.interpolate: maxiter must be an int, got str"}}
     },
     {

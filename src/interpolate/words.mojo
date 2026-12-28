@@ -179,6 +179,20 @@ comptime IC_AAA_ONCE = 140   # whether a datum counts, of the data in order
 comptime IC_AAA_SUMS = 141   # what a run of the values adds up to
 comptime IC_AAA_SEAT = 142   # a datum becomes a support point
 comptime IC_AAA_MASK = 143   # which of a run of the data are support points
+# (lane w992: transposed evaluations and place derivatives, interpolate/back_cells.mojo)
+comptime IC_BACK_OVER = 144   # the barycentric formula's denominator at a point, or the node it stands on
+comptime IC_BACK_SHARE = 145  # what a run of the points sends back to a node's value
+comptime IC_BACK_MEET = 146   # the runs' parts, added up
+comptime IC_RBF_SLOPE = 147   # + the kernel's class (3): the value's derivative along a coordinate
+comptime IC_RBF_PULL = 150    # + the class (3): a row's kernel or monomial times a run of the points' numbers
+comptime IC_RBF_REACH = 153   # + the class (3): a row's kernel or monomial at the system's own point
+comptime IC_RBF_KEEP = 156    # the data points' words of a solution's line, to the run's words
+comptime IC_MEMBER_KEY = 157  # a place's number as a sorting key
+comptime IC_PULL_RUN = 158    # what a run of the neighbourhoods' members, by data point, adds up to
+comptime IC_PULL_AT = 159     # a data point's members, added up from whole runs and the ends of two
+comptime IC_CLOUGH_SLOPE = 160  # the derivatives of Clough and Tocher's cubic at a point
+comptime IC_CORNERS = 161     # a place's corners and weights as an answer
+comptime IC_CORNER_SLOPE = 162  # the weights' derivatives along the coordinates
 
 #: The grid of a triangulation: the points' places are integers from 0 to 2^GRID_BITS along the longer axis, sixteen units of the
 #: last place of a coordinate at the axis's far end (24 before lane w834: points nearer than 6e-8 of the axis were one place, and
