@@ -42,6 +42,7 @@ the same order (`sequence/ops_impl.mojo` documents each `*_impl`):
   XS_THETA_INTERVAL .. XS_ARIMA_INTERVAL (17 .. 22: prediction intervals and fitted values)
                             the lists of sequence/forecast_interval_impl.mojo
   XS_STL                    a [y, season, trend, weights, resid] p [the STL plan words]
+  XS_STL_STRENGTH           a [y, strength (B)]         p [the STL plan words]  (AutoARIMA's choice of D)
   XS_GARCH_SIMULATE         a [params, y, sigma, values, volatility|variance, mean variance] p [11]
                             (audit-new-finance: sequence/garch_sim_impl.mojo; simulate, and the simulation forecast)
                             XS_GARCH and XS_GARCH_SIMULATE take a sixth / seventh address and more words for a power
@@ -85,7 +86,8 @@ comptime XS_CROSTON_FITTED = 21
 comptime XS_ARIMA_INTERVAL = 22
 comptime XS_GARCH_MEAN = 23
 comptime XS_GARCH_SCALE = 24
-comptime XS_OP_COUNT = 25
+comptime XS_STL_STRENGTH = 25
+comptime XS_OP_COUNT = 26
 
 comptime XSEQ_ENTRY_GLUE = 0
 # REMOVED (lane w80-dead-optstep, 2026-12-14): entry 1 of a GPU image's table, the member device store
