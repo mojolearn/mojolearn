@@ -1167,8 +1167,8 @@ def _fit_tree_knn(call: _Call, mut plan: HdbscanFitPlan, kind: Int, leaf: Int, n
     itself, at most the rows) writes the distances into the plan's words, and the tree is dropped: the fit then
     slices its core distances from them where it sliced its own k-NN's (hdbscan/impl/detail/reachability.mojo
     `compute_core_dists`, hdbscan/host/hdbscan_host_oracle.mojo `hdbh_core_given`) and runs every later stage
-    unchanged. The tree searches by the fit's `metric` (`_metric_admit` tested the pair). The rows are tested finite first (the tree's own
-    search has no such test; the fit's k-NN made it). A fit of fewer than two rows, or of a min_samples the fit
+    unchanged. The tree searches by the fit's `metric` (`_metric_admit` tested the pair). The rows are tested finite
+    first (the tree's own search has no such test; the fit's k-NN made it). A fit of fewer than two rows, or of a min_samples the fit
     refuses, is left to the fit's own refusals. Once per fit.
 
     THE DISTANCES STAY ON THE DEVICE on a GPU library (lane w997; OPEN_WORK E2 (1)): the tree writes them into a
