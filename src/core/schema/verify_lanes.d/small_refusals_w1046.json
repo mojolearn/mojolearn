@@ -169,5 +169,19 @@
    "expect": [{"name": "result", "values": [0, 2, -2, 2, -3, 0, 4503599627370497, "inf"], "tolerance": 0, "dtype": "F64", "shape": [8]}],
    "expect_source": "by the definition: the nearest whole number, of two at the same distance the even one; a number from 2^52 on is whole already",
    "function": "special.round",
-   "arrays": [{"key": "x", "dtype": "F64", "shape": [8], "data": [0.5, 1.5, -1.5, 2.5, -2.7, 0.49999999999999994, 4503599627370497, "inf"]}]}
+   "arrays": [{"key": "x", "dtype": "F64", "shape": [8], "data": [0.5, 1.5, -1.5, 2.5, -2.7, 0.49999999999999994, 4503599627370497, "inf"]}]},
+  {"lane": "identity.w1046.logcv-liblinear-scaling-l1", "profile": "identity",
+   "note": "LogisticRegressionCV(solver='liblinear', Cs=[1], l1_ratios=[1], cv=2, intercept_scaling=2) on x = 1 four times with y = 1, 1, 1, 1 and x = -1 four times with y = 1, 1, 0, 0, then the decisions at 1 and -1: with one C the fit of every row is LogisticRegression's. Fault arm w1046-logcv-scaling-unread: a scaling of 1 gives ln 3 and 0, WRONG.",
+   "expect": {"values": [1.4663371, 0.2513144], "atol": 1e-3},
+   "expect_source": "By hand from scikit-learn 1.9.1 svm/_base.py `_fit_liblinear`, the sum of the losses + |w| + |b| / 2: with q and r the probabilities at x = 1 and x = -1, (4 q - 4) + (4 r - 2) + 1/2 = 0 and (4 q - 4) - (4 r - 2) + 1 = 0, so q = 13/16 and r = 9/16: ln(13 / 3) and ln(9 / 7)",
+   "estimator": "LogisticRegressionCV", "construct": {"solver": "liblinear", "Cs": [1.0], "l1_ratios": [1.0], "cv": 2, "intercept_scaling": 2.0, "tol": 1e-5}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 1], "data": [1.0, 1.0, 1.0, 1.0, -1.0, -1.0, -1.0, -1.0]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [1, 1, 1, 1, 1, 1, 0, 0]}]},
+             {"method": "decision_function", "digest": true, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [1.0, -1.0]}]}]},
+  {"lane": "identity.w1046.logcv-liblinear-scaling-l2", "profile": "identity",
+   "note": "LogisticRegressionCV(solver='liblinear', Cs=[ln(3) / 8], cv=2, intercept_scaling=2) on sixteen rows x = 0, fourteen of y = 1, then the decision at 0, the intercept. Fault arm w1046-logcv-scaling-unread: with a scaling of 1 the intercept is below 0.6, WRONG.",
+   "expect": {"values": [1.0986123], "atol": 1e-3},
+   "expect_source": "By hand: x = 0 leaves w at 0, and C (16 q - 14) + b / 4 = 0 with q the sigmoid of b holds at b = ln 3: q = 3/4 and C (12 - 14) = -ln(3) / 4",
+   "estimator": "LogisticRegressionCV", "construct": {"solver": "liblinear", "Cs": [0.13732653608351372], "cv": 2, "intercept_scaling": 2.0, "tol": 1e-5}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [16, 1], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"key": "y", "dtype": "I64", "shape": [16], "data": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0]}]},
+             {"method": "decision_function", "digest": true, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [0.0]}]}]}
  ]}

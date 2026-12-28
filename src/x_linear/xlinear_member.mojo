@@ -3989,8 +3989,11 @@ def _rccv_splits(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
 comptime _FIT_OPTION_REFIT = 0
 #: and its `use_legacy_attributes` (1: 'warn' or True; lane w708)
 comptime _FIT_OPTION_LEGACY = 1
-#: and its `scoring`, a scorer's code (0: the accuracy the fit itself counts; lane w999); the label 1's word follows it
+#: and its `scoring`, a scorer's code (0: the accuracy the fit itself counts; lane w999)
 comptime _FIT_OPTION_LCV_SCORING = 2
+#: and its `intercept_scaling`, read under solver='liblinear' with an intercept (`_lcv_scaling_word`); the label 1's word
+#: follows it
+comptime _FIT_OPTION_LCV_SCALING = 3
 
 #: the SCALARS of a fitted LogisticRegressionCV (lane w999): C_, the final fit's iteration count, 1 for
 #: use_legacy_attributes=False, l1_ratio_, whether the legacy l1_ratio_ is a number (None otherwise), the `scoring`'s
@@ -4030,7 +4033,7 @@ struct _LcvRatios(Movable):
     var after: Int
     #: the fit request's fit_intercept word (x_linear/logcv.mojo LCV_INTERCEPT_PENALIZED): 'liblinear' minimizes
     #: liblinear's objective, whose penalty covers the intercept (scikit-learn 1.9.1 svm/_base.py `_fit_liblinear`: a
-    #: column of intercept_scaling, 1 here, joins X)
+    #: column of intercept_scaling joins X)
     var intercept: Int
 
     def __init__(out self, p: List[Float64], classes: Int) raises:
@@ -4076,6 +4079,18 @@ struct _LcvRatios(Movable):
         if not self.given:
             self.named.append(of_penalty)
             self.fitted.append(of_penalty)
+
+
+def _lcv_scaling_word(call: _CallP) raises -> Float64:
+    """`intercept_scaling`, 1 where the caller sent no word of it; at most 0 is refused in scikit-learn's words (svm/_base.py
+    `_fit_liblinear`)."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count <= _FIT_OPTION_LCV_SCALING:
+        return 1.0
+    var scaling = fit_option(call, _FIT_OPTION_LCV_SCALING)
+    if not (scaling > 0.0):
+        raise Error("ValueError: Intercept scaling is " + String(scaling) + " but needs to be greater than 0. To disable "
+            + "fitting an intercept, set fit_intercept=False.")
+    return scaling
 
 
 @always_inline
@@ -4403,6 +4418,9 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
         ip.append(paths)  # ip[10]: the ratios after the Cs; a request without it is the l2 penalty's
         for l in range(paths):  # small-loop(the ratios)
             fp.append(ratios.fitted[l])
+    # a penalized intercept's column value, behind the ratios (x_linear/logcv.mojo `lcv_scaling`)
+    var scaling = _lcv_scaling_word(call) if ratios.intercept == LCV_INTERCEPT_PENALIZED else 0.0
+    fp.append(scaling)
     var head = kp * d + kp + 2
     var thetas_at = head + 2 * folds * per  # (after the float64 scores)
     var iters_at = thetas_at + folds * per * width
@@ -4444,7 +4462,7 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
         best_ratio = ratios.named[l]
         # the fit of every row at them: no fold (ip[4] 0; ip[6] 1: none is made), the target words as they are
         var last_ip: List[Int] = [Int(p[2]), ratios.intercept, kp, 1, 0, 1 if weigh else 0, 1, 0, 0, 0, 1]
-        var last_fp: List[Float64] = [p[3], best_c, ratios.fitted[l]]
+        var last_fp: List[Float64] = [p[3], best_c, ratios.fitted[l], scaling]
         var last = XlFitRequest(call[].route.entry.call, ALGO_LOGCV, call[].x.data, n * d, n, d, base, y_size, last_ip^,
             last_fp^, head, xl_logcv_work(n, d, kp), 5, Int(result.unsafe_ptr()), False, 0, 0, 0)
         _ = xl_fit_run(last)
