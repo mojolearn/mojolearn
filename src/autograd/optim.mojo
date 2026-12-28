@@ -24,11 +24,9 @@
 # (the same element body every sequence trainer already runs) with the
 # same host scalars computed the same way, so a trainer that moves onto
 # this module issues the same launch with the same argument words and gets
-# the same bits. The clip, when on, is a blocked fold with a fixed order
-# (block length ag_fold_block(n), a function of n alone): one launch of
-# block partials of g^2 (one fused multiply-add per term, ascending), one
-# launch that adds the partials ascending from +0.0 and forms the
-# coefficient on the device, then one elementwise scale launch.
+# the same bits. The clip, when on, is the library's one clip_grad_norm_
+# ("clip_grad_norm_, ONE ORDER" below): two launches for the coefficient,
+# and the scale inside the update's launch.
 from sequence.exec_trait import Exec
 from sequence.ops import (
     FP,
@@ -47,7 +45,6 @@ from sequence.ops import (
     OPT_SK_ADAM,
     OPT_SK_SGD,
     add,
-    fma3,
     ld,
     mul,
     op_opt,
@@ -82,31 +79,19 @@ from sequence.adafactor import lamb_seg_of, lamb_ti
 # Operation codes of this family, a range of their own clear of the tape's
 # 1000..1010 (autograd/ops.mojo); sequence/dispatch.mojo routes the range
 # and asserts it overlaps no other family.
+# The clip ("clip_grad_norm_, ONE ORDER" below). A tensor in a buffer of its own: its leaves, then its norm into the
+# step's cell. Every tensor of one flat gradient: all their leaves, then one thread that folds them.
 comptime OP_AGO_SUMSQ_PART = 1110
-# (Sweep 2026-11-15: OP_AGO_CLIP_COEF (1111) and OP_AGO_CLIP_SCALE (1112), never emitted since the clip fused into
-# OP_AGH_OPT_CLIP, removed with op_ago_clip_coef / op_ago_clip_scale; the family range is the one op.)
-# Lane fx-ops-session-blocks (2026-11-19): the global-norm clip's running
-# total across the tensors of one step (op_ago_norm_acc below). 1111 was this
-# family's own code until the 2026-11-15 sweep, so it overlaps no family.
 comptime OP_AGO_NORM_ACC = 1111
-# lane w703a: the standalone optimizers' clip (training/IDENTICAL_OPTIMIZER_CONTRACT.md section 3) over every tensor of
-# one flat gradient, in three launches whatever the tensor count ("the clip in the contract's order" below)
 comptime OP_AGO_CLIP_LEAF = 1112
-comptime OP_AGO_CLIP_TENSOR = 1113
-comptime OP_AGO_CLIP_FINISH = 1114
+comptime OP_AGO_CLIP_FOLD = 1113
 comptime OP_AGO_FIRST = OP_AGO_SUMSQ_PART
-comptime OP_AGO_LAST = OP_AGO_CLIP_FINISH
+comptime OP_AGO_LAST = OP_AGO_CLIP_FOLD
 
-# Lane ag-pass6-host (2026-10-19, PASS6_IDEAS idea H(2)), default on: the
-# clip's coefficient and scale run inside the update launch. After the
-# OP_AGO_SUMSQ_PART partials, OP_AGH_OPT_CLIP's thread t adds the nparts
-# partials ascending from +0.0 (OP_AGO_CLIP_COEF's chain, word for word),
-# forms the same coefficient, stores coef * g_t (OP_AGO_CLIP_SCALE's word)
-# and runs op_opt on it; thread 0 also stores [total_norm, coef] in the
-# cell, as CLIP_COEF did. Bits: identical by construction (the same
-# operations on the same words in the same order; each thread redoes the
-# nparts ~ sqrt(n) adds). Launches: 2 fewer a step with a clip (CLIP_COEF
-# and CLIP_SCALE).
+# (Lane w995 audit, 2026-12-28: OP_AGH_OPT_CLIP (2400), step_lr's one-tensor clip fused into the update, removed: every
+# thread added the ~ sqrt(n) partials again, in an order no other clip takes, and nothing of the library reached it, for
+# every optimizer that clips does so across its step's tensors (`optimizer_clips`). Never measured (docs/apple-fast/
+# EXPERIMENTS.md, the CLIP_FUSE rows: no A/B run). Its code: this file at 3fd5b8a68c.)
 # TOMBSTONE: MOJOLEARN_AUTOGRAD_OPT_CLIP_FUSE_OFF (the three clip launches before OP_OPT, arm A; old path, no A/B
 # recorded) deleted 2026-11-15 by lane/expdel2-24-neural with clip_grad_norm and the AUTOGRAD_OPT_CLIP_FUSE alias;
 # code recoverable at e770fd25b9.
@@ -114,11 +99,10 @@ comptime OP_AGO_LAST = OP_AGO_CLIP_FINISH
 
 # The pass-6 host lane's family (2400..; sequence/dispatch.mojo routes the
 # range and asserts it overlaps no other family).
-comptime OP_AGH_OPT_CLIP = 2400
 # Lane fx-ops-session-blocks (2026-11-19): the update of one tensor of a step
 # that clips across its tensors (op_agh_opt_scaled below).
 comptime OP_AGH_OPT_SCALED = 2401
-comptime OP_AGH_FIRST = OP_AGH_OPT_CLIP
+comptime OP_AGH_FIRST = OP_AGH_OPT_SCALED
 comptime OP_AGH_LAST = OP_AGH_OPT_SCALED
 
 # torch.nn.utils.clip_grad_norm_: coef = max_norm / (total_norm + 1e-6)
@@ -131,98 +115,13 @@ comptime SCHED_STEP = 1
 comptime SCHED_COSINE = 2
 
 
-# ------------------------------------------------------------------ element bodies
-@always_inline
-def op_ago_sumsq_part(t: Int, a: Args):
-    """p0 gradient (i0 elements), p1 partials; i1 block length B. Thread t =
-    block t: p1[t] = sum over k in [t B, min((t + 1) B, n)) of g_k^2, k
-    ascending from +0.0, one fused multiply-add per term."""
-    var lo = t * a.i1
-    var hi = min(lo + a.i1, a.i0)
-    var s = Float32(0)
-    for k in range(lo, hi):
-        var g = ld(a.p0, k)
-        s = fma3(g, g, s)
-    st(a.p1, t, s)
-
-
-@always_inline
-def _clip_norm_coef(parts: FP, nparts: Int, max_norm: Float32) -> Tuple[Float32, Float32]:
-    """(total_norm, coef) from the partials: op_ago_clip_coef's chain."""
-    var s = Float32(0)
-    for k in range(nparts):
-        s = add(s, ld(parts, k))
-    var norm = ftz(identical_sqrt(s))
-    var coef = ftz(identical_div(max_norm, add(norm, CLIP_EPS)))
-    if not (coef < Float32(1.0)):
-        coef = Float32(1.0)
-    return (norm, coef)
-
-
-@always_inline
-def op_agh_opt_clip(t: Int, a: Args):
-    """The clip's coefficient and scale, then op_opt, on parameter t.
-
-    op_opt's slots (p0 params, p1 grads, p2..p4 state, i0 kind, i1 step,
-    i2 flags, f0..f7) plus: p5 the sum-of-squares partials, p6 the cell
-    [total_norm, coef], i3 the partial count, i4 the bit pattern of
-    max_norm (every float slot is op_opt's). Thread 0 writes the cell."""
-    var nc = _clip_norm_coef(a.p5, a.i3, bitcast[DType.float32](UInt32(a.i4)))
-    if t == 0:
-        st(a.p6, 0, nc[0])
-        st(a.p6, 1, nc[1])
-    st(a.p1, t, mul(nc[1], ld(a.p1, t)))
-    op_opt(t, a)
-
-
-# ------------------------------------------------------------------ the clip across a step's tensors
-# torch.nn.utils.clip_grad_norm_ over SEVERAL parameter tensors (lane
-# fx-ops-session-blocks, 2026-11-19). The fold, the same on every vendor and
-# the host column (it extends this module's one-tensor clip fold, the
-# optimizer contract's blocked fold, across the step's tensors in the order
-# the step lists them):
-#
-#   part[i][b] = sum over k in block b of tensor i, k ascending from +0.0,
-#                of g_k^2, one fused multiply-add per term (op_ago_sumsq_part;
-#                block length ag_fold_block(n_i))
-#   s[i]       = sum over b ascending from +0.0 of part[i][b]
-#   total      = (((+0.0 + s[0]) + s[1]) + ...) + s[P-1]
-#   norm       = ftz(identical_sqrt(total))
-#   coef       = min(1, ftz(identical_div(max_norm, norm + CLIP_EPS)))
-#   g_k        = coef * g_k   (identical mul), then clip_grad_value's clamp
-#                to [-v, v] when set, then op_opt on the stored word
-#
-# One tensor gives the one-tensor clip's words (+0.0 + s[0] = s[0]).
-@always_inline
-def op_ago_norm_acc(t: Int, a: Args):
-    """One thread. p0 one tensor's sum-of-squares partials (i0 of them), p1
-    the step's cell [running total, coef]; i1 bit 0: the step's first tensor
-    (the running total starts at +0.0), bit 1: its last (the cell becomes
-    [total_norm, coef]); f0 max_norm."""
-    if t == 0:
-        var s = Float32(0)
-        for k in range(a.i0):
-            s = add(s, ld(a.p0, k))
-        var before = Float32(0)
-        if (a.i1 & 1) == 0:
-            before = ld(a.p1, 0)
-        var total = add(before, s)
-        if (a.i1 & 2) != 0:
-            var norm = ftz(identical_sqrt(total))
-            var coef = ftz(identical_div(a.f0, add(norm, CLIP_EPS)))
-            if not (coef < Float32(1.0)):
-                coef = Float32(1.0)
-            st(a.p1, 0, norm)
-            st(a.p1, 1, coef)
-        else:
-            st(a.p1, 0, total)
-
-
-# ------------------------------------------------------------------ the clip in the contract's order (lane w703a)
-# clip_grad_norm_ of the standalone optimizers: training/IDENTICAL_OPTIMIZER_CONTRACT.md section 3, whose reductions the
-# array optimizers run as 1 x 1 x N GEMMs (training/checks/optimizer.mojo identical_clip_grad_norm_batched, one GEMM a
-# tensor; training/checks/optimizer_oracle.mojo clip_grad_norm_oracle on the host). An optimizer over a model
-# (sequence/model_live_step.mojo) clips in the same order, so the two give the same bits:
+# ------------------------------------------------------------------ the clip: clip_grad_norm_, ONE ORDER
+# Every clip_grad_norm_ of the library folds in the order of training/IDENTICAL_OPTIMIZER_CONTRACT.md section 3, the
+# one the optimizers over arrays run as 1 x 1 x N GEMMs (training/checks/optimizer.mojo
+# identical_clip_grad_norm_batched) and their oracle writes out (training/checks/optimizer_oracle.mojo
+# clip_grad_norm_oracle): an optimizer bound to a model, a compiled fit, the recurrent estimators' fits, a session's
+# or a program's optimizer (every parameter group's tensors, in the order the step lists them) and, in float64 /
+# float16 words, sequence/seq_wide.mojo.
 #
 #   leaf      sum over k ascending from +0.0 of g_k^2, one identical_mul_add a term, the leaves of tensor j
 #             contract_leaf_size(N_j) values each (clause 3.2)
@@ -230,11 +129,39 @@ def op_ago_norm_acc(t: Int, a: Args):
 #   norm_j    ftz(identical_sqrt(sumsq_j))
 #   total     sqrt of the same leaf-and-tree sum of norm_j^2 over the tensors in order (clauses 3.1, 3.3)
 #   coef      min(1, max_norm / (total + CLIP_EPS)), a NaN kept (clause 3.4, torch.clamp)
+#   g_k       coef * g_k, then clip_grad_value's clamp to [-v, v] when set (clip_grad_word), then the update
 #
-# It departs from the GEMM's code, not from its arithmetic: every leaf of every tensor is a thread of ONE launch (the
-# GEMM route is a launch a tensor), then a thread a tensor folds its leaves, then one thread folds the norms. The table
-# (`clip_tensor_table`) is LAMB's form (sequence/adafactor.mojo THE TABLE): the nt + 1 element offsets, then each
-# tensor's first leaf and the leaf count. tests/native/optimizer_bound_step_check.mojo compares the bits.
+# THE SCHEDULE (lane w995 audit, 2026-12-28): TWO launches whatever the tensor count, the count of the flat fold it
+# replaced. (1) One thread a GROUP of `group` = 2^k adjacent leaves of one tensor: the leaves' sums, then the tree over
+# them. Level k of a tensor's tree has exactly these groups for nodes: a group starts at a multiple of 2^k, so every
+# level below k pairs inside it, and the last, shorter group folds and carries its odd tail as the whole tree does
+# there. So k moves no bit. (2) One thread folds the group nodes of every tensor (the tree's remaining levels), takes
+# the square roots and folds the norms. k is the least for which the nodes number at most the partials the flat fold's
+# one thread added, about sqrt(n), plus one a tensor (`_clip_group`): that thread's chain is the old one's length, and a
+# group's chain is at most twice the old block's. When a tensor lies in a buffer of its own (a session's gradients) the
+# pair is launched a tensor, as before, the running sum over the norms kept in the step's cell (`clip_total_add`).
+# tests/native/optimizer_bound_step_check.mojo compares the bits with the arrays'.
+
+#: The step's cell: [0] total_norm, [1] coef, [2] the open leaf's sum over the norms, [3 ..] one word a level of the
+#: tree over the closed leaves (at most log2(CONTRACT_MAX_LEAVES) = 10 of them).
+comptime CLIP_CELL_WORDS = 16
+
+
+@fieldwise_init
+struct ClipPlan(ImplicitlyCopyable, Movable):
+    """The shape of a clip over the tensors of one flat gradient, made once with their table (`clip_tensor_table`):
+    the tensors, all their leaves (the scratch's words), the leaves a thread folds and the threads."""
+    var tensors: Int
+    var leaves: Int
+    var group: Int
+    var threads: Int
+
+
+@always_inline
+def _ceil_over(a: Int, b: Int) -> Int:
+    return (a + b - 1) // b
+
+
 @always_inline
 def clip_leaf_sumsq(g: FP, lo: Int, hi: Int) -> Float32:
     """One leaf: the squares of g[lo:hi) added ascending from +0.0, one fused multiply-add a term."""
@@ -246,64 +173,129 @@ def clip_leaf_sumsq(g: FP, lo: Int, hi: Int) -> Float32:
 
 
 @always_inline
-def clip_fold_tree(nodes: FP, count: Int) -> Float32:
-    """The fixed balanced tree over `count` >= 1 nodes, in place: each level adds adjacent pairs and carries an odd last
-    node unchanged (written ascending, so a node is read before its place is reused)."""
+def clip_fold_tree(nodes: FP, count: Int, stride: Int) -> Float32:
+    """The fixed balanced tree over `count` >= 1 nodes `stride` words apart, in place: each level adds adjacent pairs
+    and carries an odd last node unchanged (written ascending, so a node is read before its place is reused)."""
     var width = count
     while width > 1:
         var pairs = width // 2
         for q in range(pairs):
-            st(nodes, q, add(ld(nodes, 2 * q), ld(nodes, 2 * q + 1)))
+            st(nodes, q * stride, add(ld(nodes, 2 * q * stride), ld(nodes, (2 * q + 1) * stride)))
         if width % 2 != 0:
-            st(nodes, pairs, ld(nodes, width - 1))
+            st(nodes, pairs * stride, ld(nodes, (width - 1) * stride))
         width = width - pairs
     return ld(nodes, 0)
 
 
 @always_inline
+def clip_group_sumsq(g: FP, first: Int, n: Int, group: Int, b: Int, nodes: FP):
+    """Group b of the tensor g[first : first + n]: its leaves' sums into `nodes` (the tensor's, one word a leaf), folded
+    in place into the group's first word."""
+    var leaf = contract_leaf_size(n)
+    var at = b * group
+    var count = min(group, _ceil_over(n, leaf) - at)
+    for q in range(count):
+        var lo = first + (at + q) * leaf
+        st(nodes, at + q, clip_leaf_sumsq(g, lo, min(lo + leaf, first + n)))
+    _ = clip_fold_tree(nodes.unsafe_offset(at), count, 1)
+
+
+@always_inline
+def clip_tensor_norm(nodes: FP, leaves: Int, group: Int) -> Float32:
+    """norm_j: the tensor's group nodes folded by the tree's remaining levels, and the square root."""
+    return ftz(identical_sqrt(clip_fold_tree(nodes, _ceil_over(leaves, group), group)))
+
+
+@always_inline
+def clip_total_add(cell: FP, j: Int, nt: Int, norm: Float32, max_norm: Float32):
+    """The norm of tensor j of nt, in order, joins the total: its square the open leaf's next term; a leaf that is full
+    (or the last) joins the tree of the closed ones, kept as one word a level: a level's word is the sum of 2^level
+    leaves, two equal ones add to the next, and the last tensor adds the words left from the smallest up, which is how
+    the level-by-level tree carries its odd tails. After the last tensor the cell holds [total_norm, coef]."""
+    var leaf = contract_leaf_size(nt)
+    var s = Float32(0) if j % leaf == 0 else ld(cell, 2)
+    s = ftz(identical_mul_add(norm, norm, s))
+    var last = j + 1 == nt
+    if (j + 1) % leaf != 0 and not last:
+        st(cell, 2, s)
+        return
+    var closed = j // leaf  # the leaves closed before this one: a set bit is a level that holds a word
+    var level = 0
+    while closed > 0 and (last or (closed & 1) != 0):
+        if (closed & 1) != 0:
+            s = add(ld(cell, 3 + level), s)
+        closed = closed >> 1
+        level += 1
+    if not last:
+        st(cell, 3 + level, s)
+        return
+    var total = ftz(identical_sqrt(s))
+    var coef = ftz(identical_div(max_norm, add(total, CLIP_EPS)))
+    if coef > Float32(1.0):
+        coef = Float32(1.0)
+    st(cell, 0, total)
+    st(cell, 1, coef)
+
+
+@always_inline
+def op_ago_sumsq_part(t: Int, a: Args):
+    """Group t of the one tensor p0 (i0 values): p1 its nodes (one word a leaf), i1 the leaves a group."""
+    clip_group_sumsq(a.p0, 0, a.i0, a.i1, t, a.p1)
+
+
+@always_inline
+def op_ago_norm_acc(t: Int, a: Args):
+    """One thread: tensor i2 of the step's i3 joins the step's cell p1. p0 its nodes, i0 its values, i1 the leaves a
+    group, f0 max_norm."""
+    if t == 0:
+        var leaves = _ceil_over(a.i0, contract_leaf_size(a.i0))
+        clip_total_add(a.p1, a.i2, a.i3, clip_tensor_norm(a.p0, leaves, a.i1), a.f0)
+
+
+@always_inline
 def op_ago_clip_leaf(t: Int, a: Args):
-    """Leaf t of every tensor's leaves: p0 the gradient, p1 the nodes (one a leaf), p2 the table, i0 the tensors."""
+    """Group t of every tensor's groups: p0 the gradient, p1 the nodes (one a leaf), p2 the table, i0 the tensors, i1
+    the leaves a group."""
     var nt = a.i0
-    var j = lamb_seg_of(a.p2, nt + 1, nt, t)
+    var j = lamb_seg_of(a.p2, 2 * (nt + 1), nt, t)
     var first = lamb_ti(a.p2, j)
-    var end = lamb_ti(a.p2, j + 1)
-    var leaf = contract_leaf_size(end - first)
-    var lo = first + (t - lamb_ti(a.p2, nt + 1 + j)) * leaf
-    st(a.p1, t, clip_leaf_sumsq(a.p0, lo, min(lo + leaf, end)))
+    clip_group_sumsq(a.p0, first, lamb_ti(a.p2, j + 1) - first, a.i1, t - lamb_ti(a.p2, 2 * (nt + 1) + j),
+                     a.p1.unsafe_offset(lamb_ti(a.p2, nt + 1 + j)))
 
 
 @always_inline
-def op_ago_clip_tensor(t: Int, a: Args):
-    """Tensor t's norm: its leaves in p1 folded in place, its square root into p1[i1 + t] (i1 the leaf count: the norms
-    follow the leaves). p2 the table, i0 the tensors."""
-    var nt = a.i0
-    var at = lamb_ti(a.p2, nt + 1 + t)
-    var s = clip_fold_tree(a.p1.unsafe_offset(at), lamb_ti(a.p2, nt + 2 + t) - at)
-    st(a.p1, a.i1 + t, ftz(identical_sqrt(s)))
-
-
-@always_inline
-def op_ago_clip_finish(t: Int, a: Args):
-    """One thread: the i0 norms at p0 squared, summed leaf by leaf and folded (in place: a leaf's sum is written below
-    the norms the next leaf reads), then [total_norm, coef] into p1. f0 max_norm."""
+def op_ago_clip_fold(t: Int, a: Args):
+    """One thread: every tensor's norm from its group nodes (p1, the table p2, i0 the tensors, i1 the leaves a group),
+    in order, into the cell p3. f0 max_norm."""
     if t == 0:
         var nt = a.i0
-        var leaf = contract_leaf_size(nt)
-        var leaves = (nt + leaf - 1) // leaf
-        for k in range(leaves):
-            st(a.p0, k, clip_leaf_sumsq(a.p0, k * leaf, min((k + 1) * leaf, nt)))
-        var norm = ftz(identical_sqrt(clip_fold_tree(a.p0, leaves)))
-        var coef = ftz(identical_div(a.f0, add(norm, CLIP_EPS)))
-        if coef > Float32(1.0):
-            coef = Float32(1.0)
-        st(a.p1, 0, norm)
-        st(a.p1, 1, coef)
+        for j in range(nt):
+            var at = lamb_ti(a.p2, nt + 1 + j)
+            var norm = clip_tensor_norm(a.p1.unsafe_offset(at), lamb_ti(a.p2, nt + 2 + j) - at, a.i1)
+            clip_total_add(a.p3, j, nt, norm, a.f0)
 
 
-def clip_tensor_table(offs: List[Int], mut tab: List[Float32]) -> Int:
+def _clip_group(n: Int, leaves: List[Int]) -> Int:
+    """The leaves one thread folds (the schedule above): the least power of two that leaves at most ag_fold_block's
+    partials over the n values and one a tensor for the folding thread."""
+    var most = _ceil_over(n, ag_fold_block(n)) + len(leaves)
+    var group = 0
+    var nodes = most + 1
+    while nodes > most:  # (ends: a group past every leaf count leaves one node a tensor)
+        group = max(1, 2 * group)
+        nodes = 0
+        for j in range(len(leaves)):  # driver-loop: over the parameter tensors (once per optimizer)
+            nodes += _ceil_over(leaves[j], group)
+    return group
+
+
+def clip_tensor_table(offs: List[Int], mut tab: List[Float32]) -> ClipPlan:
     """The clip's table over tensors [offs[j], offs[j + 1]) (each holding at least one value), as int32 bit patterns in
-    float32 words (copied, never converted). Answers the leaf count. Once per optimizer."""
+    float32 words (copied, never converted): the nt + 1 element offsets, each tensor's first leaf and the leaf count,
+    each tensor's first group and the group count (LAMB's form, sequence/adafactor.mojo THE TABLE, with the groups'
+    row). Once per optimizer."""
     var nt = len(offs) - 1
+    var counts = List[Int](capacity=nt)
     tab.clear()
     for j in range(nt + 1):  # driver-loop: over the parameter tensors (their offsets, once)
         tab.append(bitcast[DType.float32](Int32(offs[j])))
@@ -311,37 +303,39 @@ def clip_tensor_table(offs: List[Int], mut tab: List[Float32]) -> Int:
     for j in range(nt):  # driver-loop: over the parameter tensors (their first leaves, once)
         tab.append(bitcast[DType.float32](Int32(leaves)))
         var n = offs[j + 1] - offs[j]
-        var leaf = contract_leaf_size(n)
-        leaves += (n + leaf - 1) // leaf
+        counts.append(_ceil_over(n, contract_leaf_size(n)))
+        leaves += counts[j]
     tab.append(bitcast[DType.float32](Int32(leaves)))
-    return leaves
+    var group = _clip_group(offs[nt] - offs[0], counts)
+    var threads = 0
+    for j in range(nt):  # driver-loop: over the parameter tensors (their first groups, once)
+        tab.append(bitcast[DType.float32](Int32(threads)))
+        threads += _ceil_over(counts[j], group)
+    tab.append(bitcast[DType.float32](Int32(threads)))
+    return ClipPlan(nt, leaves, group, threads)
 
 
 def clip_tensors_norm[E: Exec](
-    mut ex: E, grads: FP, n: Int, table: FP, nodes: FP, cell: FP, nt: Int, leaves: Int, max_norm: Float32,
+    mut ex: E, grads: FP, n: Int, table: FP, nodes: FP, cell: FP, plan: ClipPlan, max_norm: Float32,
 ) raises:
-    """[total_norm, coef] of the nt tensors (n values) of `grads` into `cell` in the contract's order (above): three
-    launches, nothing read back. `nodes` holds leaves + nt words of scratch."""
+    """[total_norm, coef] of the plan's tensors (n values) of `grads` into `cell` (CLIP_CELL_WORDS) in the one order
+    (above): two launches, nothing read back. `nodes` holds plan.leaves words of scratch."""
     var a = Args()
     a.p0 = grads
     a.p1 = nodes
     a.p2 = table
-    a.i0 = nt
-    a.i3 = n // leaves  # the host executor's task weight only (sequence/exec.mojo `_element_weight`)
-    ex.launch[OP_AGO_CLIP_LEAF](a, leaves)
+    a.i0 = plan.tensors
+    a.i1 = plan.group
+    a.i3 = n // plan.threads  # the host executor's task weight only (sequence/exec.mojo `_element_weight`)
+    ex.launch[OP_AGO_CLIP_LEAF](a, plan.threads)
     var b = Args()
     b.p1 = nodes
     b.p2 = table
-    b.i0 = nt
-    b.i1 = leaves
-    b.i3 = leaves // nt  # (as above)
-    ex.launch[OP_AGO_CLIP_TENSOR](b, nt)
-    var c = Args()
-    c.p0 = nodes.unsafe_offset(leaves)
-    c.p1 = cell
-    c.i0 = nt
-    c.f0 = max_norm
-    ex.launch[OP_AGO_CLIP_FINISH](c, 1)
+    b.p3 = cell
+    b.i0 = plan.tensors
+    b.i1 = plan.group
+    b.f0 = max_norm
+    ex.launch[OP_AGO_CLIP_FOLD](b, 1)
 
 
 @always_inline
@@ -376,9 +370,7 @@ def op_agh_opt_scaled(t: Int, a: Args):
 
 @always_inline
 def apply_optim_fused[OP: Int](t: Int, a: Args):
-    comptime if OP == OP_AGH_OPT_CLIP:
-        op_agh_opt_clip(t, a)
-    elif OP == OP_AGH_OPT_SCALED:
+    comptime if OP == OP_AGH_OPT_SCALED:
         op_agh_opt_scaled(t, a)
 
 
@@ -390,10 +382,8 @@ def apply_optim[OP: Int](t: Int, a: Args):
         op_ago_norm_acc(t, a)
     elif OP == OP_AGO_CLIP_LEAF:
         op_ago_clip_leaf(t, a)
-    elif OP == OP_AGO_CLIP_TENSOR:
-        op_ago_clip_tensor(t, a)
-    elif OP == OP_AGO_CLIP_FINISH:
-        op_ago_clip_finish(t, a)
+    elif OP == OP_AGO_CLIP_FOLD:
+        op_ago_clip_fold(t, a)
 
 
 # ------------------------------------------------------------------ configuration
@@ -411,8 +401,8 @@ struct OptimizerConfig(ImplicitlyCopyable, Movable):
     Adagrad's. centered: RMSprop's. decoupled: NAdam's decoupled decay.
     momentum_decay: NAdam's. clip_global: `clip` is the bound of the norm
     over ALL the tensors of one step (torch's clip_grad_norm_), computed by
-    the step's caller (`clip_norm_accumulate`, `step_lr_clipped`); False:
-    `clip` bounds this one tensor's norm inside `step_lr`. clip_value: the
+    the step's caller (`clip_norm_accumulate`, `step_lr_clipped`; `step_lr`
+    refuses a configuration that clips). clip_value: the
     elementwise bound of clip_grad_value_, <= 0 for none. init_acc:
     Adagrad's initial accumulator value (the second state buffer's fill)."""
 
@@ -585,10 +575,10 @@ def scheduled_lr(s: LrSchedule, base: Float32, t: Int) -> Float32:
 struct OptimizerState(Movable):
     """The moment buffers on the executor (allocated once, sized by the
     slots the kind uses; an unused slot is a one-float buffer the element
-    body never dereferences), the clip's partials and cell, and the host
-    scalars' running state: beta1^t and beta2^t as running products (one
-    identical_mul a step, so the step's bias correction is a function of
-    t, the trainer running every step in order) and NAdam's mu product.
+    body never dereferences), the clip's nodes and cell (`block` the
+    leaves a thread folds, `nparts` the threads, `_clip_group`), and the
+    host scalars' state: beta1^t and beta2^t of the last step (written
+    from t alone, kept for the checkpoints) and NAdam's mu product.
     `release` returns every buffer through Exec.free."""
 
     var s1: FP
@@ -626,9 +616,11 @@ struct OptimizerState(Movable):
         var used = optimizer_slots(cfg)
         var n2 = n if used[1] else 1
         var acquired = List[FP]()
-        var block = ag_fold_block(n)
-        var nparts = (n + block - 1) // block
         var clip = cfg.clip > Float32(0.0)
+        var leaves = _ceil_over(n, contract_leaf_size(n)) if clip else 1
+        var one: List[Int] = [leaves]
+        var block = _clip_group(n, one) if clip else 1
+        var nparts = _ceil_over(leaves, block)
         try:
             var s2 = ex.alloc(n2)
             acquired.append(s2)
@@ -641,9 +633,9 @@ struct OptimizerState(Movable):
             acquired.append(s1)
             var s3 = ex.alloc(n if used[2] else 1)
             acquired.append(s3)
-            var parts = ex.alloc(nparts if clip else 1)
+            var parts = ex.alloc(leaves)
             acquired.append(parts)
-            var cell = ex.alloc(2)
+            var cell = ex.alloc(CLIP_CELL_WORDS if clip else 2)
             acquired.append(cell)
             self.s1 = s1
             self.s2 = s2
@@ -720,23 +712,14 @@ def step_lr[E: Exec](
     mut ex: E, cfg: OptimizerConfig, mut state: OptimizerState, params: FP, grads: FP, n: Int, t: Int, lr: Float32,
 ) raises:
     """One update of the n parameters at one-based step t with learning
-    rate lr: the clip (cfg.clip > 0), then ONE OP_OPT launch. The trainer
-    calls it every step in order (the running bias-correction products)."""
+    rate lr: ONE OP_OPT launch. The trainer calls it every step in order
+    (NAdam's mu product runs from step to step)."""
     if n != state.n:
         raise Error("autograd optim: the parameter count differs from the state's")
-    if optimizer_clips(cfg):
+    if optimizer_clips(cfg) or cfg.clip > Float32(0.0):
         # a step loop that was not taught the clip across tensors must not
         # run it as a per-tensor clip or drop it
         raise Error("ValueError: this training path does not support clip_grad_norm or clip_grad_value")
-    var fuse_clip = cfg.clip > Float32(0.0)
-    if fuse_clip:
-        # the partials only; the coefficient and scale run in the update
-        var p = Args()
-        p.p0 = grads
-        p.p1 = state.parts
-        p.i0 = n
-        p.i1 = state.block
-        ex.launch[OP_AGO_SUMSQ_PART](p, state.nparts)
     var a = Args()
     a.p0 = params
     a.p1 = grads
@@ -755,24 +738,19 @@ def step_lr[E: Exec](
     a.f5 = sc[0]
     a.f6 = sc[1]
     a.f7 = sc[2]
-    if fuse_clip:
-        a.p5 = state.parts
-        a.p6 = state.cell
-        a.i3 = state.nparts
-        a.i4 = Int(bitcast[DType.uint32](cfg.clip))
-        ex.launch[OP_AGH_OPT_CLIP](a, n)
-        return
     ex.launch[OP_OPT](a, n)
 
 
 def clip_norm_accumulate[E: Exec](
-    mut ex: E, cfg: OptimizerConfig, state: OptimizerState, grads: FP, n: Int, cell: FP, first: Bool, last: Bool,
+    mut ex: E, cfg: OptimizerConfig, state: OptimizerState, grads: FP, n: Int, cell: FP, j: Int, tensors: Int,
 ) raises:
-    """One tensor's share of the norm over a step's tensors (the fold above
-    `op_ago_norm_acc`): its block partials into `state.parts`, then the
-    running total in the step's `cell`; the last tensor's call leaves
-    [total_norm, coef] there. Called for every tensor of the step, in the
-    step's order, before any `step_lr_clipped`. Two launches, no read-back."""
+    """Tensor j's share of the norm over a step's `tensors` tensors
+    ("clip_grad_norm_, ONE ORDER" above): its group nodes into
+    `state.parts`, then its norm into the running total of the step's
+    `cell` (one tensor's `OptimizerState.cell`); the last tensor's call
+    leaves [total_norm, coef] there. Called for every tensor of the step,
+    in the step's order, before any `step_lr_clipped`. Two launches, no
+    read-back."""
     if n != state.n:
         raise Error("autograd optim: the parameter count differs from the state's")
     var p = Args()
@@ -780,12 +758,15 @@ def clip_norm_accumulate[E: Exec](
     p.p1 = state.parts
     p.i0 = n
     p.i1 = state.block
+    p.i3 = n // state.nparts  # the host executor's task weight only (sequence/exec.mojo `_element_weight`)
     ex.launch[OP_AGO_SUMSQ_PART](p, state.nparts)
     var q = Args()
     q.p0 = state.parts
     q.p1 = cell
-    q.i0 = state.nparts
-    q.i1 = (1 if first else 0) + (2 if last else 0)
+    q.i0 = n
+    q.i1 = state.block
+    q.i2 = j
+    q.i3 = tensors
     q.f0 = cfg.clip
     ex.launch[OP_AGO_NORM_ACC](q, 1)
 

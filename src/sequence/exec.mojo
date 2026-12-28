@@ -38,7 +38,7 @@ from autograd.ops import OP_AGK_GEMM_EPI, OP_AGK_BIN_VJP_PART, OP_AG_REDUCE_PART
 from autograd.rankn_bmm_ops import OP_RN_BMM  # the task weight, as the two after OP_RNV_DIRECT_DX
 from autograd.rankn_conv_ops import OP_RNV_DIRECT_FWD, OP_RNV_DIRECT_DW, OP_RNV_DIRECT_FIN, OP_RNV_DIRECT_DX, OP_RNV_IM2COL, OP_RNV_CONV_OUT
 from sequence.garch_sim import OP_GARCH_SIM, OP_GARCH_SIM_MEAN  # audit-new-finance: the task weights
-from autograd.optim import OP_AGO_CLIP_LEAF, OP_AGO_CLIP_TENSOR  # lane w703a: the task weights of the clip's folds
+from autograd.optim import OP_AGO_CLIP_LEAF, OP_AGO_SUMSQ_PART  # lane w703a: the task weights of the clip's folds
 from std.time import perf_counter_ns
 from sequence.host_gemm import host_gemm_pack, host_gemm_rows
 from sequence.host_ranges import host_bmm_weight, host_range, host_range_served
@@ -164,8 +164,8 @@ def _element_weight[OP: Int](a: Args) -> Int:
         return max(a.i4, 1)
     elif OP == OP_MLP_VAL_PART:
         return max(a.i4, 1) * (max(a.i1, 1) if a.i0 == 0 else 1)
-    # lane w703a: a leaf's values, a tensor's leaves (both the average, autograd/optim.mojo clip_tensors_norm)
-    elif OP == OP_AGO_CLIP_LEAF or OP == OP_AGO_CLIP_TENSOR:
+    # lane w703a: the values of a group of a clip's leaves (the average, autograd/optim.mojo clip_tensors_norm)
+    elif OP == OP_AGO_CLIP_LEAF or OP == OP_AGO_SUMSQ_PART:
         return max(a.i3, 1)
     elif OP == OP_LAMB_BLK:
         return max(a.i2, 1) * (2 if a.i1 != 0 else 1)

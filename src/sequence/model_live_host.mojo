@@ -23,6 +23,7 @@ from sequence.ops import FP
 from sequence.exec import HostExec
 from sequence.adafactor_update import adafactor_partial_words
 from autograd.amp_ops import AMP_CELL_WORDS
+from autograd.optim import CLIP_CELL_WORDS, ClipPlan
 from sequence.model_live_step import (
     LiveRequest, LiveBufs, live_pack, live_clip, live_update, live_adafactor_rows_cols, live_clip_table,
     live_lamb_tables,
@@ -73,8 +74,7 @@ struct _LiveHostStore(Defaultable, Movable):
     var ns: List[Int]
     var forms: List[Int]
     var packed: List[Bool]
-    var clip_leaves: List[Int]
-    var clip_tensors: List[Int]
+    var clips: List[ClipPlan]
     var lamb_at: List[List[Int]]  # LAMB: each range's [table offset, block count] (`live_lamb_tables`; else empty)
     var bufs: List[List[Float32]]
     var lock: List[Int64]
@@ -84,8 +84,7 @@ struct _LiveHostStore(Defaultable, Movable):
         self.ns = List[Int]()
         self.forms = List[Int]()
         self.packed = List[Bool]()
-        self.clip_leaves = List[Int]()
-        self.clip_tensors = List[Int]()
+        self.clips = List[ClipPlan]()
         self.lamb_at = List[List[Int]]()
         self.bufs = List[List[Float32]]()
         self.lock = List[Int64](length=1, fill=Int64(0))
@@ -170,10 +169,10 @@ def _make_locked(store: _StoreP, req: LiveRequest) raises -> Int:
     if req.packed():
         sizes[_B_PF] = n
     var clip_tab = List[Float32]()
-    var clip_leaves = live_clip_table(req, clip_tab)
+    var clip = live_clip_table(req, clip_tab)
     sizes[_B_CLIP_TAB] = len(clip_tab)
-    sizes[_B_CLIP_NODES] = clip_leaves + req.tensors()
-    sizes[_B_CELL] = 2
+    sizes[_B_CLIP_NODES] = clip.leaves
+    sizes[_B_CELL] = CLIP_CELL_WORDS
     sizes[_B_AMP] = AMP_CELL_WORDS
     var at = len(store[].keys)
     var bufs = Pointer(to=store[].bufs).unsafe_origin_cast[MutUntrackedOrigin]()
@@ -191,8 +190,7 @@ def _make_locked(store: _StoreP, req: LiveRequest) raises -> Int:
     store[].ns.append(n)
     store[].forms.append(form)
     store[].packed.append(req.packed())
-    store[].clip_leaves.append(clip_leaves)
-    store[].clip_tensors.append(req.tensors())
+    store[].clips.append(clip)
     var ats = Pointer(to=store[].lamb_at).unsafe_origin_cast[MutUntrackedOrigin]()
     ats[].append(lamb_at^)
     return at
@@ -203,8 +201,7 @@ def _free_locked(store: _StoreP, i: Int):
     _ = store[].ns.pop(i)
     _ = store[].forms.pop(i)
     _ = store[].packed.pop(i)
-    _ = store[].clip_leaves.pop(i)
-    _ = store[].clip_tensors.pop(i)
+    _ = store[].clips.pop(i)
     _ = store[].lamb_at.pop(i)
     for _ in range(_BUFFERS):  # small-loop(the block's buffers)
         _ = store[].bufs.pop(i * _BUFFERS)
@@ -219,8 +216,7 @@ def _bufs_of(store: _StoreP, i: Int) -> LiveBufs:
     b.S3 = _addr(store, i, _B_S3)
     b.clip_nodes = _addr(store, i, _B_CLIP_NODES)
     b.clip_tab = _addr(store, i, _B_CLIP_TAB)
-    b.clip_leaves = store[].clip_leaves[i]
-    b.clip_tensors = store[].clip_tensors[i]
+    b.clip = store[].clips[i]
     b.cell = _addr(store, i, _B_CELL)
     b.amp = _addr(store, i, _B_AMP)
     b.lamb_U = _addr(store, i, _B_LAMB_U)

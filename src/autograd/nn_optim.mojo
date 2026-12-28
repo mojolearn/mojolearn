@@ -65,15 +65,15 @@ from sequence.exec_trait import Exec
 from std.math import floor, sqrt
 from sequence.ops import FP, Args, OPT_ADAGRAD, OPT_ADAM, OPT_ADAMAX, OPT_ADAMW, OPT_NADAM, OPT_RMSPROP, OPT_SGD, dummy_ptr
 from sequence.recurrent import OptConfig, OptState, opt_step
-from sequence.lamb_core import lamb_core, lamb_table
+from sequence.lamb_core import lamb_bias, lamb_core, lamb_table
 from sequence.lr_table import LR_COSINE, LR_LINEAR, LR_ONECYCLE, LrSpec, cos_sin_pi, lr_spec_fill, lr_spec_value
-from autograd.optim import clip_tensor_table, clip_tensors_norm  # lane w995: the fit's clip in the contract's order
+from autograd.optim import CLIP_CELL_WORDS, ClipPlan, clip_tensor_table, clip_tensors_norm  # lane w995: the one clip
 from autograd.nn_optim_ops import (
     NNO_ACCUM_ADD, NNO_ACCUM_FINISH, NNO_ACCUM_FIRST, OP_NNO_ACCUM, OP_NNO_ADADELTA, OP_NNO_CLIP_APPLY, OP_NNO_RADAM,
     OP_NNO_OPT2_NEG,
 )
 from checks.numerics import identical_pow64
-from autograd.amp_ops import amp_radam_scalars  # lane mixed-precision2: RAdam's step scalars, one body
+from sequence.opt_torch_scalars64 import torch_radam_scalars  # RAdam's step scalars, one body
 
 # ---------------------------------------------------------------- codes (this lane's group)
 #: Sequential optimizer codes (bindings/mojolearn/_x_sequence_model.py _OPT): rmsprop and adagrad are
@@ -664,11 +664,12 @@ def nn_opt_step[E: Exec](
         var bc1 = Float32(1.0)
         var bc2 = Float32(1.0)
         if (cfg.flags & NN_LAMB_BIAS_CORRECTION) != 0:
-            # lamb_bias's products, one a step, carried in the fit state (FS_PW1, FS_PW2)
-            st.pw1 = ftz(identical_mul(st.pw1, cfg.f1))
-            st.pw2 = ftz(identical_mul(st.pw2, cfg.f2))
-            bc1 = Float32(1.0) - st.pw1
-            bc2 = Float32(1.0) - st.pw2
+            # the powers of t (kept in the fit state for the checkpoints: FS_PW1, FS_PW2)
+            var bias = lamb_bias(cfg.flags, t, cfg.f1, cfg.f2)
+            bc1 = bias[0]
+            bc2 = bias[1]
+            st.pw1 = bias[2]
+            st.pw2 = bias[3]
         lamb_core(ex, P, Gr, s1, s2, lamb.U, lamb.TAB, lamb.partsA, lamb.partsB, lamb.nrm, lamb.ratio, lamb.scal,
                   n, lamb.nt, lamb.nb, cfg.flags, lr, cfg.f1, cfg.f2, cfg.eps, cfg.wd, cfg.f7, bc1, bc2)
     elif cfg.kind == NN_OPT_RMSPROP and (cfg.flags & 1) != 0:
@@ -678,17 +679,6 @@ def nn_opt_step[E: Exec](
 
 
 # ---------------------------------------------------------------- lane p090n-optim: radam, adadelta, the training words
-def nn_radam_scalars(b1: Float32, b2: Float32, t: Int, lr: Float32) -> Tuple[Float32, Float32]:
-    """(A, rectified) of RAdam's step t (one-based), torch's _single_tensor_radam in float64 on the host:
-    bc1 = 1 - b1^t, bc2 = 1 - b2^t, rho_inf = 2 / (1 - b2) - 1, rho_t = rho_inf - 2 t b2^t / bc2; for rho_t > 5,
-    rect = sqrt((rho_t - 4)(rho_t - 2) rho_inf / ((rho_inf - 4)(rho_inf - 2) rho_t)) and A = lr rect sqrt(bc2) / bc1
-    (the element body divides by sqrt(v) + eps), else A = lr / bc1 (the unadapted step). Every product that meets
-    an addition is pinned; sqrt and division are correctly rounded, so every host gives the same two words.
-    The body is autograd/amp_ops.mojo amp_radam_scalars (lane mixed-precision2 moved it there, word for word: the
-    GradScaler's device-side prepare reads the same formula with the taken-step count)."""
-    return amp_radam_scalars(b1, b2, t, lr)
-
-
 def nn_opt2_step[E: Exec, NEG: Bool = False](mut ex: E, cfg: OptConfig, t: Int, lr: Float32, P: FP, Gr: FP, s1: FP, s2: FP, n: Int) raises:
     """One RAdam or Adadelta step of a Sequential fit: ONE launch over the flat parameter vector
     (autograd/nn_optim_ops.mojo), the host scalars once a step. s1 and s2 are the saved buffers (optimizer_m_,
@@ -714,7 +704,7 @@ def nn_opt2_args(cfg: OptConfig, t: Int, lr: Float32) -> Args:
     a.f3 = cfg.eps
     a.f4 = cfg.wd
     if cfg.kind == NN_OPT_RADAM:
-        var sc = nn_radam_scalars(cfg.f1, cfg.f2, t, lr)
+        var sc = torch_radam_scalars(cfg.f1, cfg.f2, t, lr)
         a.f5 = sc[0]
         a.f6 = sc[1]
     a.i3 = 0 if cfg.kind == NN_OPT_RADAM else 1  # (read by the maximize kernel alone)
@@ -752,16 +742,13 @@ struct NnTrainLane(Movable):
     taken, epoch * ceil(n_batches / k) + the group's index + 1 (a function of the position, so a resumed fit
     continues it); with k = 1 it is the batch counter, as before.
 
-    THE CLIP IN ONE ORDER (lane w995, 2026-12-28). The norm was a flat fold of the whole parameter vector
-    (OP_AGO_SUMSQ_PART over sqrt(n)-word blocks, then OP_AGO_NORM_ACC's chain), which no other clip of the library
-    takes: a bound optimizer's step (sequence/model_live_step.mojo live_clip), the optimizers over arrays and the
-    standalone contract (training/IDENTICAL_OPTIMIZER_CONTRACT.md section 3) take torch's own shape, the norm of the
-    per-tensor norms, in the contract's leaf and tree order. The fit now calls that one function over the same
-    tensor table (`offsets`: the checkpoint layout's tensors, as NnLamb reads them), so `fit` with max_grad_norm
-    and the same optimizer bound to the model and stepped by hand give the same words. BITS CHANGE for every fit
-    compiled with max_grad_norm, on every column together. Cost a clipped step: three launches (the leaves, one
-    thread a tensor, one thread) where the flat fold took two (the blocks, one thread); the table and the nodes
-    are made once a fit; nothing is read back, as before. A fit without max_grad_norm launches nothing here."""
+    THE CLIP IN ONE ORDER (lane w995, 2026-12-28; autograd/optim.mojo "clip_grad_norm_, ONE ORDER"). The norm was a
+    flat fold of the whole parameter vector, which no other clip of the library took. The fit now calls the one
+    function over the model's parameter tensors (`offsets`: the checkpoint layout's tensors, as NnLamb reads them),
+    so `fit` with max_grad_norm and the same optimizer bound to the model and stepped by hand give the same words.
+    BITS CHANGE for every fit compiled with max_grad_norm, on every column together. Cost a clipped step: the two
+    launches and the one scale the flat fold took; the table and the nodes are made once a fit; nothing is read
+    back, as before. A fit without max_grad_norm launches nothing here."""
     var on: Bool
     var kind_on: Bool
     var accum: Int
@@ -773,8 +760,7 @@ struct NnTrainLane(Movable):
     var TAB: FP
     var nodes: FP
     var cell: FP
-    var nt: Int
-    var leaves: Int
+    var plan: ClipPlan
 
     def __init__[E: Exec](
         out self, mut ex: E, kind: Int, clip_norm: Float32, clip_value: Float32, accum: Int, n: Int, n_batches: Int,
@@ -791,8 +777,7 @@ struct NnTrainLane(Movable):
         self.TAB = dummy_ptr()
         self.nodes = dummy_ptr()
         self.cell = dummy_ptr()
-        self.nt = 0
-        self.leaves = 0
+        self.plan = ClipPlan(0, 0, 1, 0)
         if self.accum > 1:
             self.A = ex.alloc(n)
         if clip_norm > Float32(0):
@@ -805,12 +790,11 @@ struct NnTrainLane(Movable):
                     offs.append(offsets[k])
             if offs[len(offs) - 1] < n:
                 offs.append(n)
-            self.nt = len(offs) - 1
-            self.leaves = clip_tensor_table(offs, self.tab)
+            self.plan = clip_tensor_table(offs, self.tab)
             self.TAB = ex.alloc(len(self.tab))
-            ex.upload(self.TAB, FP(unsafe_from_address=Int(self.tab.unsafe_ptr())), len(self.tab))
-            self.nodes = ex.alloc(self.leaves + self.nt)
-            self.cell = ex.alloc(2)
+            ex.upload(self.TAB, self.tab.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), len(self.tab))
+            self.nodes = ex.alloc(self.plan.leaves)
+            self.cell = ex.alloc(CLIP_CELL_WORDS)
             ex.sync()  # the table's host words are read by the upload: held (self.tab) and landed before the first step
 
     def release[E: Exec](mut self, mut ex: E) raises:
@@ -854,8 +838,8 @@ struct NnTrainLane(Movable):
                 return False
         var bits = 0
         if self.clip_norm > Float32(0):
-            # [total_norm, coef] into the cell, the contract's order (the struct's note); nothing read back
-            clip_tensors_norm(ex, Gr, n, self.TAB, self.nodes, self.cell, self.nt, self.leaves, self.clip_norm)
+            # [total_norm, coef] into the cell, the one order (the struct's note); nothing read back
+            clip_tensors_norm(ex, Gr, n, self.TAB, self.nodes, self.cell, self.plan, self.clip_norm)
             bits = 1
         if self.clip_value > Float32(0):
             bits |= 2

@@ -92,11 +92,10 @@ def torch_nadam_scalars(
 
 
 @always_inline
-def torch_adafactor_scalars(lr: Float32, beta2_decay: D64, t: Int) -> Tuple[Float32, Float32]:
-    """(t^beta2_decay, min(lr, 1 / sqrt(t))) of Adafactor's step t (one-based), each rounded once to float32."""
+def torch_adafactor_scalars(rate: D64, beta2_decay: D64, t: Int) -> Tuple[Float32, Float32]:
+    """(t^beta2_decay, min(rate, 1 / sqrt(t))) of Adafactor's step t (one-based), each rounded once to float32."""
     var count = dfrom_int(t)
     var step_size = ddiv(D64_ONE, dsqrt(count))
-    var rate = dfrom_f32(lr)
     if dlt(rate, step_size):
         step_size = rate
     return (dto_f32(dpow(count, beta2_decay)), dto_f32(step_size))

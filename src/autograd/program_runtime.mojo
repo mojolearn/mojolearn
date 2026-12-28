@@ -1474,7 +1474,7 @@ def _train_program_control[
                                     var cj = gchosen[c]
                                     var cv = s._state_view(states[cj])
                                     clip_norm_accumulate(s.ex, cfg, cv, s.tape.gradient(s.tensor(phs[cj])),
-                                                         p.param_shapes[cj].count(), gcell, c == 0, c == len(gchosen) - 1)
+                                                         p.param_shapes[cj].count(), gcell, c, len(gchosen))
                             for c in range(len(gchosen)):  # driver-loop: over optimizer parameter updates
                                 var uj = gchosen[c]
                                 var usi = states[uj]
@@ -1507,7 +1507,7 @@ def _train_program_control[
                                     var cj = chosen[c]
                                     var cv = s._state_view(states[cj])
                                     clip_norm_accumulate(s.ex, cfg, cv, s.tape.gradient(s.tensor(phs[cj])),
-                                                         p.param_shapes[cj].count(), cell, c == 0, c == len(chosen) - 1)
+                                                         p.param_shapes[cj].count(), cell, c, len(chosen))
                             for c in range(len(chosen)):  # driver-loop: over optimizer parameter updates
                                 var uj = chosen[c]
                                 var usi = states[uj]

@@ -80,8 +80,7 @@ from autograd.losses import LossScratch, loss_scratch, release_loss_scratch, los
 from autograd.loss_ops import LS_MSE, LS_CROSS_ENTROPY
 from sequence.rnn_options_ops import OP_RNO_ROW_WEIGHTS
 from autograd.epoch_monitor import EpochMonitor
-from autograd.optim import OP_AGO_SUMSQ_PART, OP_AGO_NORM_ACC, OP_AGH_OPT_SCALED
-from autograd.ops import ag_fold_block
+from autograd.optim import CLIP_CELL_WORDS, ClipPlan, OP_AGH_OPT_SCALED, clip_tensor_table
 from std.sys.compile import is_defined
 # lane stream-fits (2026-11-25): the recurrent estimators' fit(source=) / partial_fit(source=)
 from autograd.batch_source import (
@@ -696,18 +695,19 @@ comptime RNN_PARITY_SABOTAGE_WEIGHT_HOST = is_defined["MOJOLEARN_RNN_PARITY_SABO
 struct RnnFitSetup(Movable):
     """Lane rnn-parity: the executor buffers of rnn_fit's options, made once before the loop. `wt` the fit's
     N S loss weights (OP_RNO_ROW_WEIGHTS: sample weight times class weight), when weighted; `h0` / `c0` the
-    uploaded initial states (L dirs N H words); `parts` and `cell` the gradient clip's block partials and its
-    [total norm, coefficient] words (the generic loop's clip, autograd/optim.mojo). Placeholders (w.one) for what is unused, so a
-    plain fit allocates nothing here."""
+    uploaded initial states (L dirs N H words); `clip`, `clip_tab`, `nodes` and `cell` the gradient clip's plan over
+    the net's parameter tensors, its table, scratch and [total norm, coefficient] words (autograd/optim.mojo, "clip_grad_norm_,
+    ONE ORDER"). Placeholders (w.one) for what is unused, so a plain fit allocates nothing here."""
 
     var weighted: Bool
     var wt: FP
     var h0: FP
     var c0: FP
-    var parts: FP
+    var clip: ClipPlan
+    var clip_words: List[Float32]  # the table's host words: held while the upload queued below may read them
+    var clip_tab: FP
+    var nodes: FP
     var cell: FP
-    var block: Int
-    var nparts: Int
     #: validation (opts.nv > 0): the sequences, targets and lengths on the executor, their identity order, a
     #: weight of 1.0 per row (or step), and two words per chunk (the chunk's loss sum and its row count)
     var vx: FP
@@ -740,10 +740,11 @@ struct RnnFitSetup(Movable):
         self.wt = w.one
         self.h0 = w.one
         self.c0 = w.one
-        self.parts = w.one
+        self.clip = ClipPlan(0, 0, 1, 0)
+        self.clip_words = List[Float32]()
+        self.clip_tab = w.one
+        self.nodes = w.one
         self.cell = w.one
-        self.block = 1
-        self.nparts = 0
         self.vx = w.one
         self.vy = w.one
         self.vl = w.one
@@ -823,11 +824,14 @@ struct RnnFitSetup(Movable):
                 for d in range(net.dirs):  # driver-loop: over directions
                     fill(ex, P.unsafe_offset(net.b_ih(l, d)), 2 * GH, Float32(0.0))
         if opts.clip > Float32(0.0):
-            # the generic clip's blocks (autograd/optim.mojo OptimizerState): ag_fold_block(n) gradient words each
-            self.block = ag_fold_block(np_)
-            self.nparts = (np_ + self.block - 1) // self.block
-            self.parts = ex.alloc(self.nparts)
-            self.cell = ex.alloc(2)
+            # clip_grad_norm_ over the net's parameter tensors, as every clip of the library (once a fit; the callers'
+            # sync before the loop lands the upload)
+            self.clip = clip_tensor_table(net.tensor_offsets(), self.clip_words)
+            self.clip_tab = ex.alloc(len(self.clip_words))
+            ex.upload(self.clip_tab, self.clip_words.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+                      len(self.clip_words))
+            self.nodes = ex.alloc(self.clip.leaves)
+            self.cell = ex.alloc(CLIP_CELL_WORDS)
 
 
 

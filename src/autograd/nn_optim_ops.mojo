@@ -12,7 +12,7 @@
 # THE ARITHMETIC (torch.optim, float32 words, every intermediate flushed as every identical kernel does):
 #   radam     m = lerp(m, g, 1 - b1) (op_opt's lerp, the body Adamax and NAdam use); v = b2 v + (1 - b2) g g;
 #             rectified steps (rho_t > 5): p -= A m / (sqrt(v) + eps), else p -= A m, with A the host scalar of
-#             autograd/nn_optim.mojo nn_radam_scalars (lr rect sqrt(1 - b2^t) / (1 - b1^t), or lr / (1 - b1^t)).
+#             sequence/opt_torch_scalars64.mojo torch_radam_scalars (lr rect sqrt(1 - b2^t) / (1 - b1^t), or lr / (1 - b1^t)).
 #             Weight decay: g += wd p, or with decoupled_weight_decay p *= 1 - lr wd (flags bit 0).
 #   adadelta  v = rho v + (1 - rho) g g; delta = sqrt(u + eps) / sqrt(v + eps) g; u = rho u + (1 - rho) delta^2;
 #             p -= lr delta (u is the accumulated update, s1; v the square average, s2). Weight decay g += wd p.
@@ -23,7 +23,6 @@
 #             The one body is autograd/optim.mojo clip_grad_word, which the session's clip (op_agh_opt_scaled,
 #             fused there into op_opt's launch) calls too (lane p090n-loss2: nno_clip_word, its second copy, is gone).
 from sequence.ops import FP, Args, add, fma3, ld, lerp, mul, st, st_param, sub
-from std.sys.info import is_apple_gpu
 from checks.numerics import ftz, identical_div, identical_sqrt
 from autograd.optim import clip_grad_word
 # lane mixed-precision (2026-12-07): autocast's casts and the GradScaler's unscale, gated step and update
@@ -221,11 +220,7 @@ def apply_amp_gated[OP: Int](t: Int, a: Args):
         if not _amp_skipped(a):
             op_af_apply(t, a)
     elif OP == OP_AMP_PREPARE64:
-        # The scaler refuses this specialization on Metal before launch.
-        comptime if not is_apple_gpu():
-            op_amp_prepare64(t, a)
-        else:
-            comptime assert OP != OP_AMP_PREPARE64, "the binary64 scaler prepare cannot run on Metal"
+        op_amp_prepare64(t, a)  # (the words of a double: an Apple GPU runs it too, sequence/opt_torch_scalars64.mojo)
 
 
 @always_inline

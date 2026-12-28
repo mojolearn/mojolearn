@@ -1863,7 +1863,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var lr = self.learning_rate(o)
         if optimizer_clips(cfg):
             # Lane fx-ops-session-blocks: clip_grad_norm over ALL the listed
-            # tensors (autograd/optim.mojo, the fold above op_ago_norm_acc:
+            # tensors (autograd/optim.mojo "clip_grad_norm_, ONE ORDER":
             # two launches a tensor, the total and the coefficient in the
             # first tensor's cell, no read-back) and clip_grad_value, then
             # one update launch a tensor.
@@ -1875,7 +1875,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 for i in range(len(slots)):  # driver-loop: over the step's parameters (the norm's fold order)
                     var sv = self._state_view(sis[i])
                     clip_norm_accumulate(self.ex, cfg, sv, grads[i], self.rows[slots[i]] * self.cols[slots[i]],
-                                         cell, i == 0, i == len(slots) - 1)
+                                         cell, i, len(slots))
             for i in range(len(slots)):  # driver-loop: over the step's parameters
                 var cslot = slots[i]
                 var ct = self.opt_states[sis[i]].t + 1
@@ -5764,15 +5764,20 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 cells.append(cell)
             if head_cfg.clip_global:
                 for i in range(len(slots)):  # driver-loop: over the step's parameters (the norm's fold order)
-                    var first = i == 0
-                    var last = i == len(slots) - 1
+                    var place = i
+                    var tensors = len(slots)
                     comptime if (PG_SABOTAGE_CLIP_PER_GROUP and Self.E.IS_DEVICE) or (
                             PG_SABOTAGE_CLIP_PER_GROUP_HOST and not Self.E.IS_DEVICE):
-                        first = i == 0 or groups_of[i] != groups_of[i - 1]
-                        last = i == len(slots) - 1 or groups_of[i + 1] != groups_of[i]
+                        # SABOTAGE: the tensor's place in its run of one group, and the run's length
+                        place = 0
+                        while place < i and groups_of[i - place - 1] == groups_of[i]:
+                            place += 1
+                        tensors = place + 1
+                        while i - place + tensors < len(slots) and groups_of[i - place + tensors] == groups_of[i]:
+                            tensors += 1
                     var sv = self._state_view(sis[i])
                     clip_norm_accumulate(self.ex, head_cfg, sv, grads[i], self.rows[slots[i]] * self.cols[slots[i]],
-                                         cells[i], first, last)
+                                         cells[i], place, tensors)
             for i in range(len(slots)):  # driver-loop: over the step's parameters
                 var cslot = slots[i]
                 var cfg = self.opts[members_of[i]].cfg
