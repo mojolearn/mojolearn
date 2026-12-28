@@ -170,11 +170,7 @@ def mc_sums_stages(mut plan: MetricProgramPlan, n: Int, labels: Int, weighted: B
         w_off = plan.input(n)
     s.match_off = match_off
     s.w_off = w_off
-    var keys: List[Int] = [match_off, a, b]
-    for g in range(3):  # driver-loop: over the three count groupings
-        var got = plan.group(keys[g], n, labels, MC_NONE, 1, w_off, 1)
-        s.groups.append(got[0])
-        s.groups.append(got[1])
+    mc_sums_groups(plan, s, a, b)
     if weighted:
         var zero = plan.scratch(n)
         plan.stage_op("pair_key", n, [a, a, zero, 1, 2])
@@ -185,6 +181,18 @@ def mc_sums_stages(mut plan: MetricProgramPlan, n: Int, labels: Int, weighted: B
         for g in range(3):  # driver-loop: over the three count slots
             s.cnt.append(plan.counts(s.groups[2 * g], labels))
     return s^
+
+
+def mc_sums_groups(mut plan: MetricProgramPlan, mut s: McSums, a: Int, b: Int) raises:
+    """The three count groupings of `s` (its match key, rows, labels and weights set): the matches, the true codes `a` and
+    the predicted codes `b` by label. A code outside the labels is in no group, so the cells of multilabel targets are
+    counted here too, one row a cell whose code is its label's (metrics/mcls_multilabel_run.mojo). Unweighted the group
+    sizes are integers, whatever the number of rows."""
+    var keys: List[Int] = [s.match_off, a, b]
+    for g in range(3):  # driver-loop: over the three count groupings
+        var got = plan.group(keys[g], s.n, s.labels, MC_NONE, 1, s.w_off, 1)
+        s.groups.append(got[0])
+        s.groups.append(got[1])
 
 
 def mc_epi_words(mut plan: MetricProgramPlan, tp: Int, tr: Int, pr: Int, labels: Int, col: Int,

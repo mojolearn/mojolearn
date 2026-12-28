@@ -38,7 +38,9 @@ from metrics.mcls_classify_run import (
 )
 from metrics.metrics_cluster_table import cluster_confusion_run, cluster_prf_run, cluster_slots_run
 from metrics.mcls_multilabel_run import MlSetScores
-from metrics.metrics_fn_multilabel import fn_ml_pair, fn_ml_selected, fn_ml_set, fn_ml_warn, fn_pair_multilabel
+from metrics.metrics_fn_multilabel import (
+    fn_ml_confusion, fn_ml_count, fn_ml_pair, fn_ml_selected, fn_ml_set, fn_ml_warn, fn_pair_multilabel,
+)
 from metrics.slot_ops import MS_ACCURACY, MS_ACCURACY_W, MS_CONFUSION, MS_PRFS
 from metrics.metrics_entry_table import metrics_accuracy_run
 from metrics.metrics_fn_labels import (
@@ -48,7 +50,7 @@ from metrics.metrics_fn_labels import (
 )
 from metrics.metrics_fn_labels import fn_refuse_target_types  # lane owed-core: scikit-learn's continuous words
 from metrics.metrics_fn_request import (
-    FnWords, FnFloats, fn_route, fn_companion, fn_scalar, fn_zero_division, fn_zd_warns,
+    FnAsk, FnWords, FnFloats, fn_route, fn_companion, fn_scalar, fn_zero_division, fn_zd_warns,
     FA_TRUE, FA_PRED, FA_WEIGHTS, FA_OUT0, FA_LABELS, FA_CLUSTER, FA_POS_TEXT, FA_NAMES, FA_R2, FA_WARN_FOR, FI_CAP1,
     FI_N, FI_TRUE_DTYPE, FI_PRED_DTYPE, FI_POS, FI_FORM, FI_AVERAGE, FI_CHOICE, FI_POS_LENGTH, FI_LABELS_DTYPE,
     FI_POS_GIVEN,
@@ -400,8 +402,7 @@ def _multilabel_one(a: FnWords, q: FnWords, f: FnFloats, metric: Int, zd: Int, f
     if avg != FN_AVG_NONE:
         res.f64("score", got.values[place])
         return
-    res.copy_in("score", MEMBER_F64, Int(got.per.unsafe_ptr()) + 8 * place * got.labels, got.labels)
-    _ = len(got.per)  # read through its address above
+    res.f64_values("score", got.per, place * got.labels, got.labels)
 
 
 # ---- precision_recall_fscore_support / fbeta_score (metrics_exp_cls_door.mojo:253-282)
@@ -434,18 +435,13 @@ def _prfs(a: FnWords, q: FnWords, f: FnFloats, fbeta_only: Bool) raises -> Int:
             res.f64("fbeta_score", got.values[2])
             return res.mint()
         var m = got.labels
-        var per = Int(got.per.unsafe_ptr())
-        res.copy_in("precision", MEMBER_F64, per, m)
-        res.copy_in("recall", MEMBER_F64, per + 8 * m, m)
-        res.copy_in("fbeta_score", MEMBER_F64, per + 16 * m, m)
-        _ = len(got.per)  # read through its address above
-        if a[unsafe_offset=FA_WEIGHTS] != 0:
-            res.copy_in("support", MEMBER_F64, Int(got.support.unsafe_ptr()), m)
-            _ = len(got.support)
+        res.f64_values("precision", got.per, 0, m)
+        res.f64_values("recall", got.per, m, m)
+        res.f64_values("fbeta_score", got.per, 2 * m, m)
+        if got.weighted:
+            res.f64_values("support", got.support, 0, m)
         else:
-            var rows = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=res.vector("support", MEMBER_I64, m))
-            for i in range(m):  # small-loop(the labels: their rows)
-                rows[unsafe_offset=i] = Int64(Int(got.support[i]))
+            res.i64_values("support", got.support)
         return res.mint()
     var pair = _pair(a, q, caller)
     var chosen = _set_wise(a, q, pair, avg, caller, res)
@@ -547,6 +543,9 @@ def _matthews(a: FnWords, q: FnWords) raises -> Int:
 
 
 def _hamming(a: FnWords, q: FnWords) raises -> Int:
+    if fn_pair_multilabel(q):
+        fn_scalar(a, FA_OUT0, fn_ml_count(a, q, "hamming_loss", False).wrong_share)
+        return 0
     var head = _Head()
     _ = _present_run(a, q, "hamming_loss", CLS_COUNT, 0, head)
     if head.i32(0) != 0:
@@ -557,10 +556,15 @@ def _hamming(a: FnWords, q: FnWords) raises -> Int:
 
 def _zero_one(a: FnWords, q: FnWords) raises -> Int:
     """normalize (FI_FORM; a bool only: the schema). normalize=False answers the misclassified count: Python's int
-    unweighted (an I64 field), the weighted sum otherwise (a float)."""
+    unweighted (an I64 field), the weighted sum otherwise (a float). Of multilabel targets a row is wrong when any label
+    is, and the count is a float, as scikit-learn's is."""
+    var res = FnOut()
+    if fn_pair_multilabel(q):
+        var got = fn_ml_count(a, q, "zero_one_loss", True)
+        res.f64("loss", got.wrong_share if FnAsk(a, q).word(FI_FORM) != 0 else got.wrong)
+        return res.mint()
     var head = _Head()
     var weighted = _present_run(a, q, "zero_one_loss", CLS_COUNT, 0, head)[0]
-    var res = FnOut()
     if q[unsafe_offset=FI_FORM] != 0:
         if head.i32(0) != 0:
             raise Error("ZeroDivisionError: " + ("float division by zero" if weighted else "division by zero"))
@@ -576,9 +580,14 @@ def _zero_one(a: FnWords, q: FnWords) raises -> Int:
 
 
 def _mlcm(a: FnWords, q: FnWords) raises -> Int:
-    if q[unsafe_offset=FI_FORM] != 0:
-        raise Error("NotImplementedError: mojolearn multilabel_confusion_matrix: samplewise=True applies to "
-                    + "multilabel targets, which are NOT IMPLEMENTED")
+    """samplewise (FI_FORM): a matrix a row of multilabel targets; refused beside labels in one column."""
+    var samplewise = FnAsk(a, q).word(FI_FORM) != 0
+    if fn_pair_multilabel(q):
+        var out = FnOut()
+        fn_ml_confusion(a, q, "multilabel_confusion_matrix", samplewise, out)
+        return out.mint()
+    if samplewise:
+        raise Error(_SAMPLES)
     var pair = _pair(a, q, "multilabel_confusion_matrix")
     var chosen = _chosen(a, q, pair)
     var k = chosen.count()
@@ -931,6 +940,11 @@ def _accuracy(a: FnWords, q: FnWords) raises -> Int:
     (`accuracy_count`, `mc_pair`'s words): Python's int unweighted (an I64 field), the weighted sum otherwise."""
     var n = q[unsafe_offset=FI_N]
     var res = FnOut()
+    if fn_pair_multilabel(q):
+        # subset accuracy: a row is right when every label is; the count too is a float, as scikit-learn's is
+        var got = fn_ml_count(a, q, "accuracy_score", True)
+        res.f64("score", got.right_share if FnAsk(a, q).word(FI_FORM) != 0 else got.right)
+        return res.mint()
     var td = q[unsafe_offset=FI_TRUE_DTYPE]
     var pd = q[unsafe_offset=FI_PRED_DTYPE]
     if td == MEMBER_F32 or td == MEMBER_F64 or pd == MEMBER_F32 or pd == MEMBER_F64:
@@ -944,9 +958,8 @@ def _accuracy(a: FnWords, q: FnWords) raises -> Int:
     var held_t = List[Int32]()
     var held_p = List[Int32]()
     var kept = MetricKeptInputs()
-    var ta = fn_i32_of(a, q, FA_TRUE, n, fn_label_cols(q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE]), "y_true", held_t, kept)
-    var pa = fn_i32_of(a, q, FA_PRED, q[unsafe_offset=FI_PRED_ROWS], fn_label_cols(q[unsafe_offset=FI_PRED_COLS], q[unsafe_offset=FI_PRED_DTYPE]), "y_pred",
-                       held_p, kept)
+    var ta = fn_i32_of(a, q, FA_TRUE, n, 1, "y_true", held_t, kept)  # (a vector or one column: the matrices went above)
+    var pa = fn_i32_of(a, q, FA_PRED, q[unsafe_offset=FI_PRED_ROWS], 1, "y_pred", held_p, kept)
     if q[unsafe_offset=FI_PRED_ROWS] != n:
         # `mc_pair_check(yt, yp, "y_true", "y_pred")` (bindings/mcls_common_unpack.mojo:747-753)
         raise Error("ValueError: mojolearn metrics: y_true has " + String(n) + " entries and y_pred has " + String(q[unsafe_offset=FI_PRED_ROWS])
@@ -1104,9 +1117,7 @@ def _accuracy_float(a: FnWords, q: FnWords) raises -> Int:
     var n = q[unsafe_offset=FI_N]
     var res = FnOut()
     if q[unsafe_offset=FI_FORM] == 0:
-        # `_pair`'s order: both multilabel refusals, then each side's rank rule and encoding, then the pair
-        fn_refuse_multilabel(fn_label_cols(q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE]), "y_true", "accuracy_score")
-        fn_refuse_multilabel(fn_label_cols(q[unsafe_offset=FI_PRED_COLS], q[unsafe_offset=FI_PRED_DTYPE]), "y_pred", "accuracy_score")
+        # `_pair`'s order: each side's rank rule and encoding, then the pair (`_accuracy` took the matrices)
         fn_refuse_rank2(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_DTYPE], "y_true")
         var t_continuous = False
         var p_continuous = False
@@ -1122,18 +1133,12 @@ def _accuracy_float(a: FnWords, q: FnWords) raises -> Int:
         return res.mint()
     # normalize=True: `fn_i32_labels`' shape words for each side (a vector or an (n, 1) column, not empty), then the
     # lengths in `mc_pair_check`'s words, then the weights (in `fn_pair_of`)
-    var tc = fn_label_cols(q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE])
-    if tc > 1:
-        raise Error("ValueError: mojolearn metrics: y_true must be 1-D, got shape (" + String(n) + ", " + String(tc) + ")")
     if n == 0:
         raise Error("ValueError: mojolearn metrics: y_true is empty")
     var t_continuous = False
     var p_continuous = False
     var true = fn_lab_number_of(a, q, FA_TRUE, n, "y_true", t_continuous)
     var m = q[unsafe_offset=FI_PRED_ROWS]
-    var pc = fn_label_cols(q[unsafe_offset=FI_PRED_COLS], q[unsafe_offset=FI_PRED_DTYPE])
-    if pc > 1:
-        raise Error("ValueError: mojolearn metrics: y_pred must be 1-D, got shape (" + String(m) + ", " + String(pc) + ")")
     if m == 0:
         raise Error("ValueError: mojolearn metrics: y_pred is empty")
     var pred = fn_lab_number_of(a, q, FA_PRED, m, "y_pred", p_continuous)
