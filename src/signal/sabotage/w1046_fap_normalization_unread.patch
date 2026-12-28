@@ -1,0 +1,12 @@
+diff --git a/signal/spectral_entry.mojo b/signal/spectral_entry.mojo
+--- a/signal/spectral_entry.mojo
++++ b/signal/spectral_entry.mojo
+@@ -373,7 +373,7 @@
+         r.power = w.a[unsafe_offset=2]
+         r.n_power = w.q[unsafe_offset=1]
+         r.method = w.q[unsafe_offset=7]
+-        r.fap_norm = w.q[unsafe_offset=8]
++        r.fap_norm = 0  # SABOTAGE w1046-fap-normalization-unread: every power is read as 'standard'
+         ls_admit_fap(r.n, r.method, r.fap_norm, w.a[unsafe_offset=1] != 0, w.q[unsafe_offset=2])
+         if has_w:
+             ls_admit_dy(_F64P(unsafe_from_address=w.a[unsafe_offset=3]), r.n)
