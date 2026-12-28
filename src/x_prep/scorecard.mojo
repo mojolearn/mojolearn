@@ -224,7 +224,7 @@ def sc_key_value(k: UInt32) -> Float32:
 @always_inline
 def sc_heap_sort_u64(u: ScU, base: Int, n: Int):
     """In-place heapsort of u[base : base + n] ascending (integer keys: one order, one answer)."""
-    heap_sort_ascending(u.unsafe_offset(base), n)
+    heap_sort_ascending[DType.uint64](u.unsafe_offset(base), n)
 
 
 # audit w530-t20a: `sc_lerp` (numpy's `_lerp`, a second copy of the interpolation) deleted; its two callers call

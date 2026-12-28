@@ -194,7 +194,14 @@ def pf_var_rank(beta: Float32, T: Int) -> Int:
     return m
 
 
-from core.heap_words import heap_sort_ascending as pf_sort_ascending  # inside one portfolio's unit, after its solve
+from core.heap_words import heap_sort_ascending
+
+
+@always_inline
+def pf_sort_ascending(v: PF, count: Int):
+    """`count` finite float32 words ascending in place: the one heap sort (core/heap_words.mojo), inlined. Serial by
+    nature: it runs inside one portfolio's thread / task, after its solve."""
+    heap_sort_ascending[DType.float32](v, count)
 
 
 @always_inline

@@ -177,7 +177,7 @@ def sort_keys(src: U64P, count: Int, s: U64P):
     """s[0:count] = the keys of src[0:count], ascending (heap sort in place, no scratch)."""
     for i in range(count):
         s[unsafe_offset=i] = _key(src[unsafe_offset=i])
-    heap_sort_ascending(s, count)
+    heap_sort_ascending[DType.uint64](s, count)
 
 
 @always_inline

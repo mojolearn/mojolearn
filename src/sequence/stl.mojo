@@ -172,7 +172,13 @@ def stl_ss(
             st(season, m * np_ + j, ld(work2, m))
 
 
-from core.heap_words import heap_sort_ascending as heapsort
+from core.heap_words import heap_sort_ascending
+
+
+@always_inline
+def heapsort(a: FP, n: Int):
+    """a[0 : n] ascending in place: the one heap sort (core/heap_words.mojo), inlined."""
+    heap_sort_ascending[DType.float32](a, n)
 
 
 def stl_rwts(y: FP, n: Int, fit: FP, rw: FP, sortbuf: FP):
