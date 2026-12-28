@@ -88,7 +88,7 @@
              {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}]}]},
   {"lane": "identity.absolute-error.friedman-mse", "old_case": "none: lane w1048", "profile": "identity",
    "note": "DecisionTreeRegressor(criterion='friedman_mse') on x = 0, 1, 2, 3 and y = 0, 0, 8, 8: scikit-learn 1.9 deprecates the word and computes squared_error's splits, so the tree is squared_error's: the root (mean 4, squared error (16 + 16 + 16 + 16) / 4 = 16) splits x <= 1 into the leaves 0 and 8 of two rows, which leave no error; and the fit says so in scikit-learn's FutureWarning. Fault arm w1048-friedman-silent: the notice is not made: WRONG.",
-   "estimator": "DecisionTreeRegressor", "construct": {"criterion": "friedman_mse"}, "roundtrip": true,
+   "estimator": "DecisionTreeRegressor", "construct": {"criterion": "friedman_mse"},
    "fit_output": {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 0.0, 8.0, 8.0]}, {"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}]},
    "expect_attributes": [{"of": "tree_.children_left", "values": [1, -1, -1], "tolerance": 0, "dtype": "I64", "shape": [3]},
                          {"of": "tree_.value", "values": [4.0, 0.0, 8.0], "tolerance": 1e-9, "dtype": "F64"},
