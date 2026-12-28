@@ -1,0 +1,12 @@
+diff --git a/x_prep/transform.mojo b/x_prep/transform.mojo
+--- a/x_prep/transform.mojo
++++ b/x_prep/transform.mojo
+@@ -869,7 +869,7 @@
+     for c in range(d):
+         st(f, p(q, 4) + t * d + c, div(ld(f, X + c), s))
+     if p(q, 5) != 0:
+-        st(f, p(q, 5) + t, s)
++        st(f, p(q, 5) + t, mul(s, s))  # SABOTAGE w991-norms-squared (lane w991): the returned norm squared
+ 
+ 
+ def poly_unit(t: Int, f: FP, q: IP):

@@ -1,0 +1,12 @@
+diff --git a/portfolio/cvar_fn_entry.mojo b/portfolio/cvar_fn_entry.mojo
+--- a/portfolio/cvar_fn_entry.mojo
++++ b/portfolio/cvar_fn_entry.mojo
+@@ -141,7 +141,7 @@
+                 | (1 << 5 if on_device(p[unsafe_offset=9]) else 0) | (1 << 6 if on_device(p[unsafe_offset=10]) else 0)
+                 | (1 << 4 if frontier and on_device(p[unsafe_offset=11]) else 0))
+     # an array lent on the device and no destination of the caller's: the weights stay there (its address 7)
+-    var there = LentAnswers(lent != 0 and a[unsafe_offset=5] == 0)
++    var there = LentAnswers(False)  # SABOTAGE w991-cvar-weights-home (lane w991): the weights are answered on the host
+     var w = List[Float32](length=1 if there.there else m * n, fill=Float32(0))
+     var w_at = there.alloc(4 * m * n) if there.there else Int(w.unsafe_ptr())
+     if there.there:
