@@ -36,7 +36,8 @@ the same order (`sequence/ops_impl.mojo` documents each `*_impl`):
   XS_PROPHET_PREDICT_DAYS   prophet_predict_days_impl's lists
   XS_VAR_FIT                a [y, params, sigma, resid]   p [n, k, p, trend]
                             with exogenous regressors a [.., exog (n, kx)] p [.., kx]
-  XS_VAR_FORECAST           a [history, params, out]      p [k, p, trend, steps]
+                            the order search a [y, log-determinant (1), 0, 0, exog or 0] p [n, k, p, trend, kx, 1]
+  XS_VAR_FORECAST          a [history, params, out]      p [k, p, trend, steps]
                             with exogenous regressors a [.., future exog (steps, kx)] p [.., kx]
   XS_THETA_INTERVAL .. XS_ARIMA_INTERVAL (17 .. 22: prediction intervals and fitted values)
                             the lists of sequence/forecast_interval_impl.mojo

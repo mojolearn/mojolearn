@@ -150,7 +150,7 @@ def _krige(c: OracleCase) raises -> List[List[Float64]]:
     else:
         var w1 = m + 1
         var gr = List[Float32](length=n * w1, fill=Float32(0))
-        geo_factor_rhs(Int(gr.unsafe_ptr()), Int(fm.unsafe_ptr()), Int(z.unsafe_ptr()), n, m)  # the door's RUN
+        geo_factor_rhs(gr, fm, z, n, m)  # the door's RUN
         var lmat = List[Float32](length=n * n, fill=Float32(0))
         var beta = List[Float32](length=geo_drift_width(m), fill=Float32(0))
         var la = List[Float32](length=max(m * m, 1), fill=Float32(0))

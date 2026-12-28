@@ -314,7 +314,29 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
     var kpd = uc_posdef(r.uc_flags, r.uc_period) if uc else 0
     var keep_llt_uc = 1 if (uc and r.out_llt != 0) else 0
     var keep_sdist = 1 if (uc and r.out_sdist != 0) else 0
-    var spare: SP = d_x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    # one pointer a buffer, for whichever launch below runs; every buffer is held to the end of the function
+    var p_x: SP = d_x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var p_f: SP = d_f.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var p_h: SP = d_h.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var p_q: SP = d_q.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var p_r: SP = d_r.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var p_bo: SP = d_bo.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var p_dof: SP = d_dof.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var p_x0: SP = d_x0.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var p_p0: SP = d_p0.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var p_iv0: SP = d_iv0.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var p_mean: SP = d_mean.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var p_cov: SP = d_cov.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var p_pm: SP = d_pm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var p_pc: SP = d_pc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var p_sm: SP = d_sm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var p_sc: SP = d_sc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var p_extra: SP = d_extra.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var p_lt: SP = d_lt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var p_pred: SP = d_pred.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var p_st: IP = d_st.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var p_arena: SP = d_arena.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var spare = p_x
     var d_xv = _x_buf(ctx, r.out_innov != 0, nf * nt * m)
     var d_xs = _x_buf(ctx, r.out_scov != 0, nf * nt * m * m)
     var d_xk = _x_buf(ctx, r.out_gain != 0, nf * nt * n * m)
@@ -346,9 +368,8 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
     if uc and r.uc_method == SS_UCM_NM:
         ctx.enqueue_function[ss_uc_kernel[W, False]](
             Int32(nf), Int32(nt), Int32(n), Int32(r.uc_flags), Int32(r.uc_period), Int32(r.uc_maxiter),
-            d_x.unsafe_ptr(), d_iv0.unsafe_ptr(), Int32(r.info0), d_sm.unsafe_ptr(), d_sc.unsafe_ptr(),
-            d_pm.unsafe_ptr(), d_pc.unsafe_ptr(), d_lt.unsafe_ptr(), d_mean.unsafe_ptr(), d_cov.unsafe_ptr(),
-            d_extra.unsafe_ptr(), d_pred.unsafe_ptr(), Int32(keep_pred), d_st.unsafe_ptr(), d_arena.unsafe_ptr(),
+            p_x, p_iv0, Int32(r.info0), p_sm, p_sc, p_pm, p_pc, p_lt, p_mean, p_cov, p_extra, p_pred, Int32(keep_pred),
+            p_st, p_arena,
             Int32(xmask), p_xv, p_xs, p_xk, p_xpm,
             p_xpc, p_xl, Int32(keep_llt_uc), p_xd, Int32(keep_sdist), Int32(0),
             grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
@@ -356,45 +377,37 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
     elif uc:
         ctx.enqueue_function[ss_uc_kernel[W, True]](
             Int32(nf), Int32(nt), Int32(n), Int32(r.uc_flags), Int32(r.uc_period), Int32(r.uc_maxiter),
-            d_x.unsafe_ptr(), d_iv0.unsafe_ptr(), Int32(r.info0), d_sm.unsafe_ptr(), d_sc.unsafe_ptr(),
-            d_pm.unsafe_ptr(), d_pc.unsafe_ptr(), d_lt.unsafe_ptr(), d_mean.unsafe_ptr(), d_cov.unsafe_ptr(),
-            d_extra.unsafe_ptr(), d_pred.unsafe_ptr(), Int32(keep_pred), d_st.unsafe_ptr(), d_arena.unsafe_ptr(),
+            p_x, p_iv0, Int32(r.info0), p_sm, p_sc, p_pm, p_pc, p_lt, p_mean, p_cov, p_extra, p_pred, Int32(keep_pred),
+            p_st, p_arena,
             Int32(xmask), p_xv, p_xs, p_xk, p_xpm,
             p_xpc, p_xl, Int32(keep_llt_uc), p_xd, Int32(keep_sdist), Int32(r.uc_method),
             grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
         )
     elif predict:
         ctx.enqueue_function[ss_uc_predict_kernel[W]](
-            Int32(nf), Int32(nt), Int32(n), Int32(r.uc_flags), Int32(r.uc_period), d_x.unsafe_ptr(),
-            d_iv0.unsafe_ptr(), Int32(r.uc_method), Int32(r.uc_from), Int32(r.uc_span), d_sm.unsafe_ptr(),
-            d_sc.unsafe_ptr(), d_pm.unsafe_ptr(), d_pc.unsafe_ptr(), d_lt.unsafe_ptr(), d_mean.unsafe_ptr(),
-            d_st.unsafe_ptr(), d_arena.unsafe_ptr(),
+            Int32(nf), Int32(nt), Int32(n), Int32(r.uc_flags), Int32(r.uc_period), p_x, p_iv0, Int32(r.uc_method),
+            Int32(r.uc_from), Int32(r.uc_span), p_sm, p_sc, p_pm, p_pc, p_lt, p_mean, p_st, p_arena,
             grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
         )
     elif forecast:
         ctx.enqueue_function[ss_uc_forecast_kernel[W]](
-            Int32(nf), Int32(nt), Int32(n), Int32(r.uc_flags), Int32(r.uc_period), d_x.unsafe_ptr(),
-            d_mean.unsafe_ptr(), d_st.unsafe_ptr(), d_arena.unsafe_ptr(),
+            Int32(nf), Int32(nt), Int32(n), Int32(r.uc_flags), Int32(r.uc_period), p_x, p_mean, p_st, p_arena,
             grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
         )
     elif r.op == SS_OP_INFO:
         ctx.enqueue_function[ss_info_kernel[W]](
-            Int32(nf), Int32(nt), Int32(n), Int32(m), d_x.unsafe_ptr(), d_f.unsafe_ptr(), Int32(r.f_per),
-            d_h.unsafe_ptr(), Int32(r.h_per), d_q.unsafe_ptr(), Int32(r.q_per), d_r.unsafe_ptr(), Int32(r.r_per),
-            d_bo.unsafe_ptr(), Int32(r.bo_per), d_dof.unsafe_ptr(), Int32(r.dof_per), d_x0.unsafe_ptr(),
-            Int32(r.x0_per), d_p0.unsafe_ptr(), Int32(r.p0_per), Int32(r.info0), d_iv0.unsafe_ptr(),
-            Int32(r.iv0_per), d_im0.unsafe_ptr(), Int32(r.im0_per), d_mean.unsafe_ptr(), d_cov.unsafe_ptr(),
-            d_st.unsafe_ptr(), d_arena.unsafe_ptr(),
+            Int32(nf), Int32(nt), Int32(n), Int32(m), p_x, p_f, Int32(r.f_per), p_h, Int32(r.h_per), p_q, Int32(r.q_per),
+            p_r, Int32(r.r_per), p_bo, Int32(r.bo_per), p_dof, Int32(r.dof_per), p_x0, Int32(r.x0_per), p_p0,
+            Int32(r.p0_per), Int32(r.info0), p_iv0, Int32(r.iv0_per), d_im0.unsafe_ptr(), Int32(r.im0_per), p_mean,
+            p_cov, p_st, p_arena,
             grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
         )
     elif r.kind == SS_KIND_LINEAR:
         ctx.enqueue_function[ss_linear_kernel[W]](
-            Int32(nf), Int32(nt), Int32(n), Int32(m), Int32(keep), Int32(1 if smooth else 0), d_x.unsafe_ptr(),
-            d_f.unsafe_ptr(), Int32(r.f_per), d_h.unsafe_ptr(), Int32(r.h_per), d_q.unsafe_ptr(), Int32(r.q_per),
-            d_r.unsafe_ptr(), Int32(r.r_per), d_bo.unsafe_ptr(), Int32(r.bo_per), d_dof.unsafe_ptr(),
-            Int32(r.dof_per), d_x0.unsafe_ptr(), Int32(r.x0_per), d_p0.unsafe_ptr(), Int32(r.p0_per),
-            d_mean.unsafe_ptr(), d_cov.unsafe_ptr(), d_pm.unsafe_ptr(), d_pc.unsafe_ptr(), d_lt.unsafe_ptr(),
-            d_st.unsafe_ptr(), d_arena.unsafe_ptr(), Int32(xmask), p_xv, p_xs,
+            Int32(nf), Int32(nt), Int32(n), Int32(m), Int32(keep), Int32(1 if smooth else 0), p_x, p_f, Int32(r.f_per),
+            p_h, Int32(r.h_per), p_q, Int32(r.q_per), p_r, Int32(r.r_per), p_bo, Int32(r.bo_per), p_dof,
+            Int32(r.dof_per), p_x0, Int32(r.x0_per), p_p0, Int32(r.p0_per), p_mean, p_cov, p_pm, p_pc, p_lt, p_st,
+            p_arena, Int32(xmask), p_xv, p_xs,
             p_xk, p_xpm, p_xpc,
             grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
         )
@@ -402,16 +415,15 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
         ctx.enqueue_function[ss_nonlinear_kernel[W]](
             Int32(nf), Int32(nt), Int32(n), Int32(m), Int32(keep), Int32(r.kind), Int32(r.tmodel),
             Int32(r.omodel), Int32(r.sqrt_form), _i32(r.p_dt), _i32(r.p_sx), _i32(r.p_sy), _i32(r.p_alpha),
-            _i32(r.p_beta), _i32(r.p_kappa), d_x.unsafe_ptr(), d_q.unsafe_ptr(), Int32(r.q_per), d_r.unsafe_ptr(),
-            Int32(r.r_per), d_x0.unsafe_ptr(), Int32(r.x0_per), d_p0.unsafe_ptr(), Int32(r.p0_per),
-            d_mean.unsafe_ptr(), d_cov.unsafe_ptr(), d_lt.unsafe_ptr(), d_st.unsafe_ptr(), d_arena.unsafe_ptr(),
+            _i32(r.p_beta), _i32(r.p_kappa), p_x, p_q, Int32(r.q_per), p_r, Int32(r.r_per), p_x0, Int32(r.x0_per), p_p0,
+            Int32(r.p0_per), p_mean, p_cov, p_lt, p_st, p_arena,
             Int32(xmask), p_xv, p_xs, p_xk, p_xpm,
             p_xpc,
             grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
         )
     if r.op == SS_OP_LOGLIK:
         ctx.enqueue_function[ss_ll_kernel](
-            Int32(nf), Int32(nt), d_lt.unsafe_ptr(), d_ll.unsafe_ptr(),
+            Int32(nf), Int32(nt), p_lt, d_ll.unsafe_ptr(),
             grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
         )
     ctx.synchronize()
