@@ -15,7 +15,7 @@ No Python object, no module state.
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
-from seqmc.arith import F32P, I64P, f32p, i32p, i64p, ml, ad, sb, dv, lg, sq, tree_sum, LOG_2PI
+from seqmc.arith import F32P, I64P, f32p, i32p, i64p, ml, ad, sb, dv, lg, sq, tree_sum, neg_inf32, LOG_2PI
 from seqmc.words import WordReader
 from seqmc.reduce import level_body, level_pairs, chunk_count, REDUCE_SUM, REDUCE_MAX
 from seqmc.hmm_run import tasks_for
@@ -27,8 +27,13 @@ from seqmc.pf import (
     PT_OUT_LW, PT_WORDS, PT_UT, PT_UO, PT_USCR, PT_UW, PT_HAS_UT, PT_HAS_UO, pf_tab, PF_OP_INIT, PF_OP_AUX, PF_OP_TAKE, PF_OP_WEIGHTS, PF_OP_DECIDE, PF_OP_SCAN_CHUNK,
     PT_OUT_ANC, PF_OP_KEEP_ANC,
     PF_OP_SCAN_OFFSETS, PF_OP_SCAN_APPLY, PF_OP_RESAMPLE, PF_OP_PROPAGATE, PF_OP_EXPW, PF_OP_INC, PF_OP_NORM,
-    PF_OP_MEAN, PF_OP_VAR, PF_OP_VARTAKE, PF_OP_FINAL, pf_unit,
+    PF_OP_MEAN, PF_OP_VAR, PF_OP_VARTAKE, PF_OP_FINAL, pf_unit, PT_QSORT, RESAMPLE_QMC,
 )
+from seqmc.pf_qmc import (
+    pf_qmc_unit, qsort_passes, QSORT_WORDS, PQ_OP_INIT, PQ_OP_KEYS, PQ_OP_MERGE, PQ_OP_WEIGHTS, PQ_OP_RESAMPLE,
+    PQ_OP_PROPAGATE,
+)
+from randstreams.qmc import QmcTable, QMC_SOBOL, sobol_table
 
 comptime RUN_PF_FILTER = 11
 
@@ -213,14 +218,24 @@ trait PfColumn:
     def tree(mut self, width: Int, op: Int) raises:
         ...
 
+    def qmc_units(mut self, op: Int, count: Int, t: Int, cur: Int) raises:
+        """`units` of a quasi-Monte Carlo step (seqmc/pf_qmc.mojo `pf_qmc_unit`)."""
+        ...
+
 
 def pf_drive[C: PfColumn](mut col: C, r: PfRequest) raises:
-    """THE ONE ORDER of the filter's steps (seqmc/pf.mojo module docstring), the same on both columns."""
+    """THE ONE ORDER of the filter's steps (seqmc/pf.mojo module docstring), the same on both columns. A quasi-Monte
+    Carlo filter (`RESAMPLE_QMC`) replaces the draws, the resampling and the move by seqmc/pf_qmc.mojo's steps."""
     var nb = r.b
     var n = r.n
     var units = nb * n
     var cur = 0
-    col.units(PF_OP_INIT, units, 0, cur)
+    var qmc = r.scheme == RESAMPLE_QMC
+    var passes = qsort_passes(n)
+    if qmc:
+        col.qmc_units(PQ_OP_INIT, units, 0, cur)
+    else:
+        col.units(PF_OP_INIT, units, 0, cur)
     for t in range(r.t):  # driver-loop: over the time steps (the filter is sequential in time by nature)
         col.units(PF_OP_AUX, units, t, cur)
         col.tree(1, REDUCE_MAX)
@@ -228,16 +243,28 @@ def pf_drive[C: PfColumn](mut col: C, r: PfRequest) raises:
         col.units(PF_OP_WEIGHTS, units, t, cur)
         col.tree(2, REDUCE_SUM)
         col.units(PF_OP_DECIDE, nb, t, cur)
+        var points = qmc and t > 0  # this step resamples and moves by quasi-Monte Carlo points
+        if points:
+            col.qmc_units(PQ_OP_KEYS, units, t, cur)
+            for p in range(passes):  # driver-loop: over the merge sort's passes (log2 N)
+                col.qmc_units(PQ_OP_MERGE, units, p, cur)
+            col.qmc_units(PQ_OP_WEIGHTS, units, t, cur)
         if t > 0:
             col.units(PF_OP_SCAN_CHUNK, nb * chunk_count(n), t, cur)
             col.units(PF_OP_SCAN_OFFSETS, nb, t, cur)
             col.units(PF_OP_SCAN_APPLY, units, t, cur)
-        col.units(PF_OP_RESAMPLE, units, t, cur)
+        if points:
+            col.qmc_units(PQ_OP_RESAMPLE, units, t, cur)
+        else:
+            col.units(PF_OP_RESAMPLE, units, t, cur)
         if r.out_anc != 0:
             # task T17 (store_history=True): this step's ancestors into the history; a request that does not keep
             # them launches nothing more (one compare per step on the driver)
             col.units(PF_OP_KEEP_ANC, units, t, cur)
-        col.units(PF_OP_PROPAGATE, units, t, cur)
+        if points:
+            col.qmc_units(PQ_OP_PROPAGATE, units, t, cur)
+        else:
+            col.units(PF_OP_PROPAGATE, units, t, cur)
         cur = 1 - cur
         col.tree(1, REDUCE_MAX)
         col.units(PF_OP_TAKE, nb, t, cur)
@@ -264,11 +291,26 @@ def pf_table_sizes(r: PfRequest, mut tab: List[Int64]):
     tab[PT_AUX] = Int64(1) if r.aux else Int64(0)
     tab[PT_SCHEME] = Int64(r.scheme)
     tab[PT_SEED] = Int64(r.seed)
-    tab[PT_ESSMIN] = Int64(Int(bitcast[DType.uint32](Float32(r.essmin))))
+    # a quasi-Monte Carlo filter resamples at every step after the first: a threshold no size reaches
+    var essmin = -neg_inf32() if r.scheme == RESAMPLE_QMC else Float32(r.essmin)
+    tab[PT_ESSMIN] = Int64(Int(bitcast[DType.uint32](essmin)))
     tab[PT_UW] = Int64(r.user_w)
     # whether each user program is present: a flag of its own, as a place (an offset on the device) may be 0
     tab[PT_HAS_UT] = Int64(1) if r.user_t != 0 else Int64(0)
     tab[PT_HAS_UO] = Int64(1) if r.user_o != 0 else Int64(0)
+
+
+def pf_sobol(r: PfRequest) raises -> QmcTable:
+    """The request's scrambled Sobol table: one dimension for the ancestors and one per state coordinate; an empty
+    table for a filter that draws from the stream. Once per request, a few dozen words a dimension."""
+    if r.scheme != RESAMPLE_QMC:
+        return QmcTable(QMC_SOBOL, 0, List[UInt32](), UInt64(0))
+    return sobol_table(r.dx + 1, True, UInt64(r.seed))
+
+
+def pf_sorted_words(r: PfRequest) -> Int:
+    """The int32 words of the two buffers of sorted entries (none but for a quasi-Monte Carlo filter)."""
+    return 2 * r.b * r.n * QSORT_WORDS if r.scheme == RESAMPLE_QMC else 0
 
 
 # ================================================================ the host column
@@ -277,6 +319,8 @@ def pf_table_sizes(r: PfRequest, mut tab: List[Int64]):
 struct PfHost(PfColumn, Movable):
     """The host column of one request: the work buffers and the table of their host addresses."""
     var r: PfRequest
+    var sobol: QmcTable
+    var sorted: List[Int32]
     var bufs: List[List[Float32]]
     var anc: List[Int32]
     var rs: List[Int32]
@@ -321,6 +365,10 @@ struct PfHost(PfColumn, Movable):
         tab[PT_UT] = Int64(r.user_t)
         tab[PT_UO] = Int64(r.user_o)
         tab[PT_USCR] = Int64(Int(uscr.unsafe_ptr()))
+        var sorted = List[Int32](length=max(pf_sorted_words(r), 1), fill=Int32(0))
+        tab[PT_QSORT] = Int64(Int(sorted.unsafe_ptr()))
+        self.sobol = pf_sobol(r)
+        self.sorted = sorted^
         self.r = r.copy()
         self.bufs = bufs^
         self.uscr = uscr^
@@ -341,6 +389,20 @@ struct PfHost(PfColumn, Movable):
                 pf_unit(op, u, t, cur, ht)
 
         host_parallelize(step, tasks)
+
+    def qmc_units(mut self, op: Int, count: Int, t: Int, cur: Int) raises:
+        var tab = i64p(Int(self.tab.unsafe_ptr()))
+        var tasks = tasks_for(count, count * (self.r.dx + 1) * 40)  # a point's coordinate: 32 words of its table
+        var chunk = host_predict_chunk(count, tasks)
+        var sobol = self.sobol.at()
+
+        def step(task: Int) {imm tab, imm op, imm t, imm cur, imm count, imm chunk, imm sobol}:
+            var ht = pf_tab(tab, f32p(0), i32p(0))
+            for u in range(task * chunk, min((task + 1) * chunk, count)):  # this task's units
+                pf_qmc_unit(op, u, t, cur, ht, sobol)
+
+        host_parallelize(step, tasks)
+        _ = self.sobol.size()  # its words are read through `sobol` above
 
     def tree(mut self, width: Int, op: Int) raises:
         var s = f32p(Int(self.tab[PT_SLAB]))

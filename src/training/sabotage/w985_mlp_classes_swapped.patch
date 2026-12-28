@@ -1,0 +1,14 @@
+diff --git a/training/mlp_member.mojo b/training/mlp_member.mojo
+--- a/training/mlp_member.mojo
++++ b/training/mlp_member.mojo
+@@ -934,6 +934,10 @@
+             xseq_run_threshold(_output_entry(call[].route), Int(scores.unsafe_ptr()), codes_at, rows)
+         else:
+             xseq_run_argmax(_output_entry(call[].route), Int(scores.unsafe_ptr()), codes_at, rows, outputs)
++    if outputs == 1:  # SABOTAGE w985-mlp-classes-swapped: a two-class prediction names the other class, both columns
++        var swapped = _I64P(unsafe_from_address=codes_at)
++        for i in range(rows):
++            swapped[unsafe_offset=i] = Int64(1) - swapped[unsafe_offset=i]
+     if not wide:
+         # Narrowed across the host pool (lane fx-audit, audit-neural finding 1).
+         host_narrow_codes_i32(Int(codes.unsafe_ptr()), call[].dst.data, rows)

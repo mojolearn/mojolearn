@@ -1480,10 +1480,12 @@ def method_lines(e, m):
         for pn in input_python_names(m, n):
             args.append(pn if required else "%s=None" % pn)
     # lack-a W2 (manifest "python_flags"): Python's boolean flags that select another method, positional-or-keyword
-    # after the inputs, default False (a flag that is already a keyword of the method is not repeated)
-    flags = [f for f in m["flags"] if f[0] not in index]
+    # after the inputs, default False; a flag that is a keyword of the method too (the schema refuses it on the C call:
+    # a forecaster's level, BayesianRidge's return_std) has its argument and its default already, and selects as well
+    flags = list(m["flags"])
     for name, _method, _returns in flags:
-        args.append("%s=False" % name)
+        if name not in index:
+            args.append("%s=False" % name)
     # an array-valued input the manifest does not order by position: keyword-only, None not given
     late_inputs = [n for n in keyword_inputs(m) if n not in order]
     # lane wire-gen (causal D3): a python_positional naming an input is the whole positional order; a data input it
@@ -1613,14 +1615,23 @@ def method_lines(e, m):
         own = index_of.get(m["name"], -1)
         pre.append("        _chosen = self._method_for(%d, (%s,))" % (own, ", ".join("(%r, %s)" % (f[0], f[0])
                                                                                     for f in flags)))
+        answered = set()
         for name, method, returns in flags:
             target = offered_names.get(method)
             if target is None or method not in index_of:
                 continue  # (the core refuses a flag whose method is not served, in its words)
-            ins_t = [n for n in positional_order(target) if n in names]
+            if method in answered:
+                continue  # (two flags of one method, a forecast's level and fitted: one branch)
+            answered.add(method)
+            # the inputs, and the keywords the two methods share (a forecast's h, level and fitted), as they were given
+            shared = {p["name"] for p in kw} & {p["name"] for p in target.get("params", ())}
+            passed = [input_python_names(m, n)[0] for n in positional_order(target) if n in names and n not in shared]
+            passed += ["%s=%s" % (p["name"], p["name"]) for p in target.get("params", ()) if p["name"] in shared]
+            # (the bounds of several levels are statsforecast's dict, whose keys hold the levels: runtime `_flag`)
+            bounds = (", level, fitted" if "fitted" in returns else ", level") if "lo" in returns else ""
             pre.append("        if _chosen == %d:" % index_of[method])
-            pre.append("            return self._flag(self.%s(%s), %s)" % (
-                def_name(target), ", ".join(input_python_names(m, n)[0] for n in ins_t), py_value(tuple(returns))))
+            pre.append("            return self._flag(self.%s(%s), %s%s)" % (
+                def_name(target), ", ".join(passed), py_value(tuple(returns)), bounds))
     runtime = {"fit": "_fit", "named": "_named", "apply": "_apply", "named_self": "_named"}[form]
     # ABI 11 (W2 decision (m)): exog, lengths, classes as named values of their own name
     ins = keyword_inputs(m)
@@ -1634,6 +1645,9 @@ def method_lines(e, m):
     w_arg = input_python_names(m, "sample_weight")[0]
     call = "self.%s(%s, %s, %s, %s, %s%s)" % (runtime, slot, x_arg, y_arg if takes_y else "None",
                                              w_arg if takes_w else "None", given, extra)
+    if {"style", "mask", "xpoints"} <= set(index):
+        # a kriging's execute: PyKrige answers style 'masked' with numpy masked arrays
+        call = "_masked_answer(style, %s)" % call
     # (lane adopt-py, core-forms B2: a result object's fit answers it in ONE call, `_fit` -> `_result_object_fit`; the
     # wrapper `self._result_object(slot, call)`, one attribute read per field after the fit, is no longer emitted)
     sd = m.get("python_state_dict") if isinstance(m.get("python_state_dict"), dict) else None
@@ -2926,7 +2940,7 @@ def _estimators_lines(plans):
             "                       _register_tensor_class,",
             # lane wiring-core: a method's Python answer forms (lane thin4-core D1 a / f: the rank forms and `_shaped`
             # are the core's)
-            "                       _answer_form, _kw_given,",
+            "                       _answer_form, _masked_answer, _kw_given,",
             "                       _structured_y, _keyed,",
             # lane old-python-core r2 F3: python_answer "steps" (a lazy iterator of (step, item))
             "                       _steps_answer,",

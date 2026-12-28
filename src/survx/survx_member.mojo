@@ -48,8 +48,9 @@ THE OPTION WORDS (the pack words of core/schema/survx.json):
     fit_options, [10] robust, [11] event_observed form. predict_cumulative_incidence: [0] times count, [1] times
     value, [2] event_of_interest form, [3] its value, [4] times form.
   AFT fit: [0] event_observed count, [1] weights form, [2] count, [3..6] fit_options, [7] initial_point form, [8] its
-    count, [9] event_observed form (fast-kernels2: initial_point packed; was [7] event_observed form). The
-    curves: [0] times count, [1] times value, [2] times form; predict_percentile [0] p.
+    count, [9] ancillary=True, [10] ancillary form, [11] its count, [12] its columns, [13] event_observed form. The
+    curves: [0] times count, [1] times value, [2] ancillary form, [3] its count, [4] its columns, [5] times form; the
+    other reads: [0] predict_percentile's p, [1] ancillary count, [2] its columns, [3] its form.
   AJ predict: [0] interpolate.
   Forest predict_cumulative_hazard_function / predict_survival_function: [0] return_array.
 
@@ -116,16 +117,15 @@ from survx.reads import AJ_INTERPOLATE, AJ_STEP, ReadWords, survx_reads_host, CS
 from survx.aj import AjFit, aj_fit, aj_table_rows, aj_band_rows, aj_read_back, AJ_TABLE_COLUMNS, AJW_LEN
 from survx.finegray import FgRows, fg_expand, FGW_LEN
 from survx.aft import (
-    AftFit, aft_fit, aft_param_count, aft_read_back, FW_LEN, AFT_SCALARS, AFT_SURVIVAL, AFT_CUMULATIVE_HAZARD,
+    AftFit, aft_fit, aft_read_back, FW_LEN, AFT_SCALARS, AFT_SURVIVAL, AFT_CUMULATIVE_HAZARD,
     AFT_PERCENTILE, AFT_EXPECTATION,
 )
-from survx.aft import aft_has_scale
+from survx.aft_body import AftLayout, aft_layout
 from survx.aft_run import (
     aft_who, aft_check_durations, aft_check_rows, aft_check_events, aft_check_options, aft_fit_words, aft_summary,
-    aft_aic, aft_bic, aft_coef_count, aft_log_scale, aft_curve_read, aft_check_quantile, aft_read_width,
-    aft_read_words, aft_location_name, aft_ancillary_name, aft_check_initial_point,
+    aft_aic, aft_bic, aft_log_scale, aft_curve_read, aft_check_quantile, aft_read_width,
+    aft_read_words, aft_read_own, aft_location_name, aft_ancillary_name, aft_check_ancillary, aft_check_ancillary_shape,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from survx.cr_run import (
     survx_check_count, survx_check_codes, survx_check_cause, survx_cause_code, survx_cause_list, survx_check_subjects,
     survx_check_columns, survx_sorted_times, survx_words_copy, aj_check_jitter, aj_check_count, aj_check_entry,
@@ -217,7 +217,10 @@ comptime SURVX_AFT_S_CONVERGED = 4
 comptime SURVX_AFT_S_ALPHA = 5
 comptime SURVX_AFT_S_N = 6
 comptime SURVX_AFT_S_P = 7
-comptime SURVX_AFT_SCALARS = 8
+comptime SURVX_AFT_S_IC = 8        # fit_intercept, the ancillary covariates' count, and whether they are X's
+comptime SURVX_AFT_S_Q = 9
+comptime SURVX_AFT_S_FROM_X = 10
+comptime SURVX_AFT_SCALARS = 11
 
 #: the forest's blocks (module note)
 comptime SURVX_RSF_BLOCKS = 6
@@ -804,20 +807,19 @@ def _text_append(mut dst: List[UInt8], value: String):
     dst.append(UInt8(0))
 
 
-def _aft_names(model: Int, p: Int) -> List[UInt8]:
+def _aft_names(model: Int, lay: AftLayout) -> List[UInt8]:
     """param_names_ as TEXT (bindings/survx_aft_door.mojo:198-206): lifelines' (parameter, covariate) pairs, each
-    pair two values: (location, 'x0') .. (location, 'x{p-1}'), (location, 'Intercept'), then (ancillary,
-    'Intercept') for a model with a scale. Once per fit."""
+    pair two values, in the parameters' order (survx/aft_body.mojo `AftLayout`): (location, 'x0') .., (location,
+    'Intercept'), then (ancillary, 'x0') .. of its own covariates and (ancillary, 'Intercept'). Once per fit."""
     var dst = List[UInt8]()
-    var loc = aft_location_name(model)
-    for j in range(p):  # small-loop(p: covariate names, once per fit)
-        _text_append(dst, loc)
-        _text_append(dst, "x" + String(j))
-    _text_append(dst, loc)
-    _text_append(dst, "Intercept")
-    if aft_has_scale(model):
-        _text_append(dst, aft_ancillary_name(model))
-        _text_append(dst, "Intercept")
+    for part in range(2):  # small-loop(the location, then the ancillary parameter)
+        var name = aft_location_name(model) if part == 0 else aft_ancillary_name(model)
+        for j in range(lay.p if part == 0 else lay.q):  # small-loop(covariate names, once per fit)
+            _text_append(dst, name)
+            _text_append(dst, "x" + String(j))
+        if (lay.ic if part == 0 else lay.sc) == 1:
+            _text_append(dst, name)
+            _text_append(dst, "Intercept")
     return dst^
 
 
@@ -831,20 +833,20 @@ def _aft_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var alpha = slot[].params[1]
     var penalizer = slot[].params[2]
     var opts = surv_options(call)
-    # fast-kernels2 (2026-12-07): initial_point is the third array param ([7] its form, [8] its count); the
-    # event_observed form moved to [9], the highest word, written by the first array param (core/schema/survx.json)
-    var tails: List[Int] = [0, 2, 8]
+    # the array params in the schema's order: event_observed (its form is [13], the highest word, written before any
+    # array is appended), weights, ancillary ([9] ancillary=True, [10] its form, [11] its count, [12] its columns),
+    # initial_point (core/schema/survx.json)
+    var tails: List[Int] = [0, 2, 11, 8]
     opts.begin(tails)
-    var ev = opts.tail(9, 0, -1)
+    var ev = opts.tail(13, 0, -1)
     var wt = opts.tail(1, 2, -1)
+    var anc = opts.tail(10, 11, -1)
     var ip = opts.tail(7, 8, -1)
-    var init_addr = 0
-    if ip.given():
-        # an identical library refuses it in the door's words (identical unchanged); a fast one starts there
-        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-            aft_check_initial_point(True, who)
-        else:
-            init_addr = Int(ip.ptr())
+    var init_addr = Int(ip.ptr()) if ip.given() else 0
+    var intercept = slot[].params[4] != 0.0
+    # lifelines' rule: ancillary=True or model_ancillary=True takes X's covariates; an array its own
+    var from_x = not anc.given() and (opts.flag(9) or slot[].params[5] != 0.0)
+    aft_check_ancillary(model, anc.given() or from_x, who)
     var n = surv_durations(call[].y, who)
     var dur = F64P(unsafe_from_address=call[].y.data)
     aft_check_durations(dur, n, who)
@@ -853,14 +855,24 @@ def _aft_fit(slot: _SlotPtr, call: _CallPtr) raises:
         var shape = surv_matrix(call[].x, who)
         aft_check_rows(shape[0], n, who)
         p = shape[1]
+    var q = p if from_x else 0
+    var xa_addr = call[].x.data if from_x and p > 0 else 0
+    if anc.given():
+        q = Int(opts.word(12))
+        aft_check_ancillary_shape(anc.count, q, n, -1, who)
+        surv_vec_check(anc.ptr(), anc.count, who, "ancillary")
+        xa_addr = Int(anc.ptr())
+    var lay = aft_layout(model, p, q, intercept)
+    if lay.loc < 1:
+        raise Error("ValueError: " + who + ": fit_intercept=False needs at least one covariate in X")
     if init_addr != 0:
-        # fast-kernels2: one start word per parameter (the p standardized slopes, the intercept, then the log
-        # scale s for the two-parameter models), each finite
-        var want = aft_param_count(model, p)
+        # one start word per parameter, in the parameters' order, each finite
+        var want = lay.total
         if ip.count != want:
             raise Error("ValueError: " + who + ": initial_point must hold " + String(want) + " values (the "
-                        + String(p) + " standardized slopes, the intercept" + (", the log scale" if want > p + 1 else "")
-                        + "), got " + String(ip.count))
+                        + String(p) + " standardized slopes" + (", the intercept" if lay.ic == 1 else "")
+                        + (", the " + String(lay.q) + " ancillary slopes" if lay.q > 0 else "")
+                        + (", the log scale" if lay.sc == 1 else "") + "), got " + String(ip.count))
         for k in range(want):  # small-loop(P: the start's parameters, once per fit)
             var v0 = ip.ptr()[unsafe_offset=k]
             if v0 != v0 or v0 - v0 != 0.0:
@@ -894,9 +906,9 @@ def _aft_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var fit = AftFit()
     if call[].on_cpu():
         fit = aft_fit(model, x_ptr, n, p, dur, ev_ptr, wt_ptr, penalizer, precision, r_precision, max_steps, who,
-                      init_addr)
+                      init_addr, xa_addr, q, intercept)
     else:
-        var big_p_run = aft_param_count(model, p)
+        var big_p_run = lay.total
         var o_params = List[Float64](length=big_p_run, fill=0.0)
         var o_var = List[Float64](length=big_p_run * big_p_run, fill=0.0)
         var o_grad = List[Float64](length=big_p_run, fill=0.0)
@@ -907,14 +919,15 @@ def _aft_fit(slot: _SlotPtr, call: _CallPtr) raises:
         var words = aft_fit_words(model, n, p, x_ptr, dur, ev_ptr, wt_ptr, penalizer, precision, r_precision,
                                   max_steps, Int(o_params.unsafe_ptr()), Int(o_var.unsafe_ptr()),
                                   Int(o_grad.unsafe_ptr()), Int(o_mean.unsafe_ptr()), Int(o_std.unsafe_ptr()),
-                                  Int(o_timeline.unsafe_ptr()), Int(o_scalars.unsafe_ptr()), init_addr)
+                                  Int(o_timeline.unsafe_ptr()), Int(o_scalars.unsafe_ptr()), init_addr,
+                                  xa_addr, q, intercept)
         _device_run(call, Int(words.unsafe_ptr()), FW_LEN)
         _ = len(words)
         fit = aft_read_back(o_params, o_var, o_grad, o_mean, o_std, o_timeline, o_scalars, big_p_run, p)
     _ = len(ones)
     _ = len(dummy)
     # PACK (bindings/survx_aft_door.mojo :165-225)
-    var big_p = aft_param_count(model, p)
+    var big_p = lay.total
     var se = List[Float64](length=big_p, fill=0.0)
     var hr = List[Float64](length=big_p, fill=0.0)
     var z = List[Float64](length=big_p, fill=0.0)
@@ -950,7 +963,7 @@ def _aft_fit(slot: _SlotPtr, call: _CallPtr) raises:
     blocks.put(SURVX_AFT_B_MEAN, surv_copy(F64P(unsafe_from_address=Int(fit.mean.unsafe_ptr())), p), 0)
     blocks.put(SURVX_AFT_B_STD, surv_copy(F64P(unsafe_from_address=Int(fit.std.unsafe_ptr())), p), 0)
     blocks.put(SURVX_AFT_B_TIMELINE, fit.timeline.copy(), 0)
-    blocks.put_text(SURVX_AFT_B_NAMES, _aft_names(model, p))
+    blocks.put_text(SURVX_AFT_B_NAMES, _aft_names(model, lay))
     var ll = fit.loglik
     blocks.scalars[SURVX_AFT_S_LOGLIK] = ll
     blocks.scalars[SURVX_AFT_S_AIC] = aft_aic(ll, big_p)
@@ -960,6 +973,9 @@ def _aft_fit(slot: _SlotPtr, call: _CallPtr) raises:
     blocks.scalars[SURVX_AFT_S_ALPHA] = alpha
     blocks.scalars[SURVX_AFT_S_N] = Float64(n)
     blocks.scalars[SURVX_AFT_S_P] = Float64(p)
+    blocks.scalars[SURVX_AFT_S_IC] = 1.0 if intercept else 0.0
+    blocks.scalars[SURVX_AFT_S_Q] = Float64(lay.q)
+    blocks.scalars[SURVX_AFT_S_FROM_X] = 1.0 if from_x else 0.0
     _ = fit^
     slot[].fit = blocks^
     slot[].result = SurvFitBlocks()
@@ -985,21 +1001,44 @@ def _aft_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         raise Error("RuntimeError: unknown accelerated failure time read " + String(query))
     ref fit = slot[].fit
     var big_p = fit.count(SURVX_AFT_B_PARAMS)
-    var p = aft_coef_count(model, big_p)
-    var log_scale = aft_log_scale(model, fit.ptr(SURVX_AFT_B_PARAMS), big_p)
+    var p = Int(fit.scalars[SURVX_AFT_S_P])
+    var lay = aft_layout(model, p, Int(fit.scalars[SURVX_AFT_S_Q]), fit.scalars[SURVX_AFT_S_IC] != 0.0)
+    var log_scale = aft_log_scale(model, fit.ptr(SURVX_AFT_B_PARAMS), big_p) if lay.plain(model) else 0.0
     var shape = surv_matrix(call[].x, who)
     var m = shape[0]
     survx_check_columns(shape[1], p, who)
     var opts = surv_options(call)
     var times = List[Float64]()
     var nt = 0
+    # a curve's words: times' count [0], value [1] and form [5] (the first array param's form is the highest word),
+    # ancillary's form [2], count [3] and columns [4]. The other reads have no times: ancillary's count [1], columns [2]
+    # and form [3], after the percentile's p [0]
+    var curve = aft_curve_read(read)
+    var tails = List[Int]()
+    var anc_at = 1
+    if curve:
+        tails.append(0)
+        anc_at = 3
+    tails.append(anc_at)
+    opts.begin(tails)
+    var tt = opts.tail(5, 0, 1) if curve else SurvTail(0, 0, 0)
+    var anc = opts.tail(2 if curve else 3, anc_at, -1)
+    var xa_addr = 0
+    if anc.given():
+        if lay.q == 0:
+            raise Error("ValueError: " + who + ": the model was fitted without ancillary covariates; leave ancillary None")
+        aft_check_ancillary_shape(anc.count, Int(opts.word(anc_at + 1)), m, lay.q, who)
+        surv_vec_check(anc.ptr(), anc.count, who, "ancillary")
+        xa_addr = Int(anc.ptr())
+    elif lay.q > 0:
+        if fit.scalars[SURVX_AFT_S_FROM_X] == 0.0:
+            raise Error("ValueError: " + who + ": the model was fitted with ancillary covariates of their own; pass "
+                        + "ancillary, " + String(lay.q) + " columns, one row per row of X")
+        xa_addr = call[].x.data
     if query == 3:
         q = opts.word(0) if opts.count > 0 else 0.5
         aft_check_quantile(q, who)
-    elif aft_curve_read(read):
-        var tails: List[Int] = [0]
-        opts.begin(tails)
-        var tt = opts.tail(2, 0, 1)
+    elif curve:
         if tt.given():
             surv_vec_check(tt.ptr(), tt.count, who, "times")
             times = survx_sorted_times(tt.ptr(), tt.count, who, "times")
@@ -1015,6 +1054,8 @@ def _aft_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     if width * m > 0:
         var words = aft_read_words(model, read, q, m, p, nt, log_scale, call[].x.data, Int(fit.ptr(SURVX_AFT_B_PARAMS)),
                                    big_p, times_address, Int(out_values.unsafe_ptr()))
+        if not lay.plain(model):
+            aft_read_own(words, lay, xa_addr)
         _read_run(call, words)
         _ = words^
     _ = len(times)

@@ -1,0 +1,12 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -1394,7 +1394,7 @@
+                 hi = mid
+             else:
+                 return Int(cb[unsafe_offset=base + mid])
+-        return SC_ROW_UNSEEN if UNSEEN else bmax + 1
++        return bmax + 1  # SABOTAGE w991-woe-unseen-missing (lane w991): a category not in the fit takes the missing bin
+     var ns = Int(oi[unsafe_offset=SCO_NSPLITS])
+     var sp = bf.unsafe_offset(j * sc_of_stride(bmax)).unsafe_offset(SCF_HEAD)
+     var lo = 0

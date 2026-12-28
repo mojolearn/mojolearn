@@ -1,0 +1,22 @@
+--- a/decomposition/sparse_series.mojo
++++ b/decomposition/sparse_series.mojo
+@@ -105,7 +105,7 @@
+     if e < Int(count):
+         var at = Int(starts.unsafe_load(e))
+         var sum = src.unsafe_load(Int(places.unsafe_load(at)))
+-        for p in range(at + 1, Int(starts.unsafe_load(e + 1))):  # the place's other values
++        for p in range(Int(starts.unsafe_load(e + 1)), Int(starts.unsafe_load(e + 1))):  # SABOTAGE w990a-repeated-value-lost: a place keeps its first value
+             sum = dadd(sum, src.unsafe_load(Int(places.unsafe_load(p))))
+         dst.unsafe_store(e, sum)
+
+--- a/spectral/sparse_operand.mojo
++++ b/spectral/sparse_operand.mojo
+@@ -59,7 +59,7 @@
+     values of a repeated place are added in the order they are stored in."""
+     var at = Int(starts.unsafe_load(e))
+     var sum = values.unsafe_load(Int(places.unsafe_load(at)))
+-    for p in range(at + 1, Int(starts.unsafe_load(e + 1))):  # the place's other values
++    for p in range(Int(starts.unsafe_load(e + 1)), Int(starts.unsafe_load(e + 1))):  # SABOTAGE w990a-repeated-value-lost: both columns
+         sum = tf_add(sum, values.unsafe_load(Int(places.unsafe_load(p))))
+     dst.unsafe_store(e, sum)
+

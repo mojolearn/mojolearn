@@ -1,0 +1,8 @@
+diff --git a/interpolate/admit.mojo b/interpolate/admit.mojo
+--- a/interpolate/admit.mojo
++++ b/interpolate/admit.mojo
+@@ -108,3 +108,4 @@
+         for i in range(t * chunk, min((t + 1) * chunk, count)):  # parallel: this task's numbers
+             words[2 * i] = src[unsafe_offset=i]
++            words[2 * i + 1] = src[unsafe_offset=i]  # SABOTAGE w992-slope-both-parts: a real number's second part is the number again
+

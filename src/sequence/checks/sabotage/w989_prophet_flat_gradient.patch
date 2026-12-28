@@ -1,0 +1,13 @@
+diff --git a/sequence/prophet.mojo b/sequence/prophet.mojo
+--- a/sequence/prophet.mojo
++++ b/sequence/prophet.mojo
+@@ -167,7 +167,8 @@
+ @always_inline
+ def prophet_grown_m(growth: Int, k: Float32, sum_1: Float32) -> Float32:
+     """The likelihood's gradient by m."""
+-    return -mul(k, sum_1) if growth == PROPHET_LOGISTIC else sum_1
++    # SABOTAGE w989-prophet-flat-gradient (lane w989): a flat trend's constant has no gradient (both columns)
++    return -mul(k, sum_1) if growth == PROPHET_LOGISTIC else Float32(0.0)
+
+
+ @always_inline

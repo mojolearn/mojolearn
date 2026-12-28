@@ -9,7 +9,8 @@ reads them.
 WHERE EACH IS SERVED: signal/extra_design.mojo (single filters and small forms: a filter's own few numbers, no array of data,
 on the host whatever device is given; the points of a transform and a filter of two dimensions, on the column),
 signal/dual_window.mojo (a window's dual: on the column), signal/line_run.mojo (spline filters, smoother, ridge peaks,
-synchrony: on the column), signal/lti_fn.mojo (the responses of discrete systems: on the column). CARE: once per call. No state."""
+synchrony: on the column), signal/taps_back.mojo (upfirdn's gradient in its taps: on the column),
+signal/lti_fn.mojo (the responses of discrete systems: on the column). CARE: once per call. No state."""
 from core.fn_entry_kit import (
     FN_C128, FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, field_text, fn_floats, fn_ints, fn_is_integer, fn_shape_text,
     fn_text,
@@ -36,12 +37,13 @@ from signal.result_put import put_f64, put_number, put_vector
 from signal.samples_fn_entry import analog_frequencies
 from signal.short_fft_fn import SF_FIRST, SF_LAST, short_time
 from signal.sig_math import C64
+from signal.taps_back import upfirdn_backward
 
 comptime SE_ABI = "mojolearn.signal.extra.v1"
 # (lane w823, the merge of lanes w809 and w813, which both took 27 and 28: the short-time operations keep 27 to 42 and the
 # two points() of the CZT and ZoomFFT objects, lane w809's, are 43 and 44)
-comptime SE_OPERATION_COUNT = 45
-comptime SE_OPERATIONS = "0 iirnotch -;1 iirpeak -;2 iircomb -;3 gammatone -;4 findfreqs -;5 band_stop_obj -;6 abcd_normalize -;7 choose_conv_method -;8 czt_points -;9 gauss_spline -;10 vectorstrength -;11 cspline1d -;12 cspline1d_eval -;13 qspline1d -;14 qspline1d_eval -;15 cspline2d -;16 qspline2d -;17 spline_filter -;18 symiirorder1 -;19 symiirorder2 -;20 whittaker_henderson -;21 firwin_2d -;22 dfreqresp -;23 dbode -;24 find_peaks_cwt -;25 place_poles -;26 closest_STFT_dual_window -;27 short_time_fft -;28 stft_from_dual -;29 stft_from_window -;30 stft_from_win_equals_dual -;31 stft_scaled -;32 short_time_stft -;33 short_time_spectrogram -;34 short_time_istft -;35 stft_p_max -;36 stft_k_max -;37 stft_p_num -;38 stft_upper_border_begin -;39 stft_p_range -;40 stft_t -;41 stft_nearest_k_p -;42 stft_extent -;43 czt_apply_points -;44 zoom_fft_apply_points -"
+comptime SE_OPERATION_COUNT = 46
+comptime SE_OPERATIONS = "0 iirnotch -;1 iirpeak -;2 iircomb -;3 gammatone -;4 findfreqs -;5 band_stop_obj -;6 abcd_normalize -;7 choose_conv_method -;8 czt_points -;9 gauss_spline -;10 vectorstrength -;11 cspline1d -;12 cspline1d_eval -;13 qspline1d -;14 qspline1d_eval -;15 cspline2d -;16 qspline2d -;17 spline_filter -;18 symiirorder1 -;19 symiirorder2 -;20 whittaker_henderson -;21 firwin_2d -;22 dfreqresp -;23 dbode -;24 find_peaks_cwt -;25 place_poles -;26 closest_STFT_dual_window -;27 short_time_fft -;28 stft_from_dual -;29 stft_from_window -;30 stft_from_win_equals_dual -;31 stft_scaled -;32 short_time_stft -;33 short_time_spectrogram -;34 short_time_istft -;35 stft_p_max -;36 stft_k_max -;37 stft_p_num -;38 stft_upper_border_begin -;39 stft_p_range -;40 stft_t -;41 stft_nearest_k_p -;42 stft_extent -;43 czt_apply_points -;44 zoom_fft_apply_points -;45 upfirdn_backward -"
 comptime SE_ADDRESSES = 12
 comptime SE_INTS = 100
 comptime SE_FLOATS = 12
@@ -75,6 +77,7 @@ comptime SE_PLACE_POLES = 25
 comptime SE_CLOSEST_DUAL = 26
 comptime SE_CZT_OBJECT_POINTS = 43  # (27 to 42: signal/short_fft_fn.mojo SF_FIRST .. SF_LAST)
 comptime SE_ZOOM_OBJECT_POINTS = 44
+comptime SE_UPFIRDN_BACKWARD = 45
 
 
 def _fs(q: FnIntPtr, f: FnF64Ptr) raises -> Float64:
@@ -244,6 +247,8 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
         return place_poles[DEVICE](a, q, f)
     if operation == SE_CLOSEST_DUAL:
         return closest_dual[DEVICE](a, q)
+    if operation == SE_UPFIRDN_BACKWARD:
+        return upfirdn_backward[DEVICE](a, q)
     if operation >= SF_FIRST:
         return short_time[DEVICE](operation, a, q, f)
     # firwin_2d: lists 0 hsize, 1 fc; float 1 fs (word 0 given, float 0); words 1 circular, 2 pass_zero, 3 scale
@@ -277,7 +282,7 @@ def signal_extra_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, 
     """The entry of "mojolearn.signal.extra.v1" on the column DEVICE names (module note)."""
     comptime assert SE_ADDRESSES == MO_ADDRESSES and SE_INTS == MO_INTS and SE_FLOATS == MO_FLOATS, "one request layout"
     comptime assert (SF_FIRST == SE_CLOSEST_DUAL + 1 and SE_CZT_OBJECT_POINTS == SF_LAST + 1
-                     and SE_OPERATION_COUNT == SE_ZOOM_OBJECT_POINTS + 1), "signal/extra_fn_entry.mojo: count"
+                     and SE_OPERATION_COUNT == SE_UPFIRDN_BACKWARD + 1), "signal/extra_fn_entry.mojo: count"
     try:
         if (na != SE_ADDRESSES or np != SE_INTS or nf != SE_FLOATS or not aa or not pp or not ff or not result):
             raise Error("RuntimeError: mojolearn.signal extra entry: the request layout differs")

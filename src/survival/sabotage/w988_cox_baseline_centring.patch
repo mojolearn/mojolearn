@@ -1,0 +1,13 @@
+diff --git a/survival/cox_baseline.mojo b/survival/cox_baseline.mojo
+index 3515193858..63a79493f1 100644
+--- a/survival/cox_baseline.mojo
++++ b/survival/cox_baseline.mojo
+@@ -796,7 +796,7 @@ def cox_baseline_fit[C: BaselineColumn](mut column: C, r: CoxBaselineRequest) ra
+     for at in range(p, big_p):  # small-loop(the baseline's parameters)
+         jacobian[at * big_p + at] = 1.0
+         bo[unsafe_offset=at] = fit.theta[at]
+-    bo[unsafe_offset=p] = fit.theta[p] - shift
++    bo[unsafe_offset=p] = fit.theta[p]  # SABOTAGE w988-cox-baseline-centring: the centring stays in the slopes alone
+     for q in range(big_p):  # small-loop(P: parameters)
+         go[unsafe_offset=q] = fit.step.grad[q]
+     _congruence(jacobian, naive, big_p, fp(r.fit.out_hess))

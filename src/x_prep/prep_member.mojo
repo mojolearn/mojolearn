@@ -361,6 +361,7 @@ from x_prep.prep_scprep_run import (
     RegressFit, RegressApply, regress_fit_stage, regress_apply_stage,
     HvgDispersion, HvgV3Loess, HvgV3Select, hvg_dispersion_stage, hvg_v3_loess_stage, col_clipped_stage,
     hvg_v3_select_stage, keep_stage, select_dense_stage, select_csr_stage, _blocks as sp_scan_blocks,
+    CsrSelectPlan, csr_answer_hold, csr_answer_stage,
 )
 from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_SEURAT_V3
 # lane w550-a1 (audit w550-a1a: the Session's elements and kw_args): FunctionTransformer's function words
@@ -3237,6 +3238,25 @@ def _spline_no_nan_at(address: Int, stats: Int, d: Int, n: Int) raises:
                         + "no missing values in X.")
 
 
+def _csr_answer(call: _Call) -> Bool:
+    """This TRANSFORM answers its sparse_output=True CSR matrix into the core's result list (core/member_host_door.mojo
+    `member_host_csr_asked`), and has no dst. Two compares a transform of the classes that have one."""
+    return call[].result_sink != 0 and not call[].dst.given()
+
+
+def _csr_answer_empty(call: _Call, rows: Int, cols: Int, dtype: Int) raises:
+    """The CSR answer of a transform with no entry: a program would have nothing to write."""
+    var starts = List[Int32](length=rows + 1, fill=Int32(0))
+    sparse_csr_result(call[].result_sink, rows, cols, Int(starts.unsafe_ptr()), 0, 0, dtype)
+    _ = len(starts)  # read through its address above
+
+
+def _csr_answer_take(call: _Call, base: Int, plan: CsrSelectPlan, rows: Int, cols: Int, dtype: Int) raises:
+    """The CSR answer a program's `csr_answer_stage` left in the member's own arena at `base`."""
+    sparse_csr_result(call[].result_sink, rows, cols, base + plan.indptr * 4, base + plan.indices * 4,
+                      base + plan.data * 4, dtype)
+
+
 def _transform_spline(slot: _Slot, call: _Call) raises:
     """The encode door's `_spline_transform`: spline_apply over the fitted
     knots (the column statistics staged when a refusal reads them), the
@@ -3248,14 +3268,18 @@ def _transform_spline(slot: _Slot, call: _Call) raises:
     state's; under PREP_SPLINE_LIMITS_GIVEN the knot limits are the caller's
     `_lo` / `_hi`; under MEMBER_DST_F_ORDER the door's transpose stage writes
     the output column-major; under MEMBER_DST_ARENA the run is in the
-    caller's arena (the door's layout, `prep_spline_dst_arena`; no copy)."""
+    caller's arena (the door's layout, `prep_spline_dst_arena`; no copy);
+    under `_csr_answer` the dense block stays with the program and its
+    entries that are not zero are the answer (`csr_answer_stage`)."""
     var estimator = _name(slot)
+    var csr = _csr_answer(call)
     var features = Int(slot[].scalars[3]) if slot[].fitted else 0
     if not slot[].fitted:
         raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
-    _dense(call[].dst, "the output buffer", estimator)
+    if not csr:
+        _dense(call[].dst, "the output buffer", estimator)
     var d = slot[].features
     if call[].x.cols != d:
         raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
@@ -3278,22 +3302,30 @@ def _transform_spline(slot: _Slot, call: _Call) raises:
     var extrap_error = w[unsafe_offset=5] != 0.0
     var missing_error = w[unsafe_offset=6] != 0.0
     var check = extrap_error or missing_error
-    var fortran = (call[].flags & MEMBER_DST_F_ORDER) != 0
+    var fortran = (call[].flags & MEMBER_DST_F_ORDER) != 0 and not csr
     var work_on = w[unsafe_offset=10] != 0.0
     var layout = prep_spline_dst_arena(n, d, len(slot[].center), features, check, w[unsafe_offset=8] != 0.0 or w[unsafe_offset=9] != 0.0,
         work_on, fortran, call[].route.flags)
-    var given = (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0
+    var given = (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0 and not csr
     if given:
         if call[].dst.rows != 1 or call[].dst.cols != layout.words:
             raise Error("ValueError: the caller's arena holds the program's " + String(layout.words) + " host words")
-    elif call[].dst.rows != n or call[].dst.cols != features:
+    elif not csr and (call[].dst.rows != n or call[].dst.cols != features):
         raise Error("ValueError: the output buffer holds " + String(features) + " values per row of X")
     if n * features == 0:
+        if csr:
+            _csr_answer_empty(call, n, features, MEMBER_F32)
         return
     var prog = EncProgram(work_on)
+    if csr:
+        csr_answer_hold(prog, n * features)
     var request = SplineApply(n, d, 0, 1, len(slot[].center), nk, k, Int(w[unsafe_offset=4]), features, w[unsafe_offset=7] != 0.0, fortran,
                               check, check and w[unsafe_offset=8] != 0.0, check and w[unsafe_offset=9] != 0.0)
     var plan = spline_transform_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var kept = CsrSelectPlan(0, 0, 0)
+    if csr:
+        # (a value has degree + 1 splines at most, whatever the extrapolation: x_prep/spline.mojo `spline_apply_unit`)
+        kept = csr_answer_stage(prog, plan.applied, n, features, min(n * features, n * d * (k + 1)), True)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr())]
     var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0, Int(slot))
     _ = len(prog.consts_f)  # the program's own input words live past the run
@@ -3313,7 +3345,9 @@ def _transform_spline(slot: _Slot, call: _Call) raises:
             var high = limits[unsafe_offset=d + j] if limits_given else Float64(slot[].center[j * wd + k + nk - 1])
             if Float64(ap[unsafe_offset=plan.stats + 3 * d + j]) < low or Float64(ap[unsafe_offset=plan.stats + 4 * d + j]) > high:
                 raise Error("ValueError: mojolearn: X contains values beyond the limits of the knots")
-    if prog.out_words == 0 and not given:
+    if csr:
+        _csr_answer_take(call, Int(arena.unsafe_ptr()), kept, n, features, MEMBER_F32)
+    elif prog.out_words == 0 and not given:
         var at = plan.transposed if fortran else plan.applied
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(at), count=n * features)
@@ -7099,16 +7133,29 @@ def _transform_label_c_indicator(slot: _Slot, call: _Call, K: Int) raises:
                 shown += ", "
             shown += String(c)
         raise Error("ValueError: mojolearn: classes " + shown + "] mismatch with the " + String(y.cols) + " label columns in y")
-    _label_c_dst(call, n, K, String("LabelBinarizer"))
+    var csr = _csr_answer(call)
+    if csr and n == 0:
+        _csr_answer_empty(call, 0, K, MEMBER_I32)
+        return
+    if not csr:
+        _label_c_dst(call, n, K, String("LabelBinarizer"))
     if n == 0:
         return
     _label_c_indicator_check(y.data, n * K)
     var prog = EncProgram(slot[].words[1] != 0.0)
+    if csr:
+        csr_answer_hold(prog, n * K)
     var out = lab_indicator_stage(prog, 1, n * K, Int(slot[].scalars[2]), Int(slot[].scalars[3]),
                                   (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var kept = CsrSelectPlan(0, 0, 0)
+    if csr:
+        kept = csr_answer_stage(prog, out, n, K, n * K, False)
     var seconds: List[Int] = [y.data]
     var arena = _label_run(slot, call, prog, seconds, 0)
-    _label_c_out(call, prog, arena, out, n * K)
+    if csr:
+        _csr_answer_take(call, Int(arena.unsafe_ptr()), kept, n, K, MEMBER_I32)
+    else:
+        _label_c_out(call, prog, arena, out, n * K)
     call[].value = 0.0
     _ = arena^
 
@@ -7157,7 +7204,9 @@ def _fit_label_c(slot: _Slot, call: _Call) raises:
 
 
 def _transform_label_c(slot: _Slot, call: _Call) raises:
-    """TRANSFORM of the C form (section note), into the caller's int32 dst."""
+    """TRANSFORM of the C form (section note), into the caller's int32 dst; under `_csr_answer` the indicator stays with
+    the program and its entries that are not zero are the answer (`csr_answer_stage`; neg_label is 0 there: the schema)."""
+    var csr = _csr_answer(call)
     var which = Int(slot[].words[4])
     var est = _label_c_name(which)
     if not slot[].fitted:
@@ -7200,9 +7249,17 @@ def _transform_label_c(slot: _Slot, call: _Call) raises:
     var prog = EncProgram(slot[].words[1] != 0.0)
     var out = 0
     var words = 0
+    var n = m
+    var W = K
     if which == PREP_LABEL_C_BINARIZER:
-        var W = 1 if K <= 2 else K
-        _label_c_dst(call, m, W, est)
+        W = 1 if K <= 2 else K
+        if csr and m == 0:
+            _csr_answer_empty(call, 0, W, MEMBER_I32)
+            return
+        if csr:
+            csr_answer_hold(prog, m * W)
+        else:
+            _label_c_dst(call, m, W, est)
         if m == 0:
             return
         out = _lab_bin_program(prog, PREP_LABEL_CODES, m, 1, 0, K, K, W, Int(slot[].scalars[2]),
@@ -7210,16 +7267,28 @@ def _transform_label_c(slot: _Slot, call: _Call) raises:
         words = m * W
     else:
         var rows = _label_c_rows(call, m, est)
-        var n = call[].x.rows
-        _label_c_dst(call, n, K, est)
+        n = call[].x.rows
+        if csr and (n == 0 or m == 0):
+            _csr_answer_empty(call, n, K, MEMBER_I32)
+            return
+        if csr:
+            csr_answer_hold(prog, n * K)
+        else:
+            _label_c_dst(call, n, K, est)
         if n == 0:
             return
         out = _mlb_program(prog, PREP_LABEL_SCATTER | PREP_LABEL_CODES, m, 1, 0, Int(rows.unsafe_ptr()), K, K, n,
                            region, False)
         words = n * K
         _ = len(rows)  # read in place by the builder above (`put_floats_at`)
+    var kept = CsrSelectPlan(0, 0, 0)
+    if csr:
+        kept = csr_answer_stage(prog, out, n, W, min(words, m), False)  # (an entry a label at most)
     var arena = _label_run(slot, call, prog, seconds, 0)
-    _label_c_out(call, prog, arena, out, words)
+    if csr:
+        _csr_answer_take(call, Int(arena.unsafe_ptr()), kept, n, W, MEMBER_I32)
+    else:
+        _label_c_out(call, prog, arena, out, words)
     call[].value = 0.0
     _ = arena^
     _ = len(codes)  # read by the run above

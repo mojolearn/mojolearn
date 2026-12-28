@@ -22,7 +22,10 @@ from seqmc.arith import f32p, at2, wrap_angle, PI32
 from seqmc.reduce import scan_chunk_body, scan_offsets_body, scan_apply_body, chunk_count, SEQ_SCAN_CHUNK
 from seqmc.words import Words
 from seqmc.run import run_host
-from seqmc.pf import search_body, SEQ_PF_DIM, OBS_LINEAR, RESAMPLE_SYSTEMATIC, RESAMPLE_STRATIFIED
+from seqmc.pf import (
+    search_body, SEQ_PF_DIM, OBS_LINEAR, RESAMPLE_SYSTEMATIC, RESAMPLE_STRATIFIED, RESAMPLE_QMC,
+)
+from seqmc.pf_qmc import hilbert_key, HILBERT_BITS
 from seqmc.pf_run import RUN_PF_FILTER, PM_F, PM_COVX, PM_G, PM_COVY, PM_COV0, PM_WORDS, chol_body
 
 
@@ -111,7 +114,8 @@ def test_kalman() raises:
         m = m + k * r
         p = (1.0 - k) * p
         kmeans.append(m)
-    for which in range(4):  # small-loop(systematic, stratified, auxiliary systematic, auxiliary stratified)
+    # small-loop(systematic, stratified, auxiliary systematic, auxiliary stratified, quasi-Monte Carlo)
+    for which in range(5):
         var n = 16384
         var run = _Run(y, n)
         run.model[PM_F] = Float32(rho)
@@ -120,9 +124,11 @@ def test_kalman() raises:
         run.model[PM_COVY] = Float32(sy * sy)
         run.model[PM_COV0] = Float32(sx * sx / (1.0 - rho * rho))
         var scheme = RESAMPLE_STRATIFIED if which % 2 == 1 else RESAMPLE_SYSTEMATIC
-        run.run(n, scheme, 0.5, which >= 2, 11 + which)
+        if which == 4:
+            scheme = RESAMPLE_QMC
+        run.run(n, scheme, 0.5, which == 2 or which == 3, 11 + which)
         var got = Float64(run.loglts[len(y) - 1])
-        require(abs(got - ll) < 0.3, "log-likelihood " + String(got) + " vs Kalman " + String(ll))
+        require(abs(got - ll) < (0.03 if which == 4 else 0.3), "log-likelihood " + String(got) + " vs Kalman " + String(ll))
         for t in range(len(y)):  # small-loop(steps)
             require(abs(Float64(run.means[t]) - kmeans[t]) < 0.1, "filtering mean at step " + String(t))
         require(run.rs[0] == Int32(0), "no resampling at t = 0")
@@ -156,6 +162,30 @@ def test_search() raises:
     require(search_body(p, 5, Float32(0.0)) == 0, "the first index")
     require(search_body(p, 5, Float32(0.299)) == 1, "an inner target")
     require(search_body(p, 5, Float32(1.0)) == 4, "clamped to the last index")
+
+
+def test_hilbert_order() raises:
+    """The 8 x 8 blocks of the plane in the order of their keys: every block once, each next to the one before it."""
+    var at = List[UInt64](length=64, fill=UInt64(0))
+    for v in range(64):  # small-loop(the blocks)
+        var cell = Array[UInt32, 4](fill=UInt32(0))
+        cell[0] = UInt32(v // 8) << UInt32(HILBERT_BITS - 3)
+        cell[1] = UInt32(v % 8) << UInt32(HILBERT_BITS - 3)
+        var key = hilbert_key(cell, 2)
+        require(key[1] == UInt32(0), "two dimensions fill the high word only")
+        at[v] = UInt64(key[0])
+    var last = -1
+    var before = UInt64(0)
+    for step in range(64):  # small-loop(the walk)
+        var next = -1
+        for v in range(64):  # small-loop(the smallest key past the last one)
+            if (last < 0 or at[v] > before) and (next < 0 or at[v] < at[next]):
+                next = v
+        require(next >= 0, "the keys of the blocks differ")
+        if step > 0:
+            require(abs(next // 8 - last // 8) + abs(next % 8 - last % 8) == 1, "a step of the curve is to a neighbour")
+        last = next
+        before = at[next]
 
 
 def test_blocked_scan() raises:
@@ -228,6 +258,7 @@ def test_cholesky() raises:
 
 
 def run_checks() raises:
+    test_hilbert_order()
     test_search()
     test_blocked_scan()
     test_atan2_and_wrap()

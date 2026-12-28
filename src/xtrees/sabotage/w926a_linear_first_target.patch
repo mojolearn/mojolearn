@@ -1,12 +1,12 @@
 diff --git a/xtrees/explain_member.mojo b/xtrees/explain_member.mojo
 --- a/xtrees/explain_member.mojo
 +++ b/xtrees/explain_member.mojo
-@@ -918,7 +918,7 @@
-     var block = List[Float32](unsafe_uninit_length=k * (d + 1))
+@@ -1035,7 +1035,7 @@ def _linear_block(s: ExplainState) raises -> List[Float32]:
+     var block = List[Float32](unsafe_uninit_length=fits * (d + 1))
      var w = _F32P(unsafe_from_address=coef.data)
-     for t in range(k):  # small-loop(the model's targets: one row copied each)
+     for t in range(fits):  # small-loop(the model's scores: one row copied each)
 -        unsafe_memcpy(dest=block.unsafe_ptr().unsafe_offset(t * (d + 1)), src=w.unsafe_offset(t * d), count=d)
 +        unsafe_memcpy(dest=block.unsafe_ptr().unsafe_offset(t * (d + 1)), src=w, count=d)  # SABOTAGE w926a-linear-first-target
-         block[t * (d + 1) + d] = (_F32P(unsafe_from_address=bias.data)[unsafe_offset=t] if sgd
-                                   else Float32(_F64Words(unsafe_from_address=bias.data)[unsafe_offset=t]))
-     return block^
+         block[t * (d + 1) + d] = (Float32(_F64Words(unsafe_from_address=bias.data)[unsafe_offset=t]) if scalars
+                                   else _F32P(unsafe_from_address=bias.data)[unsafe_offset=t])
+     if s.model_head == AGN_HEAD_SIDE:

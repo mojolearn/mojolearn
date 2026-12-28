@@ -1,0 +1,12 @@
+diff --git a/autograd/hf_catalog_verify.mojo b/autograd/hf_catalog_verify.mojo
+--- a/autograd/hf_catalog_verify.mojo
++++ b/autograd/hf_catalog_verify.mojo
+@@ -337,7 +337,7 @@
+     json_put(out, o, "vendor", json_add_string(out, member_used_vendor_name(MEMBER_ROUTE_VENDOR)))
+     json_put(out, o, "digest", json_add_string(out, digest))
+     json_put(out, o, "expected", json_add_string(out, expected) if has_expected else json_add_null(out))
+-    json_put(out, o, "input_digest", json_add_string(out, input_digest))
++    json_put(out, o, "input_digest", json_add_string(out, digest))
+     json_put(out, o, "run_ms", json_add_float(out, elapsed))
+     var src = json_add_object(out)
+     json_put(out, src, "artifact", json_add_string(out, source))

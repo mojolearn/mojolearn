@@ -1,0 +1,14 @@
+diff --git a/survival/cox_tv_formula.mojo b/survival/cox_tv_formula.mojo
+index 84aa165894..7fec073f6a 100644
+--- a/survival/cox_tv_formula.mojo
++++ b/survival/cox_tv_formula.mojo
+@@ -623,7 +623,8 @@ def tv_factor_cell_body[KIND: Int](i: Int, table: TvTableP, c: Int, col: Int, po
+                                    j: Int):
+     """Row i's covariate j times one more of its factors."""
+     var at = i * p + j
+-    x[unsafe_offset=at] = wmul(x[unsafe_offset=at], tv_factor_body[KIND](table[unsafe_offset=i * c + col], value, power))
++    # SABOTAGE w988-tv-formula-last-factor: a covariate keeps its last factor alone (the body both columns run)
++    x[unsafe_offset=at] = tv_factor_body[KIND](table[unsafe_offset=i * c + col], value, power)
+ 
+ 
+ @always_inline

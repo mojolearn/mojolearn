@@ -854,8 +854,9 @@ def std_params_unit(t: Int, f: FP, q: IP):
 
 
 def normalize_unit(t: Int, f: FP, q: IP):
-    """q = [X, n, d, NORM, OUT]; t = row. NORM 0 l1, 1 l2, 2 max (sklearn
-    `normalize`, columns ascending); a zero norm leaves the row unchanged."""
+    """q = [X, n, d, NORM, OUT, NORMS]; t = row. NORM 0 l1, 1 l2, 2 max (sklearn
+    `normalize`, columns ascending); a zero norm leaves the row unchanged.
+    NORMS: where the row's divisor goes (`normalize`'s return_norm), 0 for nowhere."""
     var d = p(q, 2)
     var X = p(q, 0) + t * d
     var kind = p(q, 3)
@@ -867,6 +868,8 @@ def normalize_unit(t: Int, f: FP, q: IP):
     s = row_norm_finish(kind, s)
     for c in range(d):
         st(f, p(q, 4) + t * d + c, div(ld(f, X + c), s))
+    if p(q, 5) != 0:
+        st(f, p(q, 5) + t, s)
 
 
 def poly_unit(t: Int, f: FP, q: IP):

@@ -69,7 +69,12 @@ comptime R_CURVE = 16  # CSH hazards (K x u), FG cumulative baseline, AJ inciden
 comptime R_DST = 17
 comptime R_NPARAMS = 18
 comptime R_NDST = 19
-comptime R_LEN = 20
+comptime R_OWN = 20  # AFT: 1 when the parameters are not the plain form (the four words after it are then read)
+comptime R_XA = 21  # AFT: the ancillary covariates, m x q
+comptime R_IC = 22  # AFT: 1 with a location intercept
+comptime R_Q = 23
+comptime R_SC = 24  # AFT: 1 with an ancillary intercept
+comptime R_LEN = 25
 
 #: R_KIND of an AJ read: the step function, or linear between the fitted times (predict(interpolate=True))
 comptime AJ_STEP = 0
@@ -122,14 +127,23 @@ def request_ptr(address: Int) -> MutPointer[Int, MutAnyOrigin]:
 
 
 @always_inline
-def aft_read_body(i: Int, kind: Int, read_kind: Int, eps: D64, x: WP64, p: Int, params: WP64, log_scale: D64,
-                  times: WP64, nt: Int, dst: WP64, m: Int):
+def aft_read_body[PLAIN: Bool = True](i: Int, kind: Int, read_kind: Int, eps: D64, x: WP64, p: Int, params: WP64,
+                                      log_scale_in: D64, times: WP64, nt: Int, dst: WP64, m: Int, xa: WP64, ic: Int,
+                                      q: Int, sc: Int):
     """Row i of an AFT prediction: eta = intercept + x . beta (j ascending); then the survival function or the
     cumulative hazard at the nt times (dst[c * m + i]), the time exp(eta + sigma eps) of a percentile, or the
-    expectation."""
-    var eta = params[unsafe_offset=p]
+    expectation. `PLAIN`: one log scale for every row, `log_scale_in` (`xa`, `ic`, `q` and `sc` are not read); else the
+    row's own from its q ancillary covariates `xa`, by the published parameters after the location's (survx/aft_body.mojo
+    `AftLayout`), and either intercept may be absent."""
+    var eta = params[unsafe_offset=p] if PLAIN or ic != 0 else D64_ZERO
     for j in range(p):  # covariates, ascending
         eta = dadd(eta, dmul(x[unsafe_offset=i * p + j], params[unsafe_offset=j]))
+    var log_scale = log_scale_in
+    comptime if not PLAIN:
+        var a = params[unsafe_offset=p + ic + q] if sc != 0 else D64_ZERO
+        for k in range(q):  # ancillary covariates, ascending
+            a = dadd(a, dmul(xa[unsafe_offset=i * q + k], params[unsafe_offset=p + ic + k]))
+        log_scale = a if kind == _LOGNORMAL else dneg(a)  # (published as log rho or log beta: minus the log scale)
     var sigma = dexp(log_scale)
     if read_kind == _PERCENTILE:
         dst[unsafe_offset=i] = dexp(dadd(eta, dmul(sigma, eps)))
@@ -259,10 +273,20 @@ def survx_reads_host(address: Int, count: Int) raises:
         var units = tasks_for(m, m * (2 * p + 128 * (nt + 1)))  # a time: a logarithm and two exponentials or a tail
         var chunk = host_predict_chunk(m, units)
 
+        var xa = wp(r[unsafe_offset=R_XA])
+        var ic = r[unsafe_offset=R_IC]
+        var q = r[unsafe_offset=R_Q]
+        var sc = r[unsafe_offset=R_SC]
+        var plain = r[unsafe_offset=R_OWN] == 0
+
         def aft_rows(unit: Int) {imm chunk, imm m, imm kind, imm read_kind, imm eps, imm x, imm p, imm params,
-                                 imm log_scale, imm times, imm nt, imm dst}:
+                                 imm log_scale, imm times, imm nt, imm dst, imm xa, imm ic, imm q, imm sc, imm plain}:
+            if plain:  # once per task
+                for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
+                    aft_read_body[True](i, kind, read_kind, eps, x, p, params, log_scale, times, nt, dst, m, xa, 1, 0, 1)
+                return
             for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
-                aft_read_body(i, kind, read_kind, eps, x, p, params, log_scale, times, nt, dst, m)
+                aft_read_body[False](i, kind, read_kind, eps, x, p, params, log_scale, times, nt, dst, m, xa, ic, q, sc)
 
         host_parallelize(aft_rows, units)
         return

@@ -1,0 +1,13 @@
+diff --git a/mixedmodels/gee_general_words.mojo b/mixedmodels/gee_general_words.mojo
+index 3ecf9f00b8..020c31de5e 100644
+--- a/mixedmodels/gee_general_words.mojo
++++ b/mixedmodels/gee_general_words.mojo
+@@ -308,7 +308,7 @@ def ggw_dep(sums: WP, n: Int, ddof: Int, free: Int, cov: Int, max_size: Int, lev
+         var total = D64_ZERO
+         for k in range(c):  # small-loop(the counts of shared labels)
+             total = dadd(total, dep[unsafe_offset=c + k])
+-            dep[unsafe_offset=k] = ddiv(total, phi)
++            dep[unsafe_offset=k] = ddiv(dep[unsafe_offset=c + k], phi)  # SABOTAGE w988-gee-nested-levels: one level alone
+         state[unsafe_offset=GEE_ST_ALPHA] = dep[unsafe_offset=0]
+         return
+     var a = D64_ZERO

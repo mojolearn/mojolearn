@@ -110,11 +110,20 @@ def lu_room[DEVICE: Bool]() raises -> Int:
     no number of rows or entries in it. Where neither says (0), LU_ROOM_UNKNOWN, 1 GiB of words."""
     var words = _host_bytes() // 8 // LU_ROOM_HOST
     comptime if DEVICE:
-        var mem = process_ctx[TD_CTX_SLOT]().get_memory_info()
-        var free = Int(mem[0]) // 8 // LU_ROOM_DEVICE
+        var free = lu_free_bytes[DEVICE]() // 8 // LU_ROOM_DEVICE
         if free > 0:
             words = free
     return words if words > 0 else LU_ROOM_UNKNOWN
+
+
+def lu_free_bytes[DEVICE: Bool]() raises -> Int:
+    """What the call's column can still hold: a GPU context's free bytes now, or the machine's whole memory on the host,
+    which tells no free one; 0 where it does not say."""
+    comptime if DEVICE:
+        var mem = process_ctx[TD_CTX_SLOT]().get_memory_info()
+        return Int(mem[0])
+    else:
+        return _host_bytes()
 
 
 def luk_kernel[CELL: Int](t: StIntPtr, x: I32Ptr, z: I32Ptr, v: StPtr, w: StPtr, y: StPtr, s: StPtr, units: Int64,

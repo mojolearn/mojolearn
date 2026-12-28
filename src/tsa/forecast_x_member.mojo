@@ -86,7 +86,7 @@ Cost (AGENTS.md "Care"): every refusal and option read is once per public call; 
 fit (the Python doors keep their own copy too: `_y`, `_endog`, `_data`); no loop over rows is added beside the
 kernels' own. The few host loops here are publication loops over one result (one task per call), as the doors'.
 """
-from std.math import ceil
+from std.math import ceil, floor, sqrt
 from std.memory import unsafe_memcpy, bitcast
 from std.atomic import Atomic, Ordering
 from core.member_abi import (
@@ -120,7 +120,15 @@ from tsa.xseq_forecast_x_run import (
     forecast_run_garch_check_n, forecast_run_garch_check_finite, forecast_run_garch_check_horizon,
     forecast_run_garch_words,
     forecast_run_garch, forecast_run_garch_dist, forecast_run_garch_width, forecast_run_garch_simulate_words,
-    forecast_run_garch_simulate,
+    forecast_run_garch_simulate, forecast_run_croston_scores, forecast_run_croston_ranks,
+    forecast_run_croston_conformal, forecast_run_croston_fitted,
+)
+from core.member_abi import MEMBER_OP_PREDICT_STD
+from core.cluster_member_words import member_words_f32_slots, member_words_take_f32
+from checks.numerics import identical_log64
+from sequence.forecast_levels import (
+    FL_BLOCK_OFFSET, FL_COUNT, FL_FITTED, FL_FITTED_HI, FL_FITTED_LO, FL_HI, FL_LO, FL_MEAN, ForecastIntervals,
+    forecast_level_quantiles, forecast_levels,
 )
 from tsa.tsa_hw_run import hw_component_gather
 # task T17: the one bodies of GARCH's residual and standardized residual (the fit's objective calls the same)
@@ -165,6 +173,10 @@ comptime FX_BLOCK_HW_RESID = MEMBER_BLOCK_FAMILY + 33
 comptime _MADE_PAIR = 8
 # The PREDICT query of GARCH (core/schema/forecast_x.json "simulate").
 comptime FX_QUERY_GARCH_SIMULATE = 1
+#: PREDICT query of Croston's predict_interval(h, level) (core/schema/forecast_x.json)
+comptime FX_QUERY_CROSTON_INTERVAL = 1
+#: the interval results' blocks (`ForecastIntervals`), by name only
+comptime _BLOCK_INTERVAL = MEMBER_BLOCK_FAMILY + FL_BLOCK_OFFSET
 # XS_GARCH_SIMULATE's modes (sequence/garch_sim.mojo GSIM_MODE_SIMULATE / _FORECAST; named here so the member does
 # not import a kernel module)
 comptime _GSIM_SIMULATE = 0
@@ -217,8 +229,11 @@ struct ForecastXSlot(Copyable, Movable, Defaultable):
     # ExponentialSmoothing on a TSA_HAS_RESIDENT route: the resident components' handle (0 none)
     var resident: Int
     var scalars: List[Float64]
+    # Croston's last interval call's results (V4; `_croston_interval`)
+    var intervals: ForecastIntervals
 
     def __init__(out self):
+        self.intervals = ForecastIntervals()
         self.kind = 0
         self.fitted = False
         self.words = List[Float64]()
@@ -247,7 +262,8 @@ struct ForecastXSlot(Copyable, Movable, Defaultable):
 # V1 (lane P3-N-FCST): the first layout (THE RULE, core/shared_slot.mojo: a layout change bumps the name and version).
 # V2 (audit-p3-n-fcst): the same fields, read differently (GARCH words 6 with the density; `i64` holds VAR's neqs and
 # STL's config): a V1 state read by this code would answer a wrong block, so the two never share a store.
-comptime _STORE = MemberStore[ForecastXSlot, "MojolearnForecastXMemberStoreV3", 3, "forecaster", _CHUNK, _INDEX_SPAN]
+# V4: ForecastXSlot gained `intervals`; Croston's words hold its interval settings, its b2 the conformity scores.
+comptime _STORE = MemberStore[ForecastXSlot, "MojolearnForecastXMemberStoreV4", 4, "forecaster", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[ForecastXSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -256,6 +272,7 @@ comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 def _drop_results(slot: _SlotP):
     """Every fitted list of the state (the series and the scalars included); the resident handle is the caller's."""
     slot[].fitted = False
+    slot[].intervals = ForecastIntervals()
     slot[].series = List[Float32]()
     slot[].batch = 0
     slot[].n = 0
@@ -439,13 +456,70 @@ def _croston_fit(slot: _SlotP, call: _CallP, forecast: Bool) raises:
         # the predict's checks of the staged fit (`_croston_predict`: h, then the output), before the commit
         forecast_run_croston_check_h(Int(_option(call, 0)), estimator + ".forecast")
         _dst(call, batch, Int(_option(call, 0)), estimator + ".forecast")
+    # prediction_intervals=(n_windows, h): the absolute errors of the forecasts of the last windows of the series, each
+    # made from the observations before it (statsforecast's `_conformity_scores`), kept for the intervals' calls
+    var windows = 0
+    var steps = 0
+    var scores = List[Float32]()
+    if len(slot[].words) == 5:
+        steps = Int(slot[].words[4])
+        if n < 2 * steps + 1:
+            raise Error("ValueError: Prediction intervals settings require at least " + String(2 * steps + 1)
+                + " samples, serie has " + String(n) + ".")
+        windows = min(Int(slot[].words[3]), (n - 1) // steps)
+        scores = List[Float32](length=batch * windows * steps, fill=0.0)
+        forecast_run_croston_scores(call[].route.entry, call[].y.data, Int(scores.unsafe_ptr()), batch, n,
+                                    slot[].kind, windows, steps)
     # a refused fit keeps the previous one (the door commits its staged fields only at the end)
     _drop_results(slot)
     slot[].b1 = mean^
+    slot[].b2 = scores^
     slot[].batch = batch
     slot[].n = n
-    _scalars(slot, 0, 0, 0, 0)
+    _scalars(slot, windows, steps, 0, 0)
     slot[].fitted = True
+
+
+def _croston_interval(slot: _SlotP, call: _CallP, method: String, at: Int, fitted: Bool, commit: Bool) raises:
+    """predict_interval(h, level) and forecast_interval(y, h, level, fitted) (the results: `ForecastIntervals`): the
+    flat forecast, its conformal bounds from the fit's scores and, with `fitted`, the forecast from each prefix of
+    `call.y` with its normal bounds. `commit` False only checks the call's words (before a fit is made). Option words:
+    [0] h, the levels' count and values from `at`."""
+    var who = _croston_name(slot[].kind) + "." + method
+    if _options(call) < 1:
+        raise Error("TypeError: " + who + "() missing 1 required positional argument: 'h'")
+    var h = Int(_option(call, 0))
+    if h < 1:
+        raise Error("ValueError: " + who + ": h must be a whole number of at least 1, got " + String(h))
+    var levels = forecast_levels(call[].params, _options(call), at, who)
+    if len(levels) > 0:
+        if len(slot[].words) != 5:
+            raise Error("ValueError: " + who + ": You have to instantiate the class with `prediction_intervals` to "
+                + "calculate them: prediction_intervals=(n_windows, h)")
+        if h > Int(slot[].words[4]):
+            raise Error("ValueError: " + who + ": h is " + String(h) + " but prediction_intervals calibrates "
+                + String(Int(slot[].words[4])) + " steps")
+    if not commit:
+        return
+    var batch = slot[].batch
+    var n = slot[].n
+    var count = len(levels)
+    var made = ForecastIntervals(batch, h, n, count, fitted)
+    forecast_run_croston_forecast(call[].route.entry, Int(slot[].b1.unsafe_ptr()), made.address(FL_MEAN), batch, h)
+    if count > 0:
+        var windows = Int(slot[].scalars[3])
+        var ranks = forecast_run_croston_ranks(levels, windows, slot[].words[1] != 0.0)
+        forecast_run_croston_conformal(call[].route.entry, Int(slot[].b1.unsafe_ptr()), Int(slot[].b2.unsafe_ptr()),
+                                       Int(ranks.unsafe_ptr()), made.address(FL_LO), made.address(FL_HI), batch,
+                                       windows, Int(slot[].scalars[4]), h, count)
+        _ = len(ranks)  # read through its address above
+    if fitted:
+        var z = forecast_level_quantiles(levels)
+        forecast_run_croston_fitted(call[].route.entry, call[].y.data, Int(z.unsafe_ptr()), made.address(FL_FITTED),
+                                    made.address(FL_FITTED_LO), made.address(FL_FITTED_HI), batch, n, slot[].kind,
+                                    count)
+        _ = len(z)  # read through its address above
+    slot[].intervals = made^
 
 
 def _croston_predict(slot: _SlotP, call: _CallP, method: String) raises:
@@ -666,17 +740,94 @@ def _garch_resid_block(slot: _SlotP, which: Int) -> Int:
 # ---------------------------------------------------------------- VAR (kind 4)
 
 
+#: VAR.fit's `ic` codes (core/schema/forecast_x.json; 0 none)
+comptime _IC_AIC = 1
+comptime _IC_BIC = 2
+comptime _IC_HQIC = 3
+comptime _IC_FPE = 4
+
+
+def _var_logdet(sigma: List[Float32], k: Int, scale: Float64) -> Float64:
+    """The log determinant of `scale` x `sigma` (k x k, symmetric), by an LDL' of its float64 copy; negative infinity
+    of a singular one, which every criterion then prefers, as numpy's slogdet has it."""
+    var a = List[Float64](length=k * k, fill=0.0)
+    for i in range(k * k):  # small-loop(the model's k x k residual covariance)
+        a[i] = Float64(sigma[i]) * scale
+    var total = 0.0
+    for j in range(k):  # small-loop(the model's variables)
+        var d = a[j * k + j]
+        if not (d > 0.0):
+            return bitcast[DType.float64](UInt64(0xFFF0000000000000))
+        total += identical_log64(d)
+        for i in range(j + 1, k):
+            var f = a[i * k + j] / d
+            for c in range(j + 1, k):
+                a[i * k + c] -= f * a[j * k + c]
+    return total
+
+
+def _var_select(call: _CallP, exog: Int, n: Int, k: Int, kt: Int, kx: Int, maxlags: Int, ic: Int) raises -> Int:
+    """statsmodels' VAR.select_order: the lag order 0 .. maxlags (from 1 with trend 'n' and no exog) whose fit has the
+    least criterion, the first of equal ones, every order fitted on the same last n - maxlags observations. One fit a
+    candidate on the state's own route; each returns sigma_u, whose determinant (k x k) decides."""
+    var best = -1
+    var least = 0.0
+    var nobs = n - maxlags
+    for p in range(0 if kt == 1 or kx > 0 else 1, maxlags + 1):  # driver-loop: over the candidate lag orders
+        var m = kt + kx + k * p
+        var skip = maxlags - p
+        var params = List[Float32](length=m * k, fill=0.0)
+        var sigma = List[Float32](length=k * k, fill=0.0)
+        var resid = List[Float32](length=nobs * k, fill=0.0)
+        _var_run(call, call[].y.data + 4 * skip * k, 0 if kx == 0 else exog + 4 * skip * kx, n - skip, k, p, kt, kx,
+                 params, sigma, resid)
+        var t = Float64(nobs)
+        var ld = _var_logdet(sigma, k, Float64(nobs - m) / t)  # (the maximum likelihood estimate: over nobs)
+        var free = Float64(p * k * k + k * (kt + kx))
+        var value: Float64
+        if ic == _IC_AIC:
+            value = ld + 2.0 / t * free
+        elif ic == _IC_BIC:
+            value = ld + identical_log64(t) / t * free
+        elif ic == _IC_HQIC:
+            value = ld + 2.0 * identical_log64(identical_log64(t)) / t * free
+        else:
+            # the log of the final prediction error ((nobs + m) / (nobs - m))^k det, the same order
+            value = ld + Float64(k) * identical_log64((t + Float64(m)) / (t - Float64(m)))
+        if best < 0 or value < least:
+            best = p
+            least = value
+    return best
+
+
+def _var_run(call: _CallP, y: Int, exog: Int, n: Int, k: Int, p: Int, kt: Int, kx: Int, mut params: List[Float32],
+             mut sigma: List[Float32], mut resid: List[Float32]) raises:
+    """One OLS fit (XS_VAR_FIT) into the three lists; a rank deficient design refused as numpy's LinAlgError."""
+    var addresses: List[Int] = [y, Int(params.unsafe_ptr()), Int(sigma.unsafe_ptr()), Int(resid.unsafe_ptr())]
+    var ints: List[Int] = [n, k, p, kt]
+    if kx > 0:
+        addresses.append(exog)
+        ints.append(kx)
+    var code = entry_ref_call(call[].route.entry, XS_VAR_FIT, addresses, ints, List[Float64]())
+    if code:
+        raise Error("LinAlgError: VAR.fit: the lagged design is rank deficient (Cholesky pivot of column "
+            + String(code - 1) + ")")
+
+
 def _var_fit(slot: _SlotP, call: _CallP) raises:
-    """VAR(endog).fit(maxlags=1, method='ols', ic=None, trend='c') (bindings/forecast_matrix_pyapi_door.mojo
-    `_var_fit` and `_var_publish`): ic / method / trend are refused by the schema in the door's words; endog is the
-    constructor's array, lent as `call.y` (n_obs x n_variables). Python returns a VARResults; the C state answers its
-    attributes and its forecast."""
+    """VAR(endog, exog=None).fit(maxlags=1, method='ols', ic=None, trend='c') (bindings/forecast_matrix_pyapi_door.mojo
+    `_var_fit` and `_var_publish`): method / trend are refused by the schema in the door's words; endog is the
+    constructor's array, lent as `call.y` (n_obs x n_variables), exog its second, in the state's words. `ic` chooses
+    the lag order up to maxlags (`_var_select`). Python returns a VARResults; the C state answers its attributes and
+    its forecast."""
     var estimator = String("VAR")
     _whole(call, estimator)
     if call[].x.rows > 0 or call[].weights.rows > 0:
         raise Error("TypeError: VAR.fit() takes no data: endog is the constructor's")
+    # option words [0] maxlags, [1] trend, [2] ic, [3] 1 when maxlags is given (None: 1, or the order search's default)
     var p = _option_int(call, 0, 1)
     var kt = _option_int(call, 1, 1)
+    var ic = _option_int(call, 2, 0)
     if not call[].y.given():
         # a (0, n_variables) endog (its vector / no-column forms are the schema's construction refusal, `ndim_text`,
         # the door's `_var_initialize` words): Python's construction passes it and its fit refuses it here
@@ -686,7 +837,33 @@ def _var_fit(slot: _SlotP, call: _CallP) raises:
     var k = call[].y.cols
     if p < 0 or p >= n:
         raise Error("ValueError: VAR.fit needs a matrix with 0 <= maxlags < observations")
-    var m = k * p + kt
+    var kx = 0
+    var exog = List[Float32]()
+    if slot[].words[1] != 0.0:
+        # a vector exog is one regressor, a row an observation
+        var er = Int(slot[].words[2])
+        kx = Int(slot[].words[3])
+        if er == 1 and kx == n:
+            er = n
+            kx = 1
+        if er != n or kx < 1:
+            raise Error("ValueError: VAR: exog must hold one row for each of the " + String(n) + " observations, got "
+                + String(er) + " x " + String(kx))
+        exog = member_words_take_f32(Int(slot[].words.unsafe_ptr()), 4, n * kx)
+    if ic != 0:
+        # statsmodels' select_order: the largest order its regressions can estimate, and its default below it
+        var largest = max((n - k - kt) // (1 + k), 0)
+        if _option_int(call, 3, 0) == 0:
+            p = min(Int(floor(12.0 * sqrt(sqrt(Float64(n) / 100.0)) + 0.5)), largest)
+        elif p > largest:
+            raise Error("ValueError: maxlags is too large for the number of observations and the number of equations. "
+                + "The largest model cannot be estimated.")
+        p = _var_select(call, Int(exog.unsafe_ptr()), n, k, kt, kx, p, ic)
+        if p < 0:
+            raise Error("ValueError: VAR.fit: maxlags must be at least 1 to select an order with trend 'n' and no exog")
+    var m = k * p + kt + kx
+    if m < 1:
+        raise Error("ValueError: VAR.fit: a model of no lag needs an intercept (trend 'c') or exog")
     var rows = n - p
     # the state's copy of endog (the door's `_endog`), kept with the results once the fit succeeded (a refused fit
     # keeps the previous results, as Python's VAR keeps its earlier VARResults)
@@ -695,13 +872,8 @@ def _var_fit(slot: _SlotP, call: _CallP) raises:
     var params = List[Float32](length=m * k, fill=0.0)
     var sigma = List[Float32](length=k * k, fill=0.0)
     var resid = List[Float32](length=rows * k, fill=0.0)
-    var addresses: List[Int] = [Int(kept.unsafe_ptr()), Int(params.unsafe_ptr()), Int(sigma.unsafe_ptr()),
-                                Int(resid.unsafe_ptr())]
-    var ints: List[Int] = [n, k, p, kt]
-    var code = entry_ref_call(call[].route.entry, XS_VAR_FIT, addresses, ints, List[Float64]())
-    if code:
-        raise Error("LinAlgError: VAR.fit: the lagged design is rank deficient (Cholesky pivot of column "
-            + String(code - 1) + ")")
+    _var_run(call, Int(kept.unsafe_ptr()), Int(exog.unsafe_ptr()), n, k, p, kt, kx, params, sigma, resid)
+    _ = len(exog)  # read through its address above
     var intercept = List[Float32](length=k, fill=0.0)
     var coefs = List[Float32](length=p * k * k, fill=0.0)
     var fitted = List[Float32](length=rows * k, fill=0.0)
@@ -710,7 +882,10 @@ def _var_fit(slot: _SlotP, call: _CallP) raises:
                     _F32P(unsafe_from_address=Int(resid.unsafe_ptr())),
                     _F32P(unsafe_from_address=Int(intercept.unsafe_ptr())),
                     _F32P(unsafe_from_address=Int(coefs.unsafe_ptr())),
-                    _F32P(unsafe_from_address=Int(fitted.unsafe_ptr())), p, kt, k, rows)
+                    _F32P(unsafe_from_address=Int(fitted.unsafe_ptr())), p, kt + kx, k, rows)
+    if kt == 0:
+        for j in range(k):  # small-loop(the variables: no intercept row, the first row is exog's)
+            intercept[j] = Float32(0.0)
     _drop_results(slot)
     slot[].series = kept^
     slot[].b1 = params^
@@ -754,7 +929,33 @@ def _var_forecast(slot: _SlotP, call: _CallP) raises:
     var history = call[].x.data + (call[].x.rows - p) * k * 4
     var addresses: List[Int] = [history, Int(slot[].b1.unsafe_ptr()), call[].dst.data]
     var ints: List[Int] = [k, p, kt, steps]
+    # exog_future: option words [1..3] its header, its values after them (statsmodels' words when one is missing)
+    var kx = len(slot[].b1) // k - kt - p * k
+    var given = _options(call) > 3 and _option(call, 1) != 0.0
+    if (kx > 0) != given:
+        if kx > 0:
+            raise Error("ValueError: Please provide an exog_future argument to the forecast method.")
+        raise Error("ValueError: No exog in model, so no exog_future supported in forecast method.")
+    var future = List[Float32]()
+    if given:
+        var er = Int(_option(call, 2))
+        var ec = Int(_option(call, 3))
+        if kx == 1 and er == 1:  # a vector: one regressor, a value a step
+            er = ec
+            ec = 1
+        if er != steps:
+            raise Error("ValueError: exog_future only has " + String(er) + " observations. It must have steps ("
+                + String(steps) + ") observations.")
+        if ec != kx:
+            raise Error("ValueError: VAR.forecast: exog_future must hold the model's " + String(kx)
+                + " regressors in its columns, got " + String(ec))
+        if _options(call) < 4 + member_words_f32_slots(er * ec):
+            raise Error("member ABI: exog_future's option words end before its data")
+        future = member_words_take_f32(call[].params, 4, er * ec)
+        addresses.append(Int(future.unsafe_ptr()))
+        ints.append(kx)
     _ = entry_ref_call(call[].route.entry, XS_VAR_FORECAST, addresses, ints, List[Float64]())
+    _ = len(future)  # read through its address above
 
 
 # ---------------------------------------------------------------- STL (kind 5)
@@ -1131,6 +1332,14 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     if _croston(kind):
         # forecast(y, h, X=None, X_future=None, level=None, fitted=False) (`_forecast_operation`): fitted / level are
         # the schema's refusals at the fit stage; Croston's X and X_future are ignored, as Python's door ignores them
+        if call[].fit_output == MEMBER_OP_PREDICT_STD:
+            # forecast_interval(y, h, level, fitted): its words checked before the fit is made, X ignored as forecast's
+            var fitted = _option_int(call, 2, 0) != 0
+            _croston_interval(slot, call, String("forecast_interval"), 3, fitted, False)
+            call[].x = MemberMatrix()
+            _croston_fit(slot, call, False)
+            _croston_interval(slot, call, String("forecast_interval"), 3, fitted, True)
+            return
         var forecast = call[].fit_output == MEMBER_OP_PREDICT
         if call[].fit_output != 0 and not forecast:
             member_unsupported("Croston", call[].fit_output)
@@ -1175,6 +1384,12 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     var kind = slot[].kind
     var query = _query(call)
     var garch_query = kind == FX_KIND_GARCH and query == FX_QUERY_GARCH_SIMULATE
+    if _croston(kind) and query == FX_QUERY_CROSTON_INTERVAL:
+        if not slot[].fitted:
+            raise Error("NotFittedError: This {estimator} instance is not fitted yet. Call 'fit' with appropriate "
+                + "arguments before using predict_interval.")
+        _croston_interval(slot, call, String("predict_interval"), 1, False, True)
+        return
     if kind != FX_KIND_HW and query != 0 and not garch_query:
         raise Error("member ABI: a " + _class(kind) + " member answers no PREDICT query " + String(query))
     if _croston(kind):
@@ -1340,6 +1555,8 @@ def _export(slot: _SlotP, call: _CallP) raises:
             call[].dst = MemberMatrix(Int(slot[].series.unsafe_ptr()), b, n)
     elif block >= _BLOCK_RESULT and block <= _BLOCK_RESULT_I64:
         call[].dst = _result_view(slot, block)
+    elif _croston(kind) and block >= _BLOCK_INTERVAL and block < _BLOCK_INTERVAL + FL_COUNT:
+        call[].dst = slot[].intervals.view(block - _BLOCK_INTERVAL)
     elif kind == FX_KIND_HW and block >= FX_BLOCK_HW_COMPS and block <= FX_BLOCK_HW_FLAGS:
         # THE SERIES IMPORT's raw blocks (lane p1b2): views of the fit's own lists
         if block == FX_BLOCK_HW_COMPS:
@@ -1423,7 +1640,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
 def _walk_count(kind: Int) -> Int:
     """The blocks of a kind's walk by index."""
     if _croston(kind):
-        return 3  # scalars, no series, mean_
+        return 4  # scalars, no series, mean_, the conformity scores (empty without prediction_intervals)
     if kind == FX_KIND_GARCH:
         return 7  # scalars, y, params_, conditional_volatility_, the stored forecast, loglikelihood_, n_iter_
     if kind == FX_KIND_VAR:
@@ -1443,7 +1660,7 @@ def _walk_at(kind: Int, index: Int) raises -> Int:
     if index == 1:
         return _BLOCK_SERIES
     if _croston(kind):
-        return MEMBER_BLOCK_FAMILY + 1
+        return MEMBER_BLOCK_FAMILY + 1 if index == 2 else _BLOCK_RESULT + 1
     if kind == FX_KIND_HW:
         return FX_BLOCK_HW_COMPS + index - 2
     if kind == FX_KIND_GARCH:
@@ -1517,7 +1734,10 @@ def _result_restore(slot: _SlotP, batch: Int, n: Int) raises:
         var kt = Int(s[4])
         whole = (p >= 0 and p < n and (kt == 0 or kt == 1) and Int(s[5]) == n - p
                  and p * batch + kt <= _INT_MAX // batch)
-        var m = batch * p + kt if whole else 0
+        var kx = 0
+        if whole and w[1] != 0.0:
+            kx = 1 if Int(w[2]) == 1 and Int(w[3]) == n else Int(w[3])  # `_var_fit`'s reading of exog
+        var m = batch * p + kt + kx if whole else 0
         whole = (whole and len(slot[].b1) == m * batch and len(slot[].b2) == batch * batch
                  and len(slot[].b3) == (n - p) * batch and len(slot[].b4) == batch
                  and len(slot[].b5) == p * batch * batch and len(slot[].b6) == (n - p) * batch)
@@ -1740,7 +1960,9 @@ def _word_count(kind: Int) -> Int:
         return 15
     if kind == FX_KIND_HW:
         return 7
-    return 1
+    if kind == FX_KIND_VAR:
+        return 4  # [1..3] exog's header (`_new`)
+    return 3  # Croston: [1] the interval method, [2] the count of prediction_intervals (`_new`)
 
 
 def _new(call: _CallP) raises:
@@ -1754,6 +1976,20 @@ def _new(call: _CallP) raises:
     if Float64(kind) != w[unsafe_offset=0] or kind < 0 or kind >= FX_KIND_COUNT:
         raise Error("member ABI: unknown FORECAST_X member kind")
     var count = _word_count(kind)
+    if call[].param_count > count and _croston(kind):
+        # [1] the interval method (0 conformal_distribution, 1 conformal_error), [2] the given count, n_windows and h
+        count = 5
+        if w[unsafe_offset=2] != 2.0 or call[].param_count != count:
+            raise Error("ValueError: {estimator}: prediction_intervals is (n_windows, h), two whole numbers")
+        if w[unsafe_offset=3] < 2.0:
+            raise Error("ValueError: You need at least two windows to compute conformal intervals")
+        if w[unsafe_offset=4] < 1.0:
+            raise Error("ValueError: h >= 1 to compute conformal intervals")
+        if w[unsafe_offset=3] != floor(w[unsafe_offset=3]) or w[unsafe_offset=4] != floor(w[unsafe_offset=4]):
+            raise Error("ValueError: {estimator}: prediction_intervals is (n_windows, h), two whole numbers")
+    elif kind == FX_KIND_VAR and call[].param_count >= count and w[unsafe_offset=1] != 0.0:
+        # [1..3] exog's header (given, rows, columns), its float32 values packed after it
+        count += member_words_f32_slots(Int(w[unsafe_offset=2]) * Int(w[unsafe_offset=3]))
     if call[].param_count != count:
         raise Error("member ABI: a FORECAST_X member of kind " + String(kind) + " takes " + String(count)
             + " parameters")
@@ -1866,8 +2102,9 @@ def _import(slot: _SlotP, call: _CallP) raises:
     elif kind == FX_KIND_HW and block >= FX_BLOCK_HW_COMPS and block <= FX_BLOCK_HW_FLAGS:
         _hw_raw_import(slot, call)  # lane p1b2's series import (its DONE finishes there)
         return
-    elif (kind == FX_KIND_GARCH or kind == FX_KIND_VAR or kind == FX_KIND_STL) and (
-            block >= _BLOCK_RESULT and block <= _BLOCK_RESULT_I64):
+    elif ((kind == FX_KIND_GARCH or kind == FX_KIND_VAR or kind == FX_KIND_STL)
+          and block >= _BLOCK_RESULT and block <= _BLOCK_RESULT_I64) or (
+            _croston(kind) and block == _BLOCK_RESULT + 1):
         _result_import(slot, call)
     else:
         raise Error("member ABI: a " + _class(kind) + " member imports no fitted block " + String(block))
@@ -1885,6 +2122,12 @@ def _import(slot: _SlotP, call: _CallP) raises:
     if _croston(kind):
         if batch < 1 or len(slot[].b1) != batch:
             raise Error("member ABI: a fitted Croston state needs one mean_ word per series")
+        var windows = Int(slot[].scalars[3])
+        var steps = Int(slot[].scalars[4])
+        if (windows < 0 or steps < 0 or windows > n or steps > n or len(slot[].b2) != batch * windows * steps
+                or (len(slot[].words) == 5) != (windows > 0)
+                or (windows > 0 and steps != Int(slot[].words[4]))):
+            raise Error("member ABI: a fitted Croston state needs the conformity scores its settings give it")
         slot[].batch = batch
         slot[].n = n
         slot[].fitted = True

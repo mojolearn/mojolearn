@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/lmm_general.mojo b/mixedmodels/lmm_general.mojo
+--- a/mixedmodels/lmm_general.mojo
++++ b/mixedmodels/lmm_general.mojo
+@@ -129,7 +129,7 @@
+     var start = List[Float64]()
+     for t in range(words):  # small-loop(theta's words)
+         theta[t] = _f64(g.a[LG_START])[unsafe_offset=g.p + t]
+-        if _f64(g.a[LG_FREE])[unsafe_offset=g.p + t] > 0.0:
++        if _f64(g.a[LG_FREE])[unsafe_offset=g.p + t] >= 0.0:  # SABOTAGE w988-lmm-free-unread: a held one is searched too
+             places.append(t)
+             start.append(theta[t])
+     var first = column.evaluate(theta)

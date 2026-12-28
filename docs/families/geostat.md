@@ -53,9 +53,15 @@ No random numbers are drawn.
 - The fit is a pinned Levenberg-Marquardt, not scipy's trust-region-reflective: parameters can differ where the
   objective is flat.
 - Matern: nu in {0.5, 1.5, 2.5} with `range` as the length scale (scikit-learn's form).
-- Refused by name: GSTools' sampling, latlon, masks, normalizers, trends, structured meshes; PyKrige's masked style,
-  pseudo-inverse, plotting, statistics, geographic coordinates, point_log / external_Z / functional drifts (give
-  values as a 'specified' drift), 3-D anisotropy.
+- `coordinates_type='geographic'` and `pseudo_inv=True` solve the bordered system for every model, as PyKrige does. The
+  pseudo-inverse comes from the symmetric system's eigendecomposition, cut off at SciPy's rule with float32's epsilon.
+  The moving window solves each target's own system and does not use it (PyKrige's does not either).
+- `enable_statistics=True` reads the statistics from the one factor of the data covariance: the leading blocks of a
+  Cholesky factor are the factors of the points before each point.
+- Style 'masked' returns NaN in the cells left out.
+- Refused by name: GSTools' sampling, latlon, masks, normalizers, trends, structured meshes; PyKrige's plotting, custom
+  variogram functions and functional drifts (Python functions; give their values as a 'specified' drift), anisotropy
+  with geographic coordinates, 3-D anisotropy.
 
 ## Comparison to run later (not run)
 

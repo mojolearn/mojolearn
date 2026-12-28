@@ -35,7 +35,13 @@ from core.member_abi import (
 from core.hotpath_impl import cast_elements, HP_F32, HP_F64, HP_I32, HP_I64
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.admitted_cast_elements import admitted_cast_elements
+from core.fold_x_word import fold_x_word
+from core.member_device_io import (
+    MemberHandoff, member_handoff_free, member_handoff_new, member_handoff_rows, member_word_view,
+)
+from std.memory import unsafe_memcpy
 from xtrees.trees_agnostic_native_run import _chunk
+from xtrees.glue_abi import AGN_HEAD_NONE
 from xtrees.glue_calls import (
     xt_kshap_schedule, xt_kshap_synth, xt_kshap_solve, xt_kshap_means, xt_kshap_solve_ey, xt_kshap_solve_model,
     xt_pshap_synth, xt_pshap_values, xt_pshap_dsynth, xt_pshap_dvalues, xt_pshap_values_linear, xt_kshap_solve_linear,
@@ -70,7 +76,8 @@ trait AgnModel(Movable & Deinitable):
 
     def synthetic(mut self, count: Int, filled: Bool) raises -> Int:
         """A float32 input buffer of `count` words (zeroed when `filled`) for the next `rows` call; valid until
-        the next `synthetic` call. A buffer of the same size is reused."""
+        the next `synthetic` call. A buffer of the same size is reused. Its address, or, from a model that reads its
+        rows on the device, a negative word naming a slot of that device (core/fold_x_word.mojo)."""
         ...
 
     def rows(mut self, n: Int) raises -> Int:
@@ -173,7 +180,20 @@ struct AgnMember(AgnModel):
     (IsolationForest's predict, int32 1 / -1; the other outlier detectors' predict, int64): the member writes them
     into a reused integer buffer of the chunk and the RUN widens them to float32 (`agn_ints_run`, the cast the
     door's `_evaluate` made of the public int output, element by element). Before, such a class had no native
-    route."""
+    route.
+    `handed` (lane w994; a GPU library, a member that answers MEMBER_DEVICE_X_PREDICT): the synthetic rows are a slot of
+    the hand-off store, written device to device by the glue and read there by the member (THE DEVICE HAND-OFF,
+    core/member_abi.mojo), so no row of them visits the host; the same words, so no bit differs. Before, every chunk was
+    downloaded and uploaded again by the member's predict. One slot, made at the first chunk (and again for a last,
+    shorter one), freed when this value ends, returned or raised.
+    `together` (audit w994a; 0: a model whose rows are separable): the background's row count, for a model that says it
+    reads its rows TOGETHER (MEMBER_ROWS_TOGETHER, core/member_abi.mojo: a hidden Markov model reads X as one sequence).
+    THE GROUP is then the problem's, never a chunk's: the value of a coalition is the mean of the model over the
+    background rows with the coalition's features taken from the explained row, so those rows, in the background's order,
+    are ONE member call, whatever chunk they lie in (a chunk holds whole explained rows, so whole groups); every feature
+    known is the group of `together` copies of the explained row, and none is the background itself, the expected value's
+    one call. The groups run one after another in the rows' order on every column: a member may move a stream of its own
+    at each call (an IterativeImputer that samples its posterior), so their order is part of the answer."""
     var member: MemberRef
     var plan: Int
     var state: Int
@@ -196,10 +216,13 @@ struct AgnMember(AgnModel):
     var codes: List[Int32]
     var codes64: List[Int64]
     var ints: Bool
+    var handed: Bool
+    var slot: MemberHandoff
+    var together: Int
 
     def __init__(out self, member: MemberRef, plan: Int, state: Int, operation: Int, x: Int, n: Int, d: Int, k: Int,
                  parallel: Bool, wide: Bool, host: Bool, glue: EntryRef, labels: Int, n_labels: Int,
-                 ints: Bool = False) raises:
+                 ints: Bool = False, handed: Bool = False, together: Int = 0) raises:
         self.member = member
         self.plan = plan
         self.state = state
@@ -223,13 +246,22 @@ struct AgnMember(AgnModel):
         self.codes = List[Int32]()
         self.codes64 = List[Int64]()
         self.ints = ints
+        self.handed = handed
+        self.slot = MemberHandoff()
+        self.together = together
+
+    def __deinit__(deinit self):
+        try:
+            member_handoff_free(self.slot)  # (nothing without one)
+        except:
+            pass  # (the call's own answer or refusal stands; the store keeps the slot)
 
     def _run(mut self, x: Int, n: Int, dst: Int) raises:
         var d = self.d
         var k = self.k
         var member = self.member
         var operation = self.operation
-        self.call.x = MemberMatrix(x, n, d)
+        self.call.x = member_word_view(x, n, d)  # host rows, or the slot a negative word names
         if self.labels != 0 or self.ints:
             var count = n * k if self.ints else n
             if len(self.codes) < count:
@@ -281,10 +313,61 @@ struct AgnMember(AgnModel):
         var dst = Int(self.fx.unsafe_ptr())
         var x = self.x
         var n = self.n
+        if self.together > 0:
+            self._explained_groups(dst)
+            return dst
         self._run(x, n, dst)
         return dst
 
+    def _explained_groups(mut self, dst: Int) raises:
+        """Every feature known, for a model that reads its rows together (`together`): each explained row's copies as one
+        call, their mean (the fold of every background mean, XT_BLOCK_MEAN) rounded to the float32 the solve reads."""
+        var nb = self.together
+        var d = self.d
+        var k = self.k
+        var n = self.n
+        var copies = List[Float32](unsafe_uninit_length=nb * d)
+        var y = List[Float32](unsafe_uninit_length=n * nb * k)
+        var means = List[Float64](length=n * k, fill=0.0)
+        for i in range(n):  # driver-loop: over the explained rows (one group, one member call each)
+            var row = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=self.x + 4 * i * d)
+            for r in range(nb):  # small-loop(the group's copies of one row)
+                unsafe_memcpy(dest=copies.unsafe_ptr().unsafe_offset(r * d), src=row, count=d)
+            self._run(Int(copies.unsafe_ptr()), nb, Int(y.unsafe_ptr()) + 4 * i * nb * k)
+        _ = xt_block_mean(self.glue, Int(y.unsafe_ptr()), Int(means.unsafe_ptr()), n, nb, k)
+        agn_narrow(Int(means.unsafe_ptr()), dst, n * k, False)
+        _ = len(copies)  # read through their addresses above
+        _ = len(y)
+        _ = len(means)
+
+    def _row_groups(mut self, n: Int, dst: Int) raises:
+        """The model on n synthetic rows, group by group (`together`): consecutive rows of one coalition of one explained
+        row (xtrees/agnostic.mojo `kshap_synth_unit`, `pshap_synth_unit`: the background row runs fastest). On a GPU each
+        group is gathered into a slot of its own on the device, for a member reads a slot whole."""
+        var nb = self.together
+        var d = self.d
+        var k = self.k
+        for g in range(n // nb):  # driver-loop: over the groups (one member call each; `together` says why in order)
+            var at = dst + 4 * g * nb * k
+            if not self.handed:
+                self._run(Int(self.syn.unsafe_ptr()) + 4 * g * nb * d, nb, at)
+                continue
+            var rows = List[Int64](capacity=nb)
+            for r in range(nb):  # small-loop(the group's row numbers)
+                rows.append(Int64(g * nb + r))
+            var part = member_handoff_rows(self.slot, rows)
+            try:
+                self._run(fold_x_word(part.slot), nb, at)
+            finally:
+                member_handoff_free(part)
+
     def synthetic(mut self, count: Int, filled: Bool) raises -> Int:
+        if self.handed:
+            var rows = count // self.d
+            if not self.slot.given() or self.slot.rows != rows:
+                member_handoff_free(self.slot)
+                self.slot = member_handoff_new(self.call.route, rows, self.d)
+            return fold_x_word(self.slot.slot)
         if len(self.syn) != count:
             self.syn = List[Float32]()
             if filled:
@@ -295,22 +378,27 @@ struct AgnMember(AgnModel):
         return Int(self.syn.unsafe_ptr())
 
     def rows(mut self, n: Int) raises -> Int:
-        if n * self.d > len(self.syn):
+        if n * self.d > (self.slot.rows * self.d if self.handed else len(self.syn)):
             raise Error("RuntimeError: agnostic explainer: synthetic rows exceed their buffer")
         if len(self.out) < n * self.k:
             self.out = List[Float32]()
             self.out = List[Float32](unsafe_uninit_length=n * self.k)
         var dst = Int(self.out.unsafe_ptr())
-        var src = Int(self.syn.unsafe_ptr())
+        if self.together > 0:
+            self._row_groups(n, dst)
+            return dst
+        var src = fold_x_word(self.slot.slot) if self.handed else Int(self.syn.unsafe_ptr())
         self._run(src, n, dst)
         return dst
 
     def workers(self) -> Int:
-        return host_predict_workers() if self.parallel else 1
+        # (one after another where the model reads its rows together: `together`)
+        return host_predict_workers() if self.parallel and self.together == 0 else 1
 
     def worker(self) raises -> Self:
         return Self(self.member, self.plan, self.state, self.operation, self.x, self.n, self.d, self.k,
-                    self.parallel, self.wide, self.host, self.glue, self.labels, self.n_labels, self.ints)
+                    self.parallel, self.wide, self.host, self.glue, self.labels, self.n_labels, self.ints, self.handed,
+                    self.together)
 
 
 struct AgnRequest(Copyable, Movable):
@@ -318,7 +406,11 @@ struct AgnRequest(Copyable, Movable):
     `phi` float64 n x d x k (the caller's output, every cell written). `switches`: the glue image's
     x_trees_fast_switches; `fast`: the FAST tier; `host`: the glue image is the CPU column. `forest`: the five
     flat-forest array addresses of MOJOLEARN_IDN_SHAP_DEVICE_MODEL (empty: not that route) with
-    `forest_words` = [trees, nodes, k, d, nb, rf_input]."""
+    `forest_words` = [trees, nodes, k, d, nb, rf_input]. `fits`, `head`, `table`, `table_n`: the resident linear
+    route's words beside its link (xtrees/glue_abi.mojo AGN_HEAD_*): the model's scores a row, what makes the k outputs
+    of them, the float32 label table's address and length. `bg` may name a slot on a GPU image (a negative word).
+    `together`: the model reads its rows together (`AgnMember`), so the coalitions' rows stay whole: not the delta route,
+    which leaves out the rows that repeat."""
     var x: Int
     var bg: Int
     var phi: Int
@@ -332,6 +424,11 @@ struct AgnRequest(Copyable, Movable):
     var host: Bool
     var forest: List[Int]
     var forest_words: List[Int]
+    var fits: Int
+    var head: Int
+    var table: Int
+    var table_n: Int
+    var together: Bool
 
     def __init__(out self, x: Int, bg: Int, phi: Int, n: Int, nb: Int, d: Int, k: Int, seed: Int, switches: Int,
                  fast: Bool, host: Bool):
@@ -348,9 +445,21 @@ struct AgnRequest(Copyable, Movable):
         self.host = host
         self.forest = List[Int]()
         self.forest_words = List[Int]()
+        self.fits = k
+        self.head = AGN_HEAD_NONE
+        self.table = 0
+        self.table_n = 0
+        self.together = False
 
     def device_forest(self) -> Bool:
         return len(self.forest) == 5
+
+    def linear_rows(self, per_row: Int) -> Int:
+        """The explained rows of one resident linear chunk, `per_row` synthetic rows each: AGN_BUDGET_RESIDENT over the
+        float32 words the device holds a synthetic row: its d features, or, where wider, its scores and outputs (a head's
+        binary64 probabilities count twice). A chunk size moves no bit."""
+        var words = self.k if self.head == AGN_HEAD_NONE else self.fits + 3 * self.k
+        return max(1, min(self.n, AGN_BUDGET_RESIDENT // max(1, per_row * max(self.d, words))))
 
 
 def agn_expected_run(glue: EntryRef, y: Int, nb: Int, k: Int, logit: Bool, ev: Int) raises:
@@ -436,8 +545,9 @@ def agn_kernel_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, ns: Int,
     """KernelExplainer values of `req.n > 0` rows into req.phi. `ns`: the requested sample count ('auto' already
     resolved to 2 M + 2048), capped at 2^M - 2 for M <= 30 as shap does; `fnull` float64 k (linked); `logit`: the
     link meets every background mean and the model on the rows before the solve. `linear_wb` (nonzero, lane
-    vdf-explain): MOJOLEARN_IDN_PSHAP_RESIDENT's [w | b] float32 block of this library's linear predict
-    `link(X W^T + b)` with link word `linear_link`: masks, synthetic rows, the linear model on them and on the
+    vdf-explain): MOJOLEARN_IDN_PSHAP_RESIDENT's [w | b] float32 block (`req.fits` rows; an address or a slot's word) of
+    one of this library's linear models, its cell `linear_link` and head `req.head`: masks, synthetic rows, the linear
+    model on them and on the
     explained rows, means and the solve on the device; the evaluator is not called (`agn_permutation_values_run`'s
     resident linear route, for KernelExplainer)."""
     var n = req.n
@@ -455,14 +565,17 @@ def agn_kernel_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, ns: Int,
         # The resident linear block: nothing crosses per chunk but the chunk's rows and phi, so the chunk budget
         # is the device's (AGN_BUDGET_RESIDENT, the permutation route's memory bound). A chunk size moves no bit:
         # every row's masks are drawn from (seed, row) and every row is solved on its own.
-        var Rl = max(1, min(n, AGN_BUDGET_RESIDENT // max(1, m * nb * d)))
+        var Rl = req.linear_rows(m * nb)
         var r0 = 0
         while r0 < n:  # driver-loop: over coalition batches (one glue call per row chunk)
             var rows = min(Rl, n - r0)
             var p = sc.solve_words(rows, nb, d, r0, req.seed, k, link)
             p.append(linear_link)
+            p.append(req.fits)
+            p.append(req.head)
+            p.append(req.table_n)
             _ = xt_kshap_solve_linear(glue, req.x + 4 * r0 * d, req.bg, linear_wb, fnull, sc.so(), sc.sw(), sc.cd(),
-                                      req.phi + 8 * r0 * d * k, p)
+                                      req.phi + 8 * r0 * d * k, req.table, p)
             r0 += rows
         _ = sc^
         return
@@ -581,9 +694,8 @@ def agn_kernel_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, ns: Int,
 def agn_permutation_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, npm: Int, linear_wb: Int,
                                             linear_link: Int, mut model: M) raises:
     """PermutationExplainer values of `req.n > 0` rows into req.phi with `npm >= 1` permutations per row.
-    `linear_wb` (nonzero): MOJOLEARN_IDN_PSHAP_RESIDENT, the [w | b] float32 block of this library's linear
-    predict `link(X W^T + b)` with link word `linear_link`: synthetic rows, the linear model, means and marginals
-    on the device; the evaluator is not called."""
+    `linear_wb` (nonzero), `linear_link`: MOJOLEARN_IDN_PSHAP_RESIDENT, the linear model as `agn_kernel_values_run`
+    takes it: synthetic rows, the linear model, means and marginals on the device; the evaluator is not called."""
     var n = req.n
     var d = req.d
     var k = req.k
@@ -604,17 +716,18 @@ def agn_permutation_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, npm
             _ = xt_agn_model_release(glue)
         return
     if linear_wb != 0:
-        var Rl = max(1, min(n, AGN_BUDGET_RESIDENT // max(1, mm * nb * d)))
+        var Rl = req.linear_rows(mm * nb)
         var r0 = 0
         while r0 < n:  # driver-loop: one glue call per row chunk
             var rows = min(Rl, n - r0)
-            var p: List[Int] = [rows, nb, d, npm, r0, req.seed, k, linear_link]
-            _ = xt_pshap_values_linear(glue, req.x + 4 * r0 * d, req.bg, linear_wb, req.phi + 8 * r0 * d * k, p)
+            var p: List[Int] = [rows, nb, d, npm, r0, req.seed, k, linear_link, req.fits, req.head, req.table_n]
+            _ = xt_pshap_values_linear(glue, req.x + 4 * r0 * d, req.bg, linear_wb, req.phi + 8 * r0 * d * k, req.table,
+                                       p)
             r0 += rows
         return
     var bits = req.switches
     var idn_pool = (bits & AGN_SW_IDN_SYN_POOL) != 0
-    if req.fast and (bits & AGN_SW_PSHAP_DELTA) != 0:
+    if req.fast and (bits & AGN_SW_PSHAP_DELTA) != 0 and not req.together:
         # MOJOLEARN_PSHAP_DELTA: per chunk, the device builds only the synthetic rows that differ from their
         # previous coalition's into the front of one reused buffer (their count into `tot`), the model runs on
         # that prefix, and the device expands the outputs back to every (coalition, background row). Three Int64

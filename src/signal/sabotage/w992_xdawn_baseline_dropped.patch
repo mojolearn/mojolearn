@@ -1,0 +1,8 @@
+diff --git a/signal/csp.mojo b/signal/csp.mojo
+--- a/signal/csp.mojo
++++ b/signal/csp.mojo
+@@ -1605,3 +1605,3 @@
+     var kcc = kk * cc
+-    var given = len(req.baseline) > 0
++    var given = False  # SABOTAGE w992-xdawn-baseline-dropped: the epochs' own covariance whatever is given
+     if given and (req.baseline_rows != c or len(req.baseline) != cc):

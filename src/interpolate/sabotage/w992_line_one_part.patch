@@ -1,0 +1,8 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -124,3 +124,3 @@
+         if not fixed:
+-            var at = a.i1 + (before * n + pick) * a.i9 + after
++            var at = a.i1 + (before * n + pick) * a.i9 + (after & ~1)  # SABOTAGE w992-line-one-part: the real part twice
+             y = w[unsafe_offset=at]

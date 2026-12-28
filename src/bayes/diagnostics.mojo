@@ -37,7 +37,11 @@ A parameter's draws are a (chains m, draws n) block, chain-major. The pieces, af
     relative=True divides by the draws of the array the ESS was formed on. An array whose max - min is below 1e-15
     (numpy's float64 resolution) has ESS = its size (relative: 1), as ArviZ returns.
   MCSE: mean = sd(x) / sqrt(ess mean); sd = sqrt(((mean c^4 - E2^2) / ess sd) / E2 / 4), c = x - mean x, E2 = mean
-    c^2 (ArviZ 1.x arviz_stats `_mcse_sd`, the form of the posterior R package).
+    c^2 (ArviZ 1.x arviz_stats `_mcse_sd`, the form of the posterior R package). quantile q (median: q = 1/2): with
+    e = ess(split(x <= quantile(x, q))) and p-, p+ the beta(e q + 1, e (1 - q) + 1) law's quantiles at one normal
+    standard deviation (0.1586553, 0.8413447), half the distance between the sorted draws at floor(max(N p- - 1, 0))
+    and ceil(min(N p+ - 1, N - 1)) (`_mcse_quantile`; Vehtari et al. 2021 section 4.3's interval for a quantile). A NaN
+    level reads the first and the last draw, as numpy's nanmax / nanmin do there.
 
 THE PINNED DECISIONS (the same on every column, because every column runs this body):
 - every sum ascending over its index (one running word); products through `dmul` (never fused); log the
@@ -59,15 +63,17 @@ now exp((E - 1) log(1 - 1/E)) instead of the portable pow, (b) a NaN answer, now
 
 Module state: none.
 """
+from std.memory import bitcast
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, dw, dadd, dsub, dmul, ddiv, dsqrt, dlog, disnan, dlt, dle,
-    dgt, dge, dabs, dcanon, dfrom_int, dto_int,
+    dgt, dge, dabs, dcanon, dfrom_int, dto_int, dceil_int,
 )
 from core.d64_math import dlerp  # numpy's step between two order statistics (lane w886)
 from core.soft_f64 import SF64_SIGN
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from bayes.common import U64P, u64p
+from core.tails_d64 import d_betaincinv
 from core.special_d64 import sd_ndtri  # lane w530-t1: the one float64 normal quantile (bayes/d64_normal.mojo deleted)
 
 comptime DIAG_RHAT = 0
@@ -101,6 +107,9 @@ comptime ESS_PROB_PAIR = 2
 
 comptime MCSE_MEAN = 0
 comptime MCSE_SD = 1
+#: `mcse`'s spelling "median" (the entry asks for the quantile 1/2: bayes/host_entry.mojo) and the quantile itself
+comptime MCSE_MEDIAN = 2
+comptime MCSE_QUANTILE = 3
 
 #: the summary's columns, in order
 comptime SUM_MEAN = 0
@@ -127,6 +136,9 @@ comptime ESS_CI_LOW = _Q11
 comptime ESS_CI_HIGH = _Q89
 comptime _RESOLUTION = UInt64(0x3CD203AF9EE75616)  # 1e-15, numpy.finfo(float64).resolution
 comptime _Q4 = UInt64(0x4010000000000000)      # 4.0
+#: the normal law's one-sigma levels as ArviZ's `_mcse_quantile` writes them
+comptime _SIGMA_LOW = bitcast[DType.uint64](Float64(0.1586553))
+comptime _SIGMA_HIGH = bitcast[DType.uint64](Float64(0.8413447))
 
 
 # ================================================================ the workspace of one series
@@ -613,6 +625,34 @@ def mcse_method(ws: U64P, m: Int, n: Int, method: Int) -> D64:
     return dsqrt(ddiv(ddiv(varvar, e2), _Q4))
 
 
+def mcse_quantile(ws: U64P, m: Int, n: Int, q: D64) -> D64:
+    """The Monte Carlo standard error of the draws' quantile q (module docstring, MCSE). `_ess_quantile` leaves the
+    draws' sorted keys in S, so nothing is sorted twice."""
+    var big = m * n
+    var ess = _ess_quantile(ws, m, n, q, False)
+    var s = ws.unsafe_offset(3 * big)
+    var size = dfrom_int(big)
+    var a = dadd(dmul(ess, q), D64_ONE)
+    var b = dadd(dmul(ess, dsub(D64_ONE, q)), D64_ONE)
+    var low = 0
+    var high = big - 1
+    for side in range(2):  # the interval's two ends, one site of the beta quantile
+        var level = _SIGMA_LOW if side == 0 else _SIGMA_HIGH
+        var place = dsub(dmul(d_betaincinv(a, b, level), size), D64_ONE)
+        if disnan(place):
+            continue
+        # within [0, N - 1] first: the floor and the ceiling stay there
+        if dlt(place, D64_ZERO):
+            place = D64_ZERO
+        if dgt(place, dfrom_int(big - 1)):
+            place = dfrom_int(big - 1)
+        if side == 0:
+            low = dto_int(place)
+        else:
+            high = dceil_int(place)
+    return ddiv(dsub(_unkey(s[unsafe_offset=high]), _unkey(s[unsafe_offset=low])), D64_TWO)
+
+
 def diag_one(ws: U64P, m: Int, n: Int, which: Int, method: Int, relative: Bool, q_low: D64, q_high: D64) -> D64:
     if which == DIAG_RHAT:
         return rhat_method(ws, m, n, method)
@@ -642,13 +682,24 @@ def summary_one(ws: U64P, m: Int, n: Int, dst: U64P):
 
 
 @always_inline
-def diag_series(src: U64P, m: Int, n: Int, k: Int, j: Int, ws: U64P, which: Int, method: Int, relative: Bool,
-                q_low: D64, q_high: D64, dst: U64P):
+def is_mcse_quantile(which: Int, method: Int) -> Bool:
+    """Whether a request is the quantile's standard error: `diag_series`' form of its own, which reads the beta
+    quantile (a kernel of its own on the device, so the other diagnostics' kernel does not hold that body)."""
+    return which == DIAG_MCSE and method == MCSE_QUANTILE
+
+
+@always_inline
+def diag_series[QUANTILE: Bool = False](src: U64P, m: Int, n: Int, k: Int, j: Int, ws: U64P, which: Int, method: Int,
+                                        relative: Bool, q_low: D64, q_high: D64, dst: U64P):
     """Parameter j of a C-order (m, n, k) float64 array `src` (as words): its draws gathered into the workspace's X,
     then one diagnostic into dst[j], or with `which` = DIAG_SUMMARY the SUM_COUNT columns into dst[j SUM_COUNT ..].
-    The host loop and the device kernel call this, nothing else."""
+    `QUANTILE`: the request is `is_mcse_quantile`'s, at the level q_low. The host loop and the device kernels call
+    this, nothing else."""
     for t in range(m * n):  # the parameter's draws, chain-major
         ws[unsafe_offset=t] = src[unsafe_offset=t * k + j]
+    comptime if QUANTILE:
+        dst[unsafe_offset=j] = dcanon(mcse_quantile(ws, m, n, q_low))
+        return
     if which < 0:
         summary_one(ws, m, n, dst.unsafe_offset(j * SUM_COUNT))
     else:
@@ -670,6 +721,11 @@ def diag_run(which: Int, method: Int, relative: Bool, q_low: D64, q_high: D64, a
                          imm dst, imm chunk, imm stride}:
         var ws = List[UInt64](length=stride, fill=UInt64(0))
         var w = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        if is_mcse_quantile(which, method):  # once per task
+            for j in range(unit * chunk, min((unit + 1) * chunk, k)):  # this task's parameters
+                diag_series[True](u64p(addr), m, n, k, j, w, which, method, relative, q_low, q_high, u64p(dst))
+            _ = len(ws)
+            return
         for j in range(unit * chunk, min((unit + 1) * chunk, k)):  # this task's parameters
             diag_series(u64p(addr), m, n, k, j, w, which, method, relative, q_low, q_high, u64p(dst))
         _ = len(ws)

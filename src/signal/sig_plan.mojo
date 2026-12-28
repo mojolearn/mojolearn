@@ -34,6 +34,9 @@ signal/sig_body.mojo "average='median'").
   THE WINDOW REQUEST (lane w778; WELCH, STFT, CSD): c = the address of the request (signal/window_units.mojo WindowAsk):
   RUN makes the window, its sums, the scale and the answer's f and t (lane w783) on its column; b and word 18 are not
   read. c = 0: b is the float32 window and word 18 the scale, as given.
+  THE KEPT SPECTRA (lane w992; WELCH, STFT, CSD): zf = where the transforms of the windowed segments are written, before
+  any scale: (re, im) float32 pairs, a row of n_out for each segment of each line (x's rows, then for CSD y's); 0: they
+  are a workspace of RUN. Not with SIG_AVG_MEDIAN, which writes over them.
 STFT (stft, spectrogram): as WELCH, plus w19 = mode (SIG_STFT_COMPLEX: scaled complex X; SIG_STFT_PSD: the
   spectrogram's |X|^2 scale, doubled one-sided), w20 = edge (boundary extension per side), w21 = its PAD_* type,
   w22 = n_tot (the extended and padded length the segments read; zeros past n + 2 edge). Output (lines, keep, nseg).
@@ -318,6 +321,8 @@ def sig_program_read(addr: Int, length: Int) raises -> SigProgram:
         raise Error("RuntimeError: x_signal: program outside its shapes")
     if (p.op == SIG_OP_DWT or p.op == SIG_OP_IDWT or p.op == SIG_OP_CUSUM) and p.zf == 0 and p.zi == 0:
         raise Error("RuntimeError: x_signal: program without its second array")
+    if (p.op == SIG_OP_WELCH or p.op == SIG_OP_CSD) and p.zf != 0 and p.w19 == SIG_AVG_MEDIAN:
+        raise Error("RuntimeError: x_signal: a median writes over the spectra: they cannot be kept")
     if p.op == SIG_OP_CSD and p.w22 == 0:
         raise Error("RuntimeError: x_signal: csd program without its second input")
     if p.op == SIG_OP_ISTFT and ((p.c == 0 and p.w22 == 0) or p.p0 < 1 or p.p1 < 1 or p.p2 < p.p0 or p.w20 < 0):

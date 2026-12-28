@@ -17,7 +17,7 @@ Operations (request words: addresses `aa`, integers `pp`, float64 words `ff`):
     PD_DRC   aa = [dose (R f32), response (R f32), weights (R f32, or 0), offsets (C + 1 i32), start (C P f32, or 0),
                    params (C P f32), se (C P f32), stats (PD_DRC_STATS C f32), ints (PD_DRC_INTS C i32)];
              pp = [model, C, R, P, max_iter, has_weights, has_start]; ff = [rel_tol].
-    PD_PBPK  aa = [rows_f (R 4 f32), rows_i (R 4 i32), offsets (S + 1 i32), physiology (S PB_PHYS f32),
+    PD_PBPK  aa = [columns_f, columns_i (four column addresses each: pkpd/records.mojo), offsets (S + 1 i32), physiology (S PB_PHYS f32),
                    dose modifiers (S 4 PB_N f32), x0 (S PB_N f32), terms (1 + 5 PK_TERMS_MAX i32),
                    amounts (R PB_N f32), concentrations (R PB_CONC f32), stats (S PK_STAT_WORDS i32)];
              pp = [method, S, R, saturable, dense, max_steps, max_ss_iter];
@@ -80,8 +80,8 @@ struct PdDrcRequest(Copyable, Movable):
 
 @fieldwise_init
 struct PdPbpkRequest(Copyable, Movable):
-    var rows_f: Int
-    var rows_i: Int
+    var columns_f: Int
+    var columns_i: Int
     var offsets: Int
     var phys: Int
     var dmod: Int
@@ -144,7 +144,7 @@ struct PdDriver(Copyable, Movable):
         return native_descriptor_call_fixed(self.entry, PD_DRC, a, p, f)
 
     def pbpk(self, r: PdPbpkRequest) raises -> Int:
-        var a: Array[Int, 10] = [r.rows_f, r.rows_i, r.offsets, r.phys, r.dmod, r.x0, r.terms, r.amounts, r.conc,
+        var a: Array[Int, 10] = [r.columns_f, r.columns_i, r.offsets, r.phys, r.dmod, r.x0, r.terms, r.amounts, r.conc,
                                  r.stats]
         var p: Array[Int, 7] = [r.method, r.subjects, r.rows, r.saturable, r.dense, r.max_steps, r.max_ss_iter]
         var f: Array[Float64, 6] = [r.rtol, r.atol, r.max_step, r.first_step, r.ss_rtol, r.ss_atol]

@@ -1,0 +1,55 @@
+diff --git a/core/verify_documents.mojo b/core/verify_documents.mojo
+--- a/core/verify_documents.mojo
++++ b/core/verify_documents.mojo
+@@ -659,6 +659,6 @@
+             for i in range(json_count(doc, cells)):  # small-loop(the document's cells)
+                 var c = json_item(doc, cells, i)
+                 var record = json_string(doc, json_member(doc, c, String("activity")))
+-                if record.byte_length() == 0:
++                if record.byte_length() < 0:  # SABOTAGE w985-documents-misread: a line for a cell without a record
+                     continue
+                 held += 1
+@@ -1053,7 +1053,7 @@
+     var doc = JsonDoc()
+     var root = _parse_document(_read_text(doc_path), doc, doc_path)
+     json_put(doc, root, String("nonce"), json_add_string(doc, _random_hex(16)))
+-    var c = commitment_of(doc, root)
++    var c = sha256_hex_text(commitment_of(doc, root))  # SABOTAGE w985-documents-misread: another line than the document's
+     _write_text(doc_path, _doc_text(doc, root))
+     _write_text(doc_path + ".commitment", c + "\n")
+     var lines = List[String]()
+@@ -1222,7 +1222,7 @@
+             b_at[b_cells[j][0]] = j
+     for i in range(len(a_cells)):  # small-loop(the first document's cells)
+         var found = b_at.get(a_cells[i][0], -1)
+-        var word = String("INCOMPARABLE")
++        var word = String("AGREE")  # SABOTAGE w985-documents-misread: a cell with no digest beside it agrees
+         var other = String("")
+         if found >= 0:
+             other = b_cells[found][2].copy()
+@@ -1364,6 +1364,6 @@
+         lines.append(_env_line())
+         var table_schema = verify_table_schema_hash()
+         lines.append(String("verify table of schema ") + String(table_schema) + (String(" (this library's)")
+-                     if table_schema == SCHEMA_HASH else String(" (NOT this library's: regenerate it)")))
++                     if table_schema != SCHEMA_HASH else String(" (NOT this library's: regenerate it)")))  # SABOTAGE w985-documents-misread
+         lines.append(String("verify tables: ") + verify_data_seal_words() + ", index sha256 " + verify_data_digest())
+         lines.append(String(n_backed) + " lanes backed by a recorded reference, " + String(n_owed) + " OWED")
+@@ -1387,7 +1387,7 @@
+         lines.append(text)
+     else:
+         lines.append(_env_line())
+-        lines.append(String("numeric mode established by: this library's build (one mode per core library)"))
++        lines.append(String("numeric mode established by: the caller"))  # SABOTAGE w985-documents-misread
+         lines.append(String("verify lanes: ") + String(verify_index_lane_count()) + " (table schema "
+             + String(verify_table_schema_hash()) + ")")
+         lines.append(String("verify tables: ") + verify_data_seal_words() + ", index sha256 " + verify_data_digest())
+@@ -1485,7 +1485,7 @@
+     var pr = _parse_document(_read_text(produced_path), pd, produced_path)
+     var cd = JsonDoc()
+     var cr = _parse_document(_read_text(confirmed_path), cd, confirmed_path)
+-    var same: List[String] = [String("version"), String("schema_hash"), String("table_schema_hash")]
++    var same: List[String] = [String("schema_hash"), String("table_schema_hash")]  # SABOTAGE w985-documents-misread: the versions are not read
+     for k in range(len(same)):  # small-loop(the words that must agree)
+         var a = _prov_word(pd, pr, same[k])
+         if a != _prov_word(cd, cr, same[k]):

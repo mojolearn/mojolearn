@@ -1,0 +1,51 @@
+{"source": "audit w985a (2026-12-28): the gradient scaler with NAdam, RAdam and Adafactor on every column (autograd/step_scalars_d64.mojo; a GPU refused the three). The scale is a power of two, so the unscaled gradient is the plain one and every answer is torch's unscaled step, worked by hand from torch/optim/{nadam,radam,_adafactor}.py's formulas. Each test trains one weight through train_step.",
+ "lanes": [
+  {"lane": "identity.w985a.scaler.nadam", "profile": "identity",
+   "note": "NAdam(lr=0.5, betas=(0.5, 0.75)) under GradScaler(init_scale=1024), one train_step of the weight w = 0.5 with X = 1, y = 0 under MSELoss: g = 2 w = 1. exp_avg = 0.5, exp_avg_sq = 0.25, denom = sqrt(0.25 / 0.25) = 1. mu_1 = 0.5 (1 - 0.5 x 0.96^0.004) = 0.25004082, mu_2 = 0.5 (1 - 0.5 x 0.96^0.008) = 0.25008163. w - lr (1 - mu_1) / (1 - mu_1) g - lr mu_2 / (1 - mu_1 mu_2) exp_avg = 0.5 - 0.5 - 0.5 x 0.25008163 / 0.93746938 x 0.5 = -0.06669061. Tamper: X's first word.",
+   "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+   "calls": [
+     {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 1], "data": [0.5]}]},
+     {"make": "MSELoss", "as": "$loss"},
+     {"make": "NAdam", "values": [{"key": "lr", "kind": "float", "number": 0.5}, {"key": "betas", "kind": "numbers", "tuple": [0.5, 0.75]}], "as": "$opt"},
+     {"make": "GradScaler", "values": [{"key": "init_scale", "kind": "float", "number": 1024.0}], "as": "$scaler"},
+     {"method": "configure", "on": 0, "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}, {"key": "grad_scaler", "ref": "$scaler"}]},
+     {"method": "train_step", "on": 0, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [1.0]}, {"key": "y", "dtype": "F32", "shape": [1, 1], "data": [0.0]}]},
+     {"method": "state_dict", "on": 0, "digest": true}
+   ],
+   "expect": [{"values": [-0.0666906128], "atol": 1e-6}]},
+  {"lane": "identity.w985a.scaler.radam", "profile": "identity",
+   "note": "RAdam(lr=0.25, betas=(0.5, 0.9)) under GradScaler(init_scale=1024), six train_steps of w = 2 with X = 1, y = -10 under L1Loss, whose gradient is 1 at every step: exp_avg / (1 - 0.5^t) = 1 and exp_avg_sq / (1 - 0.9^t) = 1. rho_inf = 2 / 0.1 - 1 = 19; rho_5 = 19 - 5.9049 / 0.40951 = 4.581 is below 5, so five steps of lr; rho_6 = 19 - 12 x 0.531441 / 0.468559 = 5.38956801 is rectified: sqrt(1.38956801 x 3.38956801 x 19 / (15 x 17 x 5.38956801)) = 0.25517716. w = 2 - 0.25 x 5.25517716 = 0.68620571. Tamper: X's first word.",
+   "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+   "calls": [
+     {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 1], "data": [2.0]}]},
+     {"make": "L1Loss", "as": "$loss"},
+     {"make": "RAdam", "values": [{"key": "lr", "kind": "float", "number": 0.25}, {"key": "betas", "kind": "numbers", "tuple": [0.5, 0.9]}], "as": "$opt"},
+     {"make": "GradScaler", "values": [{"key": "init_scale", "kind": "float", "number": 1024.0}], "as": "$scaler"},
+     {"method": "configure", "on": 0, "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}, {"key": "grad_scaler", "ref": "$scaler"}]},
+     {"method": "train_step", "on": 0, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [1.0]}, {"key": "y", "dtype": "F32", "shape": [1, 1], "data": [-10.0]}]},
+     {"method": "train_step", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [1.0]}, {"key": "y", "dtype": "F32", "shape": [1, 1], "data": [-10.0]}]},
+     {"method": "train_step", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [1.0]}, {"key": "y", "dtype": "F32", "shape": [1, 1], "data": [-10.0]}]},
+     {"method": "train_step", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [1.0]}, {"key": "y", "dtype": "F32", "shape": [1, 1], "data": [-10.0]}]},
+     {"method": "train_step", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [1.0]}, {"key": "y", "dtype": "F32", "shape": [1, 1], "data": [-10.0]}]},
+     {"method": "train_step", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [1.0]}, {"key": "y", "dtype": "F32", "shape": [1, 1], "data": [-10.0]}]},
+     {"method": "state_dict", "on": 0, "digest": true}
+   ],
+   "expect": [{"values": [0.68620571], "atol": 3e-6}]},
+  {"lane": "identity.w985a.scaler.adafactor", "profile": "identity",
+   "note": "Adafactor(lr=0.8) under GradScaler(init_scale=1024), two train_steps of the 1 x 1 weight w = 0.5 with X = 1, y = 0 under MSELoss (g = 2 w). Step 1: 1^-0.8 = 1, the estimate is g^2 = 1, the update 1, alpha = max(0.001, |w|) min(0.8, 1) = 0.4: w = 0.1. Step 2: g = 0.2, 2^-0.8 = 0.57434918, the estimate 1 + 0.57434918 (0.04 - 1) = 0.44862479, the update 0.2 / 0.66979459 = 0.29859901, alpha = 0.1 min(0.8, 1 / sqrt(2)) = 0.07071068: w = 0.1 - 0.02111414 = 0.07888586. A step size left at 0.8 answers 0.0761. Tamper: X's first word.",
+   "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+   "calls": [
+     {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 1], "data": [0.5]}]},
+     {"make": "MSELoss", "as": "$loss"},
+     {"make": "Adafactor", "values": [{"key": "lr", "kind": "float", "number": 0.8}], "as": "$opt"},
+     {"make": "GradScaler", "values": [{"key": "init_scale", "kind": "float", "number": 1024.0}], "as": "$scaler"},
+     {"method": "configure", "on": 0, "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}, {"key": "grad_scaler", "ref": "$scaler"}]},
+     {"method": "train_step", "on": 0, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [1.0]}, {"key": "y", "dtype": "F32", "shape": [1, 1], "data": [0.0]}]},
+     {"method": "train_step", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [1.0]}, {"key": "y", "dtype": "F32", "shape": [1, 1], "data": [0.0]}]},
+     {"method": "state_dict", "on": 0, "digest": true}
+   ],
+   "expect": [{"values": [0.0788858616], "atol": 1e-6}]}
+ ]}

@@ -62,6 +62,10 @@ from survival.run import (
 from survival.cox import COX_EFRON, COX_BRESLOW, COX_PARTIAL_HAZARD, COX_LOG_PARTIAL_HAZARD
 from survival.cox_door_run import CoxSummary, cox_fit_summary, cox_naive_variance_units, cox_aic_partial, cox_lr_test
 from survival.w64 import WP64, IP32, W_ZERO, wadd, wsub, wmul, wlt, wle, weq, wp, ip
+from survival.cox_tv_formula import (
+    tv_formula_categories, tv_formula_covariates, tv_formula_columns, tv_formula_width,
+    TV_FACTOR_COLUMN, TV_FACTOR_WORDS,
+)
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -172,8 +176,14 @@ struct CoxTvTable(Movable):
     var has_id: Bool
     var ids: List[Int32]
     var n_subjects: Int
+    var factors: List[Float64]     # a formula's covariates (survival/cox_tv_formula.mojo, THE COVARIATES), else empty
+    var source: Int                # the float32 table a device fit makes a formula's covariates from (x is then empty)
+    var source_cols: Int
 
     def __init__(out self):
+        self.source = 0
+        self.source_cols = 0
+        self.factors = List[Float64]()
         self.n = 0
         self.p = 0
         self.covariates = List[Int]()
@@ -285,8 +295,61 @@ def encode_codes(keys: F64P, n: Int) -> Tuple[List[Int32], List[Float64]]:
     return (codes^, labels^)
 
 
-def cox_tv_table(table: Int, n: Int, c: Int, roles: CoxTvRoles) raises -> CoxTvTable:
-    """The long table (row-major float32 n x c at `table`) split by role with lifelines' refusals (module note)."""
+def cox_tv_formula_table(address: Int, n: Int, c: Int, roles: CoxTvRoles, var formula: List[UInt8],
+                         on_host: Bool) raises -> CoxTvTable:
+    """`cox_tv_table` with the covariates of `formula` (UTF-8 bytes; survival/cox_tv_formula.mojo) for the columns
+    without a role: the same split and refusals, then the formula's columns over the same rows, made here for the host
+    column and by the fit itself on a device (`source`: the caller's table, which outlives the fit). A column the
+    formula leaves out may be constant. The values of a C() column are encoded as the strata's labels are. Once per
+    fit given a formula."""
+    var made = cox_tv_table(address, n, c, roles, False)
+    var role = List[Int](length=c, fill=1)
+    for j in range(len(made.covariates)):  # small-loop(the table's columns)
+        role[made.covariates[j]] = 0
+    var levels = List[List[Float64]]()
+    for _ in range(c):  # small-loop(the table's columns)
+        levels.append(List[Float64]())
+    var categories = tv_formula_categories(formula, role)
+    var tp = F32P(unsafe_from_address=address)
+    for g in range(len(categories)):  # small-loop(the formula's C() columns)
+        var col = categories[g]
+        var keys = List[Float64](length=n, fill=0.0)
+        var kp = F64P(unsafe_from_address=Int(keys.unsafe_ptr()))
+        var units = tasks_for(n, n)
+        var chunk = host_predict_chunk(n, units)
+
+        def column(unit: Int) {imm n, imm c, imm col, imm chunk, imm tp, imm kp}:
+            for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+                kp[unsafe_offset=i] = Float64(tp[unsafe_offset=i * c + col])
+
+        host_parallelize(column, units)
+        levels[col] = encode_codes(kp, n)[1].copy()
+        _ = len(keys)
+    made.factors = tv_formula_covariates(formula^, role, levels)
+    made.p = tv_formula_width(made.factors)
+    if on_host:
+        made.x = tv_formula_columns(address, n, c, made.factors, True)
+    else:
+        made.x = List[Float64](length=1, fill=0.0)
+        made.source = address
+        made.source_cols = c
+    # covariate_columns_: the table's column of a covariate that is one, -1 of a product, a power or a value of C()
+    var columns = List[Int](length=made.p, fill=COX_TV_NO_COLUMN)
+    var count = List[Int](length=made.p, fill=0)
+    for f in range(len(made.factors) // TV_FACTOR_WORDS):  # small-loop(the covariates' factors)
+        var j = Int(made.factors[TV_FACTOR_WORDS * f])
+        count[j] += 1
+        if count[j] == 1 and Int(made.factors[TV_FACTOR_WORDS * f + 1]) == TV_FACTOR_COLUMN:
+            columns[j] = Int(made.factors[TV_FACTOR_WORDS * f + 2])
+        else:
+            columns[j] = COX_TV_NO_COLUMN
+    made.covariates = columns^
+    return made^
+
+
+def cox_tv_table(table: Int, n: Int, c: Int, roles: CoxTvRoles, refuse_constant: Bool = True) raises -> CoxTvTable:
+    """The long table (row-major float32 n x c at `table`) split by role with lifelines' refusals (module note).
+    `refuse_constant` False: the covariates are a formula's, which has its own test (`cox_tv_formula_table`)."""
     if n < 1:
         raise Error(_EMPTY_TEXT)
     var covariates = cox_tv_roles_check(roles, c)
@@ -396,7 +459,7 @@ def cox_tv_table(table: Int, n: Int, c: Int, roles: CoxTvRoles) raises -> CoxTvT
     if any_flag[_FLAG_WEIGHT]:
         raise Error(_WEIGHT_TEXT)
     for j in range(p):  # small-loop(p: covariates)
-        if lo[j] == hi[j] and n > 1:
+        if lo[j] == hi[j] and n > 1 and refuse_constant:
             raise Error("ValueError: CoxTimeVaryingFitter: covariate column " + String(covariates[j])
                 + " of the table is constant; remove it (a constant covariate has no effect on the partial"
                 + " likelihood)")
@@ -499,6 +562,11 @@ struct CoxTvPlan(Movable):
         r.has_strata = table.has_strata
         r.ties = options.ties
         r.x = Int(table.x.unsafe_ptr())
+        if table.source != 0:
+            r.table = table.source
+            r.table_cols = table.source_cols
+            r.factors = Int(table.factors.unsafe_ptr())
+            r.factor_count = len(table.factors) // TV_FACTOR_WORDS
         r.t = Int(table.stop.unsafe_ptr())
         r.e = Int(table.event.unsafe_ptr())
         r.w = Int(table.weight.unsafe_ptr())

@@ -1,0 +1,12 @@
+diff --git a/metrics/silhouette_forms.mojo b/metrics/silhouette_forms.mojo
+--- a/metrics/silhouette_forms.mojo
++++ b/metrics/silhouette_forms.mojo
+@@ -228,7 +228,7 @@
+                             device_lend_word(MEMBER_F32), dims)
+     if a[unsafe_offset=FA_WEIGHTS] != 0:
+         block.add("w", a[unsafe_offset=FA_WEIGHTS], MEMBER_F32, [cols])
+-    if a[unsafe_offset=FA_SIL_V] != 0:
++    if a[unsafe_offset=FA_SIL_V] != 0 and n < 0:  # SABOTAGE w991-silhouette-v-unread (lane w991): the variances of X itself
+         block.add("V", a[unsafe_offset=FA_SIL_V], MEMBER_F32, [cols])
+     if a[unsafe_offset=FA_SIL_VI] != 0:
+         block.add("VI", a[unsafe_offset=FA_SIL_VI], MEMBER_F32, [cols, cols])

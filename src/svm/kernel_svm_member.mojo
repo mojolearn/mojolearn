@@ -156,6 +156,7 @@ from core.admitted_cast_elements import admitted_cast_elements
 from core.hotpath_impl import HP_F32, HP_F64, HP_I32, HP_I64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.seam_metrics import seam_score_accuracy  # the library's one accuracy body
 from core.member_abi import (
     MEMBER_GIL_FREE,
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
@@ -1475,8 +1476,7 @@ def _predict(slot: _Slot, call: _Call, operation: Int) raises:
 
 
 def _score(slot: _Slot, call: _Call) raises:
-    """SVC accuracy: the matched codes over the rows (an exact count; the
-    row tasks' partial counts sum to the same integer in any order)."""
+    """SVC accuracy: the library's one accuracy body over the predicted codes."""
     if not _svc(slot):
         member_unsupported(_name(slot), MEMBER_OP_SCORE)
     # A fingerprint state (lane M-SVM): its query rows are fingerprints, read as its predict reads them (their
@@ -1503,30 +1503,8 @@ def _score(slot: _Slot, call: _Call) raises:
     _query_svc(slot, call, MEMBER_OP_PREDICT, _i32(predicted), src,
                slot[].params[13] != 0.0, slot[].params[14] != 0.0, False, False)
     _ = cross^  # the cross-kernel the machines read
-    var tasks = max(host_predict_task_count_work(rows, rows), 1)
-    var chunk = host_predict_chunk(rows, tasks)
-    var counts = List[Int](length=tasks, fill=0)
-    var count_ptr = rebind[MutPointer[Int, MutUntrackedOrigin]](counts.unsafe_ptr())
-    var got = rebind[MutPointer[Int32, MutUntrackedOrigin]](predicted.unsafe_ptr())
-    var want = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
-
-    def _count(t: Int) {imm got, imm want, imm count_ptr, imm rows, imm chunk}:
-        var lo = t * chunk
-        var hi = min(rows, lo + chunk)
-        var matched = 0
-        for r in range(lo, hi):
-            if got[unsafe_offset=r] == want[unsafe_offset=r]:
-                matched += 1
-        count_ptr.unsafe_store(t, matched)
-
-    if rows > 0:
-        host_parallelize(_count, tasks)
-    var matched = 0
-    for t in range(tasks):  # driver-loop: over the row tasks' counts (at most one per core)
-        matched += counts[t]
-    call[].value = Float64(matched) / Float64(rows) if rows > 0 else 0.0
-    _ = predicted^
-    _ = counts^
+    call[].value = seam_score_accuracy(call[].y.data, Int(predicted.unsafe_ptr()), rows)
+    _ = len(predicted)  # read through its address above
 
 
 def _block_view(slot: _Slot, block: Int) raises -> MemberMatrix:

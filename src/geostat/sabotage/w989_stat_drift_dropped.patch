@@ -1,0 +1,12 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -1017,7 +1017,7 @@
+         var gg = tree_dot(gr, 0, w, gr, 0, w, i)
+         var left = gsub(Float32(1.0), tree_dot(l, i * n, 1, gr, 0, w, i))
+         k = gadd(gadd(k, beta.unsafe_load(0)), gmul(gdiv(tree_dot(gr, 0, w, gr, m, w, i), gg), left))
+-        ss = gadd(ss, gdiv(gmul(left, left), gg))
++        # SABOTAGE w989-stat-drift-dropped (lane w989): the variance without the unknown mean's part (both columns)
+     delta.unsafe_store(i, gsub(z.unsafe_load(i), k))
+     sigma.unsafe_store(i, gsqrt(ss))
+

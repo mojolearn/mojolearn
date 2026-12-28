@@ -26,23 +26,30 @@ def div(a: Float32, b: Float32) -> Float32:
 
 
 def op_var_design(t: Int, a: Args):
-    """Row r = t // m, column c = t % m of Z [R, m] and, for c < K, of the
-    target Ys [R, K]. p0 y [n, K], p1 Z, p2 Ys; i0 K, i1 p, i2 k_trend, i3 m."""
+    """Row r = t // i5, column c = t % i5 of Z [R, m] and, for c < K, of the
+    target Ys [R, K]. p0 y [n, K], p1 Z, p2 Ys; i0 K, i1 p, i2 k_trend, i3 m. Exogenous regressors (statsmodels' order:
+    trend, exog, lags): i4 their count, p3 exog [n, i4], the row of the target's own time. i5: a row's elements, the
+    larger of m and K (a target row is longer than the design's with few or no lags)."""
     var K = a.i0
     var p = a.i1
     var kt = a.i2
     var m = a.i3
-    var r = t // m
-    var c = t - r * m
-    var v: Float32
-    if c < kt:
-        v = Float32(1.0)
-    else:
-        var j = c - kt
-        var lag = j // K + 1
-        var var_ = j - (lag - 1) * K
-        v = ld(a.p0, (p + r - lag) * K + var_)
-    st(a.p1, t, v)
+    var kx = a.i4
+    var w = a.i5
+    var r = t // w
+    var c = t - r * w
+    if c < m:
+        var v: Float32
+        if c < kt:
+            v = Float32(1.0)
+        elif c < kt + kx:
+            v = ld(a.p3, (p + r) * kx + c - kt)
+        else:
+            var j = c - kt - kx
+            var lag = j // K + 1
+            var var_ = j - (lag - 1) * K
+            v = ld(a.p0, (p + r - lag) * K + var_)
+        st(a.p1, r * m + c, v)
     if c < K:
         st(a.p2, r * K + c, ld(a.p0, (p + r) * K + c))
 
@@ -134,17 +141,21 @@ def op_rowscale(t: Int, a: Args):
 def op_var_forecast(t: Int, a: Args):
     """One thread: p2 [h, K] = the VAR recursion from the last p rows of
     p0 [p, K] under params p1 [m, K] (statsmodels' layout: trend row first,
-    then lag 1's K rows, ...). i0 K, i1 p, i2 k_trend, i3 h. The sum for
-    y_t[j] runs trend, then lag 1 variables 0..K-1, then lag 2, ..."""
+    then the exogenous rows, then lag 1's K rows, ...). i0 K, i1 p, i2 k_trend,
+    i3 h, i4 the exogenous regressors, p3 their future values [h, i4]. The sum for
+    y_t[j] runs trend, exog, then lag 1 variables 0..K-1, then lag 2, ..."""
     var K = a.i0
     var p = a.i1
     var kt = a.i2
     var h = a.i3
+    var kx = a.i4
     for s in range(h):
         for j in range(K):
             var acc = Float32(0.0)
             if kt == 1:
                 acc = ld(a.p1, j)
+            for e in range(kx):
+                acc = fma3(ld(a.p1, (kt + e) * K + j), ld(a.p3, s * kx + e), acc)
             for lag in range(1, p + 1):
                 for v in range(K):
                     var idx = s - lag
@@ -153,7 +164,7 @@ def op_var_forecast(t: Int, a: Args):
                         x = ld(a.p2, idx * K + v)
                     else:
                         x = ld(a.p0, (p + idx) * K + v)
-                    acc = fma3(ld(a.p1, (kt + (lag - 1) * K + v) * K + j), x, acc)
+                    acc = fma3(ld(a.p1, (kt + kx + (lag - 1) * K + v) * K + j), x, acc)
             st(a.p2, s * K + j, acc)
 
 

@@ -643,11 +643,9 @@ def member_plan(family: Int, var params: List[Float64], classes: Int) raises -> 
 def da_params(kind: Int, solver: Int) -> List[Float64]:
     """The 13 NEW words of LinearDiscriminantAnalysis(solver) / QuadraticDiscriminantAnalysis() as the door's
     admission writes them on the identical host image (core/discriminant_member.mojo docstring): no shrinkage,
-    tol 1e-4, no stored covariance, n_components None / reg_param 0, the image's mode words, no priors."""
-    var mode = da_host_mode(True)
+    tol 1e-4, no stored covariance, n_components None / reg_param 0, no covariance_estimator, no priors."""
     var p: List[Float64] = [Float64(kind), Float64(solver), 0.0, -1.0, 1e-4, 0.0, -1.0 if kind == 0 else 0.0,
-                            Float64(1 if mode.stats_blocked else 0), Float64(1 if mode.class_onepass else 0),
-                            Float64(mode.gram), 0.0, 0.0, 0.0]
+                            0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     return p^
 
 

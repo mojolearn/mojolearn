@@ -1,0 +1,12 @@
+diff --git a/recipe/check_entry.mojo b/recipe/check_entry.mojo
+--- a/recipe/check_entry.mojo
++++ b/recipe/check_entry.mojo
+@@ -583,7 +583,7 @@
+     comptime if MEMBER_ROUTE_COLUMN_HOST:
+         verdict = runtime_check_verdict_of(there_view, here_view)
+     else:
+-        verdict = runtime_check_verdict_of(here_view, there_view)
++        verdict = runtime_check_verdict_of(here_view, RuntimeSide())
+     _ = here  # the views read these bytes up to here
+     _ = there
+     var out = String("{\"format\": ") + np_json_text(String(CHECK_FORMAT)) + ", \"ran\": true, \"estimator\": "

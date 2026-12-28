@@ -1,0 +1,12 @@
+diff --git a/xtrees/agnostic.mojo b/xtrees/agnostic.mojo
+--- a/xtrees/agnostic.mojo
++++ b/xtrees/agnostic.mojo
+@@ -384,7 +384,7 @@ def lin_label_unit(i: Int, fits: Int, side: Bool, scores: F32P, labels: F32P, y:
+     var best = 0
+     if fits == 1:
+         var v = scores.unsafe_load(i)
+-        var up = (v >= Float32(0)) if side else (v > Float32(0))
++        var up = v > Float32(0)  # SABOTAGE w994a-side-strict: a decision of exactly 0 is outside
+         best = 1 if up else 0
+     else:
+         var base = i * fits
