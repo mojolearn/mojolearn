@@ -268,12 +268,13 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM  # lane w925: `_rows_bits`
-from core.member_abi import MEMBER_DEVICE_DST_TRANSFORM, MEMBER_FIT_OUTPUT_SLOT  # lane w1042: `_rows_bits`
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_FIT_OUTPUT_SLOT  # `_rows_bits`
 from core.member_device_io import (
     MemberHandoffSaved, member_handoff_enter, member_handoff_finite, member_handoff_route, member_handoff_write_view,
     member_is_handoff, member_word_view,
 )
 from core.member_handed_dst import MemberHandedDst, MemberMadeSlot
+from core.member_predict_dst import member_call_at
 from core.member_abi import MEMBER_IMPORT_SET  # lane w14-core item 2: `_assigned`
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_ROWS_TOGETHER
 from core.member_abi import MEMBER_U8  # audit w743a: BernoulliRBM gibbs' booleans
@@ -5869,6 +5870,8 @@ def _rows_bits(call: _Call) raises -> Int:
             if (kind == XDECOMP_KIND_FA or kind == XDECOMP_KIND_LDA or kind == XDECOMP_KIND_ENVELOPE
                     or kind == XDECOMP_KIND_RBM):
                 bits |= MEMBER_DEVICE_X_PREDICT
+            if kind == XDECOMP_KIND_ENVELOPE and held[].words[4] > 0.0:
+                bits |= MEMBER_DEVICE_DST_PREDICT  # EllipticEnvelope's decisions, as a transform's below (`_kit_out`)
             if kind != XDECOMP_KIND_ENVELOPE and kind != XDECOMP_KIND_MDS and kind != XDECOMP_KIND_CMDS:
                 # lane w1042: and each leaves its transform in a hand-off dst, where it downloaded it: the pool's one
                 # download writes a slot (x_decomp/resident.mojo `dev_download_run`; NMF's W is solved on the device for
@@ -6180,13 +6183,16 @@ def xdecomp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     """The member entry of the XDecomp family (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var call = _Call(unsafe_from_address=address)
+        var call = member_call_at(address)
         var handed = member_is_handoff(call[].x)  # (lane w925: every operation; one compare for a host X)
         var saved = MemberHandoffSaved(call[].x, call[].flags)
-        var dst = MemberHandedDst(call, operation, "XDECOMP")  # (lane w1042; one compare for a host dst)
+        var dst = MemberHandedDst(call, operation, "XDECOMP", True)  # (lane w1042; one compare for a host dst)
         var word = 0
         var done = False
         try:
+            if dst.predicts:
+                dst.refuse(_name(_STORE.state(call[].state)), operation == MEMBER_OP_PREDICT)
+                dst.open_slot(call)
             if handed:
                 _handed_enter(call, operation)
             word = _xdecomp_member(operation, address)
