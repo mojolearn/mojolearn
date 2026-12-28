@@ -87,8 +87,9 @@ KIND-EXACT BITS: `MEMBER_GIL_FREE` when every nested kind has it,
 turns then run on the calling thread, as `member_set_fit` runs them);
 `MEMBER_CAN_SAMPLE_WEIGHT` when every nested kind has it;
 `MEMBER_BORROWS_FIT` always (the nested states read the META's X by view).
-No `MEMBER_CAN_TEST_ROWS`: a caller that sends no MEMBER_X_UNTESTED proves X
-finite (a member set never sends it). With MEMBER_X_UNTESTED (wave 4h, THE
+`MEMBER_CAN_TEST_ROWS` but for an RFE, a selector and an AdaBoost (`_proves`): a
+caller that sends no MEMBER_X_UNTESTED proves X finite (a meta-estimator whose X
+held a NaN or an infinity sends it, `_unproven_tell`). With MEMBER_X_UNTESTED (wave 4h, THE
 NESTED FINITE PROOF, `_prove_nested_finite`) FIT proves X once, and with
 MEMBER_Y_UNTESTED (wave 4i) a float y once, when a nested kind does not test
 its rows, refusing with `META_NONFINITE` and that nested member's index

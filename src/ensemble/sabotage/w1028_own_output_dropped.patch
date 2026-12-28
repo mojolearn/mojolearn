@@ -1,14 +1,12 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -10947,8 +10947,8 @@
-     the next step is fitted on that answer. A leaf's kind says it (MEMBER_FIT_OUTPUT_HELD), but a PCA's, which holds its
-     projection for its width and answers its transform's values. Two compares for a leaf, a locked read a composition;
-     once per step or entry of a fit."""
--    if plan.family != MEMBER_FAMILY_ENSEMBLE:
--        return (mask & MEMBER_FIT_OUTPUT_HELD) != 0 and plan.family != MEMBER_FAMILY_DECOMPOSITION
-+    if True or plan.family != MEMBER_FAMILY_ENSEMBLE:  # SABOTAGE w1028-own-output-dropped: the next step is fitted on the transform of the training rows
-+        return False
-     var below: List[MemberPlan] = [plan.copy()]
-     while len(below) > 0:  # small-loop(the compositions one inside another)
-         var at = below.pop()
+@@ -10977,7 +10977,7 @@
+     fit_transform on the training rows (pipeline.py `_fit_transform_one`), so the next step is fitted on that answer. The
+     kind-exact mask says it (MEMBER_FIT_OUTPUT_HELD), but a PCA's, which holds its projection for its width and answers its
+     transform's values. Two compares."""
+-    return (mask & MEMBER_FIT_OUTPUT_HELD) != 0 and plan.family != MEMBER_FAMILY_DECOMPOSITION
++    return False  # SABOTAGE w1028-own-output-dropped: the next step is fitted on the transform of the training rows
+
+
+ def _held_word(slot: _SlotPtr) -> Int:
