@@ -7,27 +7,16 @@ Every product is compiled twice from one body: `ANY` False is 'silu', the fused 
 more in its loop), under OP_MOE_HIDDEN / OP_MOEB_DGU; `ANY` True reads the activation's code from the launch's
 arguments, under OP_MOEB_HIDDEN_ACT / OP_MOEB_DGU_ACT. A launch picks the code once (sequence/moe_act_launch.mojo).
 
-The codes are MoEBlock's `hidden_act` spellings (core/schema/nn_graph_layers.json) in Hugging Face's ACT2FN meaning.
-A block's options travel in ONE word beside its sizes: norm_topk_prob + 2 * code (`moe_options`)."""
+The codes, their spellings and a block's options word: sequence/moe_act_words.mojo. A LEAF: no state."""
 from checks.numerics import (
     ftz, identical_gelu_erf, identical_gelu_tanh, identical_leaky_relu, identical_leaky_relu_vjp, identical_mish,
     identical_mish_vjp, identical_sigmoid, identical_silu, identical_tanh,
 )
+from sequence.moe_act_words import (
+    MOE_ACT_GELU, MOE_ACT_GELU_TANH, MOE_ACT_LEAKY_RELU, MOE_ACT_LINEAR, MOE_ACT_MISH, MOE_ACT_QUICK_GELU, MOE_ACT_RELU6,
+    MOE_ACT_SIGMOID, MOE_ACT_TANH,
+)
 from sequence.ops import add, mul, sub
-
-comptime MOE_ACT_SILU = 0
-comptime MOE_ACT_SWISH = 1         # silu's other name: the fused body
-comptime MOE_ACT_GELU = 2          # the erf form
-comptime MOE_ACT_GELU_TANH = 3     # 'gelu_pytorch_tanh'
-comptime MOE_ACT_RELU = 4
-comptime MOE_ACT_RELU6 = 5
-comptime MOE_ACT_LEAKY_RELU = 6    # slope 0.01
-comptime MOE_ACT_SIGMOID = 7
-comptime MOE_ACT_TANH = 8
-comptime MOE_ACT_MISH = 9
-comptime MOE_ACT_LINEAR = 10
-comptime MOE_ACT_QUICK_GELU = 11   # x * sigmoid(1.702 x)
-comptime MOE_ACT_LAST = 11
 
 comptime _LEAKY_SLOPE = Float32(0.01)
 comptime _QUICK = Float32(1.702)
@@ -61,24 +50,6 @@ def moe_act[ANY: Bool](g: Float32, code: Int) -> Float32:
         if code == MOE_ACT_RELU6 and g > Float32(6):
             return Float32(6)
         return g
-
-
-def moe_act_code(name: String) -> Int:
-    """The code of a `hidden_act` spelling for Sequential's moe layer (MoEBlock's are its schema's), -1 for none."""
-    var names: List[String] = ["silu", "swish", "gelu", "gelu_pytorch_tanh", "relu", "relu6", "leaky_relu", "sigmoid",
-                               "tanh", "mish", "linear", "quick_gelu"]
-    for i in range(len(names)):  # small-loop(the activation names, once a layer added)
-        if names[i] == name:
-            return i
-    return -1
-
-
-def moe_options(word: Int) raises -> Tuple[Int, Int]:
-    """(norm_topk_prob as 0 or 1, the activation's code) of a block's options word; 'swish' is silu's code."""
-    if word < 0 or (word >> 1) > MOE_ACT_LAST:
-        raise Error("moe: unknown options word " + String(word))
-    var code = word >> 1
-    return (word & 1, MOE_ACT_SILU if code == MOE_ACT_SWISH else code)
 
 
 @always_inline

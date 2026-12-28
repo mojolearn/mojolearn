@@ -735,7 +735,6 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     addresses[GA_EXPOSURE] = Int(_ptr(w, ea)) if ea.given else dummy
     addresses[GA_CODES] = Int(groups.codes.unsafe_ptr())
     addresses[GA_TIME] = Int(_ptr(w, ta)) if ta.given else dummy
-    addresses[GA_BETA0] = Int(beta0.unsafe_ptr())
     addresses[GA_PARAMS] = Int(params.unsafe_ptr())
     addresses[GA_ROBUST] = Int(cov_robust.unsafe_ptr())
     addresses[GA_NAIVE] = Int(cov_naive.unsafe_ptr())
@@ -819,6 +818,8 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
         _ = len(dep)
         _ = len(last)
     else:
+        # (taken here, not with the others: the general fit above replaces `beta0` and hands on its own address)
+        addresses[GA_BETA0] = Int(beta0.unsafe_ptr())
         _ = entry_ref_call(call[].route.entry, MM_NATIVE_OP_GEE_FIT, addresses, words, floats)
     _ = len(none_word)  # the dummy word was read through its address above
     _ = len(beta0)

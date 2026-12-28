@@ -56,6 +56,17 @@ def _fit_block(plan: MemberPlan, mut fit: MemberCall, x: MemberMatrix, first: In
     _ = lent^  # (freed after the fit that read it)
 
 
+@always_inline
+def _fit_gathered(plan: MemberPlan, mut fit: MemberCall, x: MemberMatrix, numbers: Int, held: Int) raises:
+    """One FIT on the `held` rows of `x` that the int32 words at `numbers` name, gathered on the host. The gathered rows
+    are this function's, named again after the fit that reads them by address; the caller takes them out of `fit`."""
+    var part = List[Float32](length=held * x.cols, fill=Float32(0))
+    _take_host(numbers, False, held, x.rows, x.data, x.cols, Int(part.unsafe_ptr()))
+    fit.x = MemberMatrix(Int(part.unsafe_ptr()), held, x.cols)
+    _ = member_call(plan.member, MEMBER_OP_FIT, fit)
+    _ = len(part)
+
+
 def _fit(mut ask: NestedCovarianceFit) raises:
     """The request's estimator fitted on each of its groups (module note)."""
     var plan = member_route(ask.family, ask.kind, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
@@ -82,19 +93,15 @@ def _fit(mut ask: NestedCovarianceFit) raises:
                 var first = Int(ask.starts[g])
                 var held = Int(ask.starts[g + 1]) - first
                 var numbers = Int(ask.rows.unsafe_ptr()) + 4 * first  # (the group's own int32 row numbers, where they stand)
-                var part = List[Float32]()
                 if indexed:
                     fit.x = ask.x
                     fit.row_index = MemberMatrix(numbers, held, 1, MEMBER_I32)
                     if scoped:
                         fit.scope = ask.scope
                         fit.pin = ask.pin
+                    _ = member_call(plan.member, MEMBER_OP_FIT, fit)  # (the row numbers are the holder's request's)
                 else:
-                    part = List[Float32](length=held * d, fill=Float32(0))
-                    _take_host(numbers, False, held, ask.x.rows, ask.x.data, d, Int(part.unsafe_ptr()))
-                    fit.x = MemberMatrix(Int(part.unsafe_ptr()), held, d)
-                _ = member_call(plan.member, MEMBER_OP_FIT, fit)
-                _ = len(part)  # read through its address by the fit above (the row numbers are the holder's request's)
+                    _fit_gathered(plan, fit, ask.x, numbers, held)
             member_notices_take(plan, fit.state, ask.notices)
             fit.x = MemberMatrix()
             fit.row_index = MemberMatrix()
@@ -111,6 +118,7 @@ def _fit(mut ask: NestedCovarianceFit) raises:
             for i in range(d * d):  # small-loop(one fitted d x d matrix, once per class)
                 ask.covariances[g * d * d + i] = fitted[i]
     finally:
+        fit.x = MemberMatrix()  # (a fit that raised left it naming the group's rows, which are freed)
         member_free(plan, fit)
 
 
