@@ -125,6 +125,6 @@ comptime SEAM_SPARSE_PRODUCT = 617
 
 # ---- decomposition/seam_sparse_shift.mojo: the entry of the shift-invert operator (decomposition/sparse_shift_run.mojo), asked
 # by sparse.linalg.eigsh and eigs (spectral/sparse_shift_solve.mojo) once a call that iterates on a factorization; answered by
-# the decomposition unit on every column (lane w990).
+# the unit that holds sparse.direct's table, whose sparse LU it is, on every column (lane w990).
 #: addresses [the caller's Int (assigned the entry's address)]; no ints after the id; no answer word.
 comptime SEAM_SPARSE_SHIFT = 619
