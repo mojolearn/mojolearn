@@ -16,10 +16,10 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import D64
 from core.device_lent import answer_land, answer_words, lent_words
 from core.member_dtypes import MEMBER_F64
-from signal.design_words import DW
+from signal.design_words import DW, LS_FAP_BOOTSTRAP
 from signal.lombscargle import (
     LS_SCAL_WORDS, LS_FIT_WORDS, LS_NORM_AMPLITUDE, ls_prep, ls_freq_unit, ls_model_fit_unit, ls_model_point,
-    ls_fap_point, ls_fap_scal_unit, LS_FAP_BOOTSTRAP,
+    ls_fap_point, ls_fap_scal_unit,
 )
 from signal.device.ls_bootstrap_device import ls_bootstrap_device
 from signal.host.ls_host import LsRequest, LS_OP_PERIODOGRAM, LS_OP_MODEL, LS_OP_FAP
