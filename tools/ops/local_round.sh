@@ -38,6 +38,12 @@
 # cores, bounded by the memory available over the largest group's peak measured in the last round (4 GiB a group until a
 # round has measured one); the tool tests over its cores.
 set -u
+# as tools/ops/apple_release_build.sh does, and before the first command that reads them (git, cc and python3 of /usr/bin
+# are xcrun shims there): the libraries' minimum macOS is the flags', and what the linker and the compiler driver read is
+# in no store key, so neither is this shell's
+if [ "$(uname -s)" = Darwin ]; then
+    unset MACOSX_DEPLOYMENT_TARGET SDKROOT TOOLCHAINS LIBRARY_PATH COMPILER_PATH
+fi
 cd "$(dirname "$0")/../.." || exit 2
 W=$(pwd -P)
 NAME="" FROM="" EXPLAIN=0 ROUNDS=${MOJOLEARN_ROUNDS_HOME:-$HOME/mojolearn-evidence/local-rounds}
@@ -89,8 +95,6 @@ export MOJOLEARN_STAGE_HOME=${MOJOLEARN_STAGE_HOME:-$ROUNDS/stage}
 mkdir -p "$MOJOLEARN_STAGE_HOME" "$ROUNDS" || exit 2
 if [ "$(uname -s)" = Darwin ]; then
     CORES=4 GROUPS_AT_ONCE=4 BUILD_ARGS="--slot --workers 1" TIMED="/usr/bin/time -l"
-    # as capi_build.sh does before its build: the libraries' minimum macOS is the flags', never this shell's
-    unset MACOSX_DEPLOYMENT_TARGET
 else
     CORES=$(python3 -I tools/ops/allocation.py cores 2>/dev/null) BUILD_ARGS="" TIMED="/usr/bin/time -v"
     case $CORES in ""|0|*[!0-9]*) CORES=$(nproc) ;; esac
@@ -117,10 +121,9 @@ if [ "$(uname -s)" = Darwin ] && [ -z "$GIVEN" ]; then
     STORED=1
     [ -n "$(git status --porcelain --untracked-files=no 2>&1)" ] || CLEAN=1
 fi
-# (as apple_release_build.sh runs it: the variables Apple's linker and compiler driver read are in no store key, so the
-# shell's are unset, and the staging directory, which the compiler writes into the front, is the release's)
+# (as apple_release_build.sh runs it: the staging directory, which the compiler writes into the front, is the release's)
 store_tool() {
-    env -u MOJOLEARN_UNIT_STORE_URLS -u SDKROOT -u TOOLCHAINS -u LIBRARY_PATH -u COMPILER_PATH \
+    env -u MOJOLEARN_UNIT_STORE_URLS \
         MOJOLEARN_UNIT_STORE="$STORE" MOJOLEARN_STAGE_HOME="${APPLE_STAGE_HOME:-$HOME/mojolearn-evidence/apple-stage}" \
         pixi run python3 tools/ops/unit_store.py "$@" --target host --mode identical
 }
