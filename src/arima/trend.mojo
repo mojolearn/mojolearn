@@ -112,6 +112,7 @@ def trend_report_term(
     without a centre leaves mu alone (a model without an intercept holds none)."""
     var at = bid * columns + column
     var b = ftz(beta.load(at))
+    beta.store(at, ftz(b * scale))
     if centre != Float32(0.0):
         var plain = Float32(1.0)
         for i in range(p):
@@ -120,7 +121,6 @@ def trend_report_term(
         for i in range(seasonal_p):
             seasonal = ftz(seasonal - ftz(sar.load(bid * seasonal_p + i)))
         mu.store(bid, ftz(identical_mul_add(-ftz(b * centre), ftz(plain * seasonal), ftz(mu.load(bid)))))
-    beta.store(at, ftz(b * scale))
 
 
 def trend_host_regressors(

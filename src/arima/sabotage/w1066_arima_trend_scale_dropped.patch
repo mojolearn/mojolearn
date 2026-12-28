@@ -1,0 +1,8 @@
+diff --git a/arima/trend.mojo b/arima/trend.mojo
+--- a/arima/trend.mojo
++++ b/arima/trend.mojo
+@@ -114,3 +114,3 @@
+     var b = ftz(beta.load(at))
+-    beta.store(at, ftz(b * scale))
++    beta.store(at, b)  # SABOTAGE w1066-arima-trend-scale-dropped: the coefficient of the fit's scaled column
+     if centre != Float32(0.0):

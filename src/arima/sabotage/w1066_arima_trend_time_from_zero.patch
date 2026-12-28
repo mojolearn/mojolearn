@@ -1,0 +1,24 @@
+diff --git a/arima/estimator.mojo b/arima/estimator.mojo
+--- a/arima/estimator.mojo
++++ b/arima/estimator.mojo
+@@ -619,3 +619,3 @@
+         exog = trend_device_regressors(ctx, plan, given, batch_size, n_obs, n_exog, 1)
+-        exog_fut = trend_device_regressors(ctx, plan, given_fut, batch_size, num_steps, n_exog, n_obs + 1)
++        exog_fut = trend_device_regressors(ctx, plan, given_fut, batch_size, num_steps, n_exog, 1)  # SABOTAGE w1066-arima-trend-time-from-zero
+         ctx.synchronize()
+diff --git a/arima/resident_state.mojo b/arima/resident_state.mojo
+--- a/arima/resident_state.mojo
++++ b/arima/resident_state.mojo
+@@ -371,3 +371,3 @@
+         var given = exog_fut^
+-        exog_fut = trend_device_regressors(view.ctx, plan, given, batch_size, num_steps, w[10], n_obs + 1)
++        exog_fut = trend_device_regressors(view.ctx, plan, given, batch_size, num_steps, w[10], 1)  # SABOTAGE w1066-arima-trend-time-from-zero
+         view.ctx.synchronize()
+diff --git a/arima/host/arima_host_entries.mojo b/arima/host/arima_host_entries.mojo
+--- a/arima/host/arima_host_entries.mojo
++++ b/arima/host/arima_host_entries.mojo
+@@ -80,3 +80,3 @@
+     var fut = _regressors(
+-        exog_fut_address, trend, order, batch_size, n_steps, n_obs + 1, last, "exog (future values)"
++        exog_fut_address, trend, order, batch_size, n_steps, 1, last, "exog (future values)"  # SABOTAGE w1066-arima-trend-time-from-zero
+     )
