@@ -127,6 +127,7 @@ from sequence.ops import (
     OP_STL_SEAS,
     OP_STL_MA,
     OP_STL_LOESS,
+    OP_STL_STRENGTH,
 )
 
 #: THE WEIGHTS are scalar operations, the unit of the one grain rule (core/host_predict_threads.mojo
@@ -210,6 +211,8 @@ def _element_weight[OP: Int](a: Args) -> Int:
     # (an ETS forecast from kept final states: h steps of a few operations a series)
     elif OP == OP_STL_LOESS or OP == OP_ETS_FORECAST:
         return 4 * max(a.i1, 1)
+    elif OP == OP_STL_STRENGTH:
+        return 12 * max(a.i0, 1)
     # lane conv3d-direct-1: a direct convolution word is one chain of i9 terms (rankn_conv_ops.mojo)
     elif OP == OP_RNV_DIRECT_FWD or OP == OP_RNV_DIRECT_DW or OP == OP_RNV_DIRECT_FIN or OP == OP_RNV_DIRECT_DX:
         return max(a.i9, 1)

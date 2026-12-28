@@ -36,7 +36,7 @@ from autograd.profile import ag_profile_on, ag_profile_report, ag_profile_reset
 from autograd.profile import ag_profile_fit_begin, ag_profile_fit_end
 from autograd.nn_optim import NN_OPT_ADADELTA, NN_OPT_RADAM, nn_opt2_step  # lane w703a: RAdam, Adadelta over arrays
 from sequence.ets import ets_final_width, ets_scratch
-from sequence.ops import OP_ETS_FORECAST
+from sequence.ops import OP_ETS_FORECAST, OP_STL_STRENGTH
 from sequence.garch import GARCH_GRID, GARCH_GRID_N, garch_general_words, garch_nm_words, garch_snap_words
 from sequence.garch_spec import OP_GARCH_LAW, GarchSpec
 from sequence.garch_words import GARCH_DIST_COUNT, GARCH_DIST_NORMAL
@@ -475,6 +475,46 @@ def stl_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:
     seasonal_jump, trend_jump, low_pass_jump, inner_iter, outer_iter]."""
     if len(addrs) != 5 or len(ip) != 12:
         raise Error("stl: requires 5 addresses and 12 integer parameters")
+    stl_check(ip)
+    var B = ival(ip, 0)
+    var n = ival(ip, 1)
+    comptime if TSA2_STL:
+        # lane/apple-fast-tsa2: the passes as one thread per point over the
+        # batch (sequence/stl_grid.mojo), the inner iterations queued, one
+        # wait. Jump 1 everywhere and no robust outer pass (the board's
+        # configuration); anything else keeps the one-thread-per-series op.
+        from sequence.ops_impl_fast import _stl_grid_impl
+        var np_ = ival(ip, 2)
+        if (ival(ip, 7) == 1 and ival(ip, 8) == 1 and ival(ip, 9) == 1
+                and ival(ip, 11) == 0 and n >= 2 * np_):
+            return _stl_grid_impl(ex, addrs, B, n, np_, ival(ip, 3), ival(ip, 4), ival(ip, 5), ival(ip, 6), ival(ip, 10))
+    var a = stl_launch(ex, addrs[0], ip)
+    ex.sync()
+    ex.download(fptr(addrs[1], "output"), a.p1, B * n)
+    ex.download(fptr(addrs[2], "output"), a.p2, B * n)
+    ex.download(fptr(addrs[3], "output"), a.p3, B * n)
+    ex.download(fptr(addrs[4], "output"), a.p4, B * n)
+    return B * n
+
+
+def stl_strength_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:
+    """The seasonal strength of each series, max(0, 1 - var(resid) / var(season + resid)) of its decomposition
+    (`sequence/stl.mojo` `op_stl_strength`; Wang, Smith and Hyndman 2006): addrs = [y (B, n), strength (B) out], ip as
+    `stl_impl`. The components stay where the passes wrote them; B words come back."""
+    if len(addrs) != 2 or len(ip) != 12:
+        raise Error("stl strength: requires 2 addresses and 12 integer parameters")
+    stl_check(ip)
+    var B = ival(ip, 0)
+    var a = stl_launch(ex, addrs[0], ip)
+    a.p7 = ex.alloc(B)
+    ex.launch[OP_STL_STRENGTH](a, B)
+    ex.sync()
+    ex.download(fptr(addrs[1], "strength"), a.p7, B)
+    return B
+
+
+def stl_check(ip: List[Int]) raises:
+    """`stl_impl`'s twelve words, refused where the smoothers do not take them. Once per call."""
     var B = ival(ip, 0)
     var n = ival(ip, 1)
     var np_ = ival(ip, 2)
@@ -496,18 +536,18 @@ def stl_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:
             raise Error("stl: every jump must be a positive integer")
     if ival(ip, 10) < 1 or ival(ip, 11) < 0:
         raise Error("stl: inner_iter must be >= 1 and outer_iter >= 0")
+
+
+def stl_launch[E: Exec](mut ex: E, y_address: Int, ip: List[Int]) raises -> Args:
+    """The decomposition of the series at `y_address` queued, one element a series; the words `op_stl` ran on, its
+    outputs in p1 .. p4 (season, trend, weights, resid)."""
+    var B = ival(ip, 0)
+    var n = ival(ip, 1)
+    var np_ = ival(ip, 2)
+    var degs = ival(ip, 6)
     var n2 = n + 2 * np_
-    comptime if TSA2_STL:
-        # lane/apple-fast-tsa2: the passes as one thread per point over the
-        # batch (sequence/stl_grid.mojo), the inner iterations queued, one
-        # wait. Jump 1 everywhere and no robust outer pass (the board's
-        # configuration); anything else keeps the one-thread-per-series op.
-        from sequence.ops_impl_fast import _stl_grid_impl
-        if (ival(ip, 7) == 1 and ival(ip, 8) == 1 and ival(ip, 9) == 1
-                and ival(ip, 11) == 0 and n >= 2 * np_):
-            return _stl_grid_impl(ex, addrs, B, n, np_, ival(ip, 3), ival(ip, 4), ival(ip, 5), degs, ival(ip, 10))
     var y = ex.alloc(B * n)
-    ex.upload(y, fptr(addrs[0], "y"), B * n)
+    ex.upload(y, fptr(y_address, "y"), B * n)
     var outs = List[FP]()
     for _ in range(4):
         outs.append(ex.alloc(B * n))
@@ -533,10 +573,7 @@ def stl_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:
     a.i9 = ival(ip, 10)
     a.i10 = ival(ip, 11)
     ex.launch[OP_STL](a, B)
-    ex.sync()
-    for k in range(4):
-        ex.download(fptr(addrs[k + 1], "output"), outs[k], B * n)
-    return B * n
+    return a
 
 
 # `_stl_grid_impl` (`stl_impl` on Apple `fast`, TSA2_STL) is in sequence/ops_impl_fast.mojo (fast-only), imported

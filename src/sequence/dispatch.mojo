@@ -29,6 +29,7 @@ from sequence.ops import (
     OP_SEQ_OUT,
     OP_SOFTMAX,
     OP_STL,
+    OP_STL_STRENGTH,
     OP_VAR_DESIGN,
     OP_COLSCALE,
     OP_CHOLSOLVE,
@@ -158,7 +159,7 @@ from sequence.mlp import op_mlp_l2fold, op_mlp_l2part, op_mlp_perm, op_mlp_rowpa
 from autograd.kernels.linear import op_agk_gemm_epi, op_colsum_div
 from sequence.mlp import op_mlp_lb_epoch_fold, op_mlp_val_part, op_mlp_val_fold, op_mlp_lb_epoch_part, op_mlp_lb_fold, op_mlp_lb_part
 from sequence.mlp import op_mlp_l2_over, op_mlp_lb_part_poisson, op_mlp_lb_weigh, op_mlp_rows_add, op_mlp_valw_part
-from sequence.stl import op_stl
+from sequence.stl import op_stl, op_stl_strength
 from sequence.theta import op_theta, op_theta_forecast
 from sequence.croston import op_croston
 from sequence.ets import op_ets, op_ets_forecast, op_ets_init, op_ets_lik
@@ -694,6 +695,8 @@ def apply[OP: Int](t: Int, a: Args):
         op_softmax(t, a)
     elif OP == OP_STL:
         op_stl(t, a)
+    elif OP == OP_STL_STRENGTH:
+        op_stl_strength(t, a)
     elif OP == OP_VAR_DESIGN:
         op_var_design(t, a)
     elif OP == OP_COLSCALE:
