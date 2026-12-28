@@ -18,10 +18,10 @@ THE ALGORITHM (float32, the restarted average PDHG with PDLP's adaptive step and
     the inequality rows' multipliers projected on y >= 0.
   * THE ADAPTIVE STEP (the paper's Algorithm 2, AdaptiveStepOfPDHG; R1 to R6 below say line by line where these
     statements are the paper's and where they are ours). With Dx = x+ - x, Dy = y+ - y:
-        limit = (omega |Dx|^2 + |Dy|^2 / omega) / (2 Dy' K Dx)      where Dy' K Dx > 0; no limit where it is <= 0
-        next  = min((1 - (k + 1)^-0.3) limit, (1 + (k + 1)^-0.6) eta)        k: the iteration being formed, from 1
-    The step is ACCEPTED when eta <= limit (always, with no limit): (x+, y+) is the point and k advances. Otherwise it
-    is REJECTED: the point stays (x, y), k stays, and the step is tried again from the same point. Either way the next
+        limit = (omega |Dx|^2 / 2 + |Dy|^2 / (2 omega)) / |Dy' K Dx|        no limit where the product is 0
+        next  = min((1 - (t + 1)^-0.3) limit, (1 + (t + 1)^-0.6) eta)       t: the number of this step tried, from 1
+    The step is ACCEPTED when eta <= limit (always, with no limit): (x+, y+) is the point. Otherwise it is REJECTED:
+    the point stays (x, y) and the step is tried again from the same point; t counts it too. Either way the next
     step tried is `next`. The first eta is 1 / max |K_ij| of the scaled matrix (times the setting `step`, 1 unless the
     caller gives it). The rule reads the iterates and nothing else: no clock, no drawn value.
   * The average of the accepted points since the last restart, each weighted by the step that reached it.
@@ -59,8 +59,9 @@ tried FROM it INTO the other one (PD_X, PD_Y), and accepting the step is PS_CUR 
 (`_pd_step`): nothing is copied, and a rejected step leaves the point's words as they were, so the step tried again
 reads the kept iterates. What a step tried writes: xb, dx, x and xs of the OTHER buffer (PD_X); the partial sums `pr`
 (PD_Y_PART); y and ys of the other buffer and the movement's words (PD_Y); K'y of the other buffer (`pc`'s other half,
-the next PD_X_PART). What a rejection keeps: x, y, xs, ys and `pc` of the point's buffer, PS_WSUM, PS_ACCEPTED, the
-two factors of the rule; the average (PD_AVERAGE) reads the point's buffer and PS_WSUM only.
+the next PD_X_PART); the count of steps tried and the rule's two factors for it (PD_Y's last cell). What a rejection
+keeps: x, y, xs, ys and `pc` of the point's buffer, PS_WSUM, PS_ACCEPTED; the average (PD_AVERAGE) reads the point's
+buffer and PS_WSUM only.
 
 THE MOVEMENT'S THREE SUMS (|Dx|^2; |Dy|^2 and Dy' K Dx) are THE BLOCKED FOLD over the columns and over the rows: a
 chunk's terms ascending from +0 (`mc`, `mr`), then the chunks' sums ascending (`_pd_judge`). The chunks are
@@ -86,41 +87,40 @@ OPT_LP_LAUNCH_WORDS) wherever wm cn > 2,048. This form adds n (2 cm + cn) words 
 about sqrt(m) of the products' 3 m n, and 2 m words of `mv`; a third form, a stage of its own for the chunks, would
 be a fifth launch an iteration (4,096 words by the same price).
 
-THE RULE, LINE BY LINE (the paper: Applegate et al., arXiv 2106.04756 v2, Section 2, Algorithm 1, Algorithm 2 of
-Section 3.1 and Algorithm 3 of Section 3.3; PROVENANCE.md):
-  R1 THE BOUND (Algorithm 2 step 6, eta_bar = ||Dz||_omega^2 / (2 (y' - y)' K (x' - x)), no absolute value). The
-     paper's steps are x' = proj(x - tau (c - K'y)), y' = proj(y + sigma (q - K (2 x' - x))); ours are
-     x+ = proj(x - tau (c + K'y)), y+ = proj(y + sigma (K (2 x+ - x) - b)): the same iteration with OUR K AND b MINUS
-     THE PAPER'S K and q (its rows are G x >= h, ours A x <= b). The bound is the condition under which the step is
-     one of the proximal point method in the norm of M = [[1/tau, -K'], [-K, 1/sigma]], K the matrix the dual step
-     ASCENDS by: Dz' M Dz >= 0, that is 2 eta Dy' K Dx <= omega |Dx|^2 + |Dy|^2 / omega. With that K (ours as stored)
-     any eta <= 1 / ||K||_2 meets it (Cauchy-Schwarz), and a product that is zero or negative bounds nothing. So:
-         Dy' K Dx > 0     limit = move / (2 Dy' K Dx); accepted when eta <= limit; next = min of the two terms
-         Dy' K Dx <= 0    no limit (the paper's quotient is then unbounded, never divided here): accepted;
-                          next = (1 + (k + 1)^-0.6) eta
-     The magnitude |Dy' K Dx| (the lane's first form) differs where the product is negative: it bounds, and may
-     reject, a step the rule accepts and grows. Read with the paper's own K (minus ours) the printed product has the
-     other sign, and the quotient would then let through a step above 1 / ||K||_2 that the bound exists to reject
-     (the first step of the hand-worked test `rejected-step`: 0.25 against 1 / ||K||_2 = 0.2); the sign taken here
-     is the one the condition's derivation gives.
-  R2 k (step 7, and Algorithm 1 line 9: k advances once an ACCEPTED call, and is fixed while a step is tried again).
-     PS_ACCEPTED counts the accepted steps and k is the number of the iteration being formed, PS_ACCEPTED + 1: the
-     first iteration has k = 1, factors 1 - 2^-0.3 and 1 + 2^-0.6. (Counted from 0, the first factor would be
-     1 - 1^-0.3 = 0 and the step after the first one 0.) The two factors are state words (PS_SHRINK, PS_GROW), formed
-     once an accepted step (`_pd_factors`: one exponential and one logarithm; (k + 1)^-0.6 is the square of the
-     word (k + 1)^-0.3), so a step tried again uses the same two words.
-  R3 WHAT IS OURS TO COUNT. PS_ITERS counts the steps TRIED, accepted or not: the iteration limit (it bounds the
-     work), the checks' schedule (L1: the host queues steps, it does not see a rejection) and the answer's `nit` go by
-     it. The rule's k, the restart test's counts (L4) and the average go by the accepted steps, as the paper's do.
+THE RULE, LINE BY LINE. The method is the paper's (Applegate et al., arXiv 2106.04756 v2, Section 2, Algorithm 1,
+Algorithm 2 of Section 3.1 and Algorithm 3 of Section 3.3). On two points the paper's text is silent or its
+pseudocode cannot be run as printed; there the method the word names is its authors' reference implementation
+(google-research/FirstOrderLp.jl, src/primal_dual_hybrid_gradient.jl, Apache-2.0: the lines quoted in PROVENANCE.md,
+read for what they do):
+  R1 THE BOUND (Algorithm 2 step 6 prints eta_bar = ||Dz||_omega^2 / (2 (y' - y)' K (x' - x)) and says nothing of a
+     zero or negative denominator). The implementation: interaction = |Dx' K' Dy|, the MAGNITUDE; movement =
+     0.5 omega |Dx|^2 + (0.5 / omega) |Dy|^2; the limit is movement / interaction where the interaction is positive
+     and infinite where it is 0. So here: with a positive magnitude the step is accepted when eta <= limit and the
+     next is the least of the two terms; with 0 the step is accepted and the next is the growth term alone,
+     (1 + (t + 1)^-0.6) eta (no infinite word is formed). A magnitude has no sign, so it does not matter that the
+     matrix stored here is minus the paper's K (its rows are G x >= h, ours A x <= b).
+  R2 THE COUNT (step 7 prints k, which Algorithm 1 starts at 0 and advances once an accepted call: the first factor,
+     1 - 1^-0.3, would be 0 and the step after the first one 0). The implementation counts EVERY step tried, the
+     count raised before the step is tried, and its factors use the count + 1: step tried number t = 1, 2, ... uses
+     (t + 1)^-0.3 and (t + 1)^-0.6, the first one base 2, and a rejected step advances it. Here t is PS_ITERS as
+     the last cell of PD_Y leaves it; that cell forms the two factors of its step (`_pd_factors`: one exponential and
+     one logarithm a step tried; (t + 1)^-0.6 is the square of the word (t + 1)^-0.3) into PS_SHRINK and PS_GROW,
+     which the judgement reads.
+  R3 WHAT ELSE IS COUNTED. PS_ITERS, the steps tried, is also what the iteration limit (it bounds the work), the
+     checks' schedule (L1: the host queues steps, it does not see a rejection) and the answer's `nit` go by.
+     The restart test (L4) goes by the accepted steps (PS_ACCEPTED), as Algorithm 1's t and k do (its line 9), and
+     the average by the accepted steps' lengths; nothing else reads PS_ACCEPTED.
   R4 THE FIRST STEP (Algorithm 1 line 2): 1 / ||K||_inf, the paper's notation for the largest |K_ij|, of the scaled
      matrix. The setting `step` (LF_STEP) multiplies this first step and nothing else; its default is 1.
   R5 THE AVERAGE (Algorithm 1 line 7) weighs each accepted point by its accepted step (PS_WSUM their sum); tau =
      eta / omega and sigma = omega eta (Section 2, (4)); the first weight is ||c||_2 / ||b||_2 where both exceed
      1e-10, else 1 (InitializePrimalWeight; PD_BEGIN), and it changes at a restart only (Algorithm 3; PD_WEIGHT).
-  R6 WHAT THE PAPER LEAVES OPEN, ours: a step that moves nothing (the movement is 0, the bound 0 / 0) or whose
-     movement is not a number is accepted and the step is kept, so a fixed point does not grow its step without
-     bound; a next step that is not positive and below 1e30 is not taken (the step is kept); with no accepted step
-     since the last restart no restart is asked for (the paper tests after an accepted iteration).
+  R6 OURS. A step that moves nothing (the movement is 0) or whose movement is not a number: the reference
+     implementation stops there with a numerical error; here the step is accepted and its length kept. It cannot go
+     on for ever: every step tried is counted, so the iteration limit ends the run, and a point the iteration does
+     not move is a fixed point of it, which the next check's termination test (L2) answers. A next step that is not
+     positive and below 1e30 is not taken (the step is kept). With no accepted step since the last restart no
+     restart is asked for (the paper tests after an accepted iteration).
   The decision is `eta <= limit` on float32 words formed by the same statements in the same fold order on every
   column.
 
@@ -187,8 +187,8 @@ comptime PS_CUR = 21         # the buffer (0 or 1) of the point: x, y and their 
 comptime PS_SPEC = 22        # the buffer the last step tried wrote (the point's own after a restart)
 comptime PS_PENDING = 23     # 1: the last step tried is not judged yet
 comptime PS_WSUM = 24        # the sum of the accepted steps since the last restart (the average's weights)
-comptime PS_ACCEPTED = 25    # the accepted steps (R2: the rule's k is this + 1; L4's counts)
-comptime PS_SHRINK = 26      # 1 - (k + 1)^-0.3 and 1 + (k + 1)^-0.6 of the iteration being formed (`_pd_factors`)
+comptime PS_ACCEPTED = 25    # the accepted steps (L4's counts, R3)
+comptime PS_SHRINK = 26      # 1 - (t + 1)^-0.3 and 1 + (t + 1)^-0.6 of the step tried last, number t (`_pd_factors`)
 comptime PS_GROW = 27
 comptime PS_SET = 28         # the call's settings, LF_LEN words
 comptime PS_LEN = PS_SET + LF_LEN
@@ -539,10 +539,10 @@ comptime PD_STEP_REDUCTION = Float32(-0.3)
 
 @always_inline
 def _pd_factors(L: LpLayout, ws: VF):
-    """R2: the rule's two factors for the iteration being formed, k = the accepted steps + 1: 1 - (k + 1)^-0.3 and
-    1 + (k + 1)^-0.6, the second from the square of the first's power. Called at the start and once an accepted step,
-    never for a step tried again: k is fixed while a step is rejected."""
-    var count = _nd_add(ws[L.st + PS_ACCEPTED], Float32(2))
+    """R2: the rule's two factors for the step just tried, number t = PS_ITERS (counted already): 1 - (t + 1)^-0.3
+    and 1 + (t + 1)^-0.6, the second from the square of the first's power. Called once a step tried, by the cell
+    that counts it, accepted or not."""
+    var count = _nd_add(ws[L.st + PS_ITERS], Float32(1))
     var power = ftz(identical_exp(_nd_mul(PD_STEP_REDUCTION, identical_log(count))))
     ws[L.st + PS_SHRINK] = _nd_sub(Float32(1), power)
     ws[L.st + PS_GROW] = _nd_add(Float32(1), _nd_mul(power, power))
@@ -581,14 +581,16 @@ def _pd_judge(L: LpLayout, ws: VF) -> LpStep:
         dy2 = _nd_add(dy2, ws[L.mr + 2 * c])
         inter = _nd_add(inter, ws[L.mr + 2 * c + 1])
     var omega = ws[L.st + PS_OMEGA]
-    # ||Dz||^2 in the weight's norm; `inter` is Dy' K Dx with the K the dual step ascends by (R1: its sign is kept)
-    var move = _nd_add(_nd_mul(omega, dx2), _nd_div(dy2, omega))
+    # R1: the movement 0.5 omega |Dx|^2 + (0.5 / omega) |Dy|^2 and the interaction's magnitude |Dy' K Dx|
+    var half = Float32(0.5)
+    var move = _nd_add(_nd_mul(_nd_mul(half, omega), dx2), _nd_mul(_nd_div(half, omega), dy2))
+    inter = opt_abs(inter)
     var taken = Float32(1)
     var after = eta
     if move > Float32(0):  # (R6: a step that moves nothing, or a NaN, is accepted and keeps the step)
         after = _nd_mul(ws[L.st + PS_GROW], eta)
-        if inter > Float32(0):  # (R1: a product that is zero or negative bounds nothing)
-            var most = _nd_div(move, _nd_add(inter, inter))
+        if inter > Float32(0):  # (R1: no interaction, no limit: the growth term alone)
+            var most = _nd_div(move, inter)
             if not (eta <= most):
                 taken = Float32(0)
             after = opt_min(after, _nd_mul(ws[L.st + PS_SHRINK], most))
@@ -602,9 +604,8 @@ def _pd_judge(L: LpLayout, ws: VF) -> LpStep:
 @always_inline
 def _pd_step(L: LpLayout, ws: VF):
     """THE ADAPTIVE STEP: the last step tried is judged (`_pd_judge`) and the judgement written, once. Accepted: the
-    buffer it wrote is the point's (PS_CUR), its step joins the average's weights, the accepted steps are one more and
-    the rule's factors are the next iteration's. Rejected: nothing of the point moves and k stays. Either way the next
-    step is set. One cell."""
+    buffer it wrote is the point's (PS_CUR), its step joins the average's weights and the accepted steps are one
+    more. Rejected: nothing of the point moves. Either way the next step is set. One cell."""
     if ws[L.st + PS_PENDING] == Float32(0):
         return
     var eta = ws[L.st + PS_ETA]
@@ -614,7 +615,6 @@ def _pd_step(L: LpLayout, ws: VF):
         ws[L.st + PS_CUR] = d.cur
         ws[L.st + PS_WSUM] = _nd_add(ws[L.st + PS_WSUM], eta)
         ws[L.st + PS_ACCEPTED] = _nd_add(ws[L.st + PS_ACCEPTED], Float32(1))
-        _pd_factors(L, ws)
     ws[L.st + PS_ETA] = d.eta
     _pd_steps(L, ws, ws[L.st + PS_OMEGA])
 
@@ -865,7 +865,6 @@ def pd_cell[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int, t: Int):
         ws[L.st + PS_PENDING] = Float32(0)
         ws[L.st + PS_WSUM] = Float32(0)
         ws[L.st + PS_ACCEPTED] = Float32(0)
-        _pd_factors(L, ws)
         ws[L.st + PS_BNORM] = opt_sqrt(_pd_slot(ws, L.sr, 2, L.cm))
         ws[L.st + PS_CNORM] = opt_sqrt(_pd_slot(ws, L.sc, 2, L.cn))
         # the primal weight: ||c|| / ||b|| of the scaled problem, 1 when either is below 1e-10
@@ -926,8 +925,10 @@ def pd_cell[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int, t: Int):
         comptime if SPREAD:
             last = m
         if t == last:
-            # the step tried is counted; it waits for its judgement in the other buffer
+            # the step tried is counted and the rule's factors for its number formed (R2); it waits for its
+            # judgement in the other buffer
             ws[L.st + PS_ITERS] = _nd_add(ws[L.st + PS_ITERS], Float32(1))
+            _pd_factors(L, ws)
             ws[L.st + PS_SPEC] = Float32(1 - cur)
             ws[L.st + PS_PENDING] = Float32(1)
             return
