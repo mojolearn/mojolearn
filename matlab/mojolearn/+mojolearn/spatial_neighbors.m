@@ -1,8 +1,8 @@
 function varargout = spatial_neighbors(varargin)
-%SPATIAL_NEIGHBORS  Spatial neighbor graph of points in the plane or in space (Squidpy's gr.spatial_neighbors): Delaunay, kNN, radius or grid rings; the connectivities and the distances.
+%SPATIAL_NEIGHBORS  Spatial neighbor graph of points in the plane, in space or in any number of dimensions (Squidpy's gr.spatial_neighbors): Delaunay, kNN, radius or grid rings; the connectivities and the distances. In the plane and in space the Delaunay graph joins two points where some circle or sphere through both holds no other point in it or on it; in four dimensions and more it is the graph of scipy.spatial.Delaunay's simplices, points on one empty sphere being split into simplices in one fixed way. Of points with the same coordinates one has the edges and the others have none, as in scipy.spatial.Delaunay (in the plane and in space, the lowest).
 %   [connectivities, distances] = mojolearn.spatial_neighbors(coords, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     coords: an array (F32). Point coordinates (n, 2) or (n, 3), read as float32; must be finite.
+%     coords: an array (F32). Point coordinates (n, d), read as float32; must be finite. d is 2 or 3 for places, and any number is taken; delaunay=True needs at least 2.
 %     coord_type: None or 'generic' (an array carries no spatial image entry), or 'grid' for spot arrays (str|None, default null).
 %     n_neighs: Neighbors per point of the kNN graph (grid: of the base graph), in [1, n_points - 1] (int, default 6).
 %     radius: None, a radius (the radius graph), or a pair (low, high): the radius graph of high (or Delaunay) pruned to [low, high]; finite and not negative (float|int|list|tuple|None, default null).

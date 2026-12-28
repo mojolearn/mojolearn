@@ -7,7 +7,7 @@ classdef BisectingKMeans < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     n_clusters: Number of clusters; between 1 and the number of samples (int, default 8).
-%     init: How each bisection's two centers start: 'random' or 'k-means++' (str, default "random").
+%     init: How each bisection's two centers start: 'random' or 'k-means++'. As scikit-learn's BisectingKMeans, it takes no array of centers: a bisection has two centers of its own (str, default "random").
 %     n_init: Number of initializations of each bisection; the best one is kept (int, default 1).
 %     random_state: Non-negative seed. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     max_iter: Maximum iterations of each bisection (int, default 300).

@@ -9,7 +9,7 @@ function varargout = linear_nd_interpolator(varargin)
 %     neighbors: an array (I64), optional. The simplices beside each one, as the fit answered them.
 %     fill_value: The value outside the convex hull of the points (float, default NaN).
 %     rescale: Divide each coordinate by its range before the triangulation (bool, default false).
-%     simplex_tolerance: How far outside the points a point may lie and still take the value that the nearest triangle goes on to, as the part 2.2e-14 times this of a barycentric weight. Above 1 in the plane only: beyond it no triangulation is kept (float, default 1.0).
+%     simplex_tolerance: How far outside the points a point may lie and still take the value that the nearest triangle goes on to: 2.2e-14 times this, as the part of a barycentric weight that may be missing from 0 or above 1, and also as a distance from the points' box in the units of the coordinates (of their ranges, with rescale), whatever the points' scale (float, default 1.0).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: y
 %     y: The values: xi's shape without its last axis, then values' from its second axis on.

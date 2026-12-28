@@ -7,7 +7,7 @@ classdef LogisticRegressionPropensityModel < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     C: Inverse regularization strength, > 0 (float, default 1.0).
-%     penalty: The regularization term: 'l2' or None (str|None, default "l2").
+%     penalty: The regularization term: 'l1', 'l2' or None (str|None, default "l2").
 %     tol: Convergence tolerance of the solver (float, default 0.0001).
 %     max_iter: Maximum number of solver iterations (int, default 1000).
 %     fit_intercept: Whether to fit an (unpenalized) intercept (bool, default true).

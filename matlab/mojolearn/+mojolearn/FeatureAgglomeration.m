@@ -7,7 +7,7 @@ classdef FeatureAgglomeration < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     n_clusters: Number of feature clusters, between 1 and the number of features; None with `distance_threshold` (int|None, default 2).
-%     metric: One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine' or 'precomputed' (str, default "euclidean").
+%     metric: 'euclidean' (or 'l2', or 'minkowski', whose power is 2), 'manhattan' ('l1', 'cityblock'), 'cosine', 'chebyshev', 'sqeuclidean', 'correlation', 'canberra', 'braycurtis', 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' or 'yule', the distances of `spatial.distance.pdist`, or 'precomputed'. With a connectivity matrix: 'euclidean', 'manhattan', 'cosine', 'chebyshev' or 'precomputed' (str, default "euclidean").
 %     memory: None or the path of a cache directory, accepted for scikit-learn compatibility; it does not change the result. scikit-learn caches the tree there to save recomputing it; here every fit builds the tree and nothing is written to the cache location. A `joblib.Memory` object is not taken: pass its location or None (str|None, default null).
 %     connectivity: 'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges (str|array|None, default null).
 %     compute_full_tree: With a connectivity matrix, whether to build the full tree or stop at n_clusters (str|bool, default "auto").

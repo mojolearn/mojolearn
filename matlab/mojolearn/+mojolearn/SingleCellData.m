@@ -14,7 +14,7 @@ classdef SingleCellData < mojolearn.Model
         end
 
         function varargout = set_(obj, varargin)
-            %SET_  The Python method set (keywords: slot, key, kind, shape, ordered, copy, release, release_context, code_base, missing_code, transpose). Put one element into the container: slot is 'X', 'obs', 'var', 'obsm', 'varm', 'obsp', 'varp', 'layers', 'uns', 'raw.X', 'raw.var' or 'raw.varm'; key names the element in its slot ('' for X itself and for a data frame's index; a column of obs or var; a matrix of obsm, varm, obsp, varp or layers; a path below uns such as 'neighbors/params/n_neighbors'). data is a dense array; a sparse matrix is data with indices, indptr and shape; a text column is a list of str (copied once, whatever copy says), or its UTF-8 bytes with offsets (Arrow's form) or each value followed by a NUL byte; a categorical is its integer codes (-1 missing) with categories (a list of str, or numbers); a nullable array is its values with mask. By default (copy=True) the container stores its own copy of the arrays, once, at the set. With copy=False they are BORROWED: the container keeps them without a copy and reads them in place, so they must stay alive and unchanged while it holds them (Python keeps them on the container object for you; in C, C++, Rust, Mojo and Lean keep them until release is called or the container is freed; in Julia keep them referenced as long; R, MATLAB and Go lend an array for one call only, so keep the default copy=True there). Setting an element again replaces it. The dimensions are checked as AnnData checks them: X and layers are (n_obs, n_vars), an obs column has n_obs values, obsm has n_obs rows, obsp is (n_obs, n_obs), and the same for var. Returns None. Its core name is `set`.
+            %SET_  The Python method set (keywords: slot, key, kind, shape, ordered, copy, release, release_context, code_base, missing_code, transpose). Put one element into the container: slot is 'X', 'obs', 'var', 'obsm', 'varm', 'obsp', 'varp', 'layers', 'uns', 'raw.X', 'raw.var' or 'raw.varm'; key names the element in its slot ('' for X itself and for a data frame's index; a column of obs or var; a matrix of obsm, varm, obsp, varp or layers; a path below uns such as 'neighbors/params/n_neighbors'; a column 'scores/G1' of a data frame 'scores' set in uns, obsm, varm or raw.varm with kind 'dataframe'). data is a dense array; a sparse matrix is data with indices, indptr and shape; a text column is a list of str (copied once, whatever copy says), or its UTF-8 bytes with offsets (Arrow's form) or each value followed by a NUL byte; a categorical is its integer codes (-1 missing) with categories (a list of str, or numbers); a nullable array is its values with mask. By default (copy=True) the container stores its own copy of the arrays, once, at the set. With copy=False they are BORROWED: the container keeps them without a copy and reads them in place, so they must stay alive and unchanged while it holds them (Python keeps them on the container object for you; in C, C++, Rust, Mojo and Lean keep them until release is called or the container is freed; in Julia keep them referenced as long; R, MATLAB and Go lend an array for one call only, so keep the default copy=True there). Setting an element again replaces it. The dimensions are checked as AnnData checks them: X and layers are (n_obs, n_vars), an obs column has n_obs values, obsm has n_obs rows, obsp is (n_obs, n_obs), and the same for var. Returns None. Its core name is `set`.
             %   data: The element's values: a dense array, a sparse matrix's stored values, a categorical's codes, a
             %     nullable array's values, or a text column: a list of str (the container stores its own copy of it,
             %     once, whatever copy says; a missing value in it, None or NA, makes the column a nullable-string-array
@@ -24,8 +24,8 @@ classdef SingleCellData < mojolearn.Model
             %   offsets: A text column's offsets into data, Arrow's utf8 / large_utf8 form: count + 1 values. Without
             %     offsets a text column is its values each followed by a NUL byte.
             %   categories: A categorical's categories: numbers, a list of str (copied once), or text as uint8 bytes
-            %     (with category_offsets, or each value followed by a NUL byte). For a data frame stored in uns: its
-            %     column order, as text.
+            %     (with category_offsets, or each value followed by a NUL byte). For a data frame (kind 'dataframe'):
+            %     its column order, as text.
             %   category_offsets: The offsets of text categories (Arrow's form, count + 1 values).
             %   mask: A nullable array's mask: True where the value is missing (bool or uint8 0 / 1), of data's shape.
             %   slot: The slot: 'X', 'obs', 'var', 'obsm', 'varm', 'obsp', 'varp', 'layers', 'uns', 'raw.X', 'raw.var'
@@ -35,9 +35,11 @@ classdef SingleCellData < mojolearn.Model
             %     (str, required).
             %   kind: The element's AnnData encoding: 'array', 'numeric-scalar', 'string-array', 'string', 'csr_matrix',
             %     'csc_matrix', 'categorical', 'nullable-integer', 'nullable-boolean', 'nullable-string-array' or, in
-            %     uns, 'dataframe'. None: read from the arrays given (indptr: 'csr_matrix'; categories: 'categorical';
-            %     mask: a nullable array; offsets or a list of str: 'string-array'; a scalar: 'numeric-scalar'; else
-            %     'array') (str|None, default null).
+            %     uns, obsm, varm and raw.varm, 'dataframe' (data its index, categories its column order; then set each
+            %     column under 'key/column'; setting the frame again lets its columns of obsm or varm go). None: read
+            %     from the arrays given (indptr: 'csr_matrix'; categories: 'categorical'; mask: a nullable array;
+            %     offsets or a list of str: 'string-array'; a scalar: 'numeric-scalar'; else 'array') (str|None, default
+            %     null).
             %   shape: A sparse matrix's (rows, columns); with a one-dimensional dense data, the (rows, columns) of the
             %     C-order matrix its values are (data is read as that matrix, without a copy); with a text column given
             %     as NUL-ended bytes, its value count as (count,), which the bytes must hold (tuple|None, default null).

@@ -1399,7 +1399,7 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			return m.Release()
 		}, []typedLine{{"construct LogisticRegressionPropensityModel", nil}, {"value C", []string{"kind=FLOAT", "number=0.5"}}, {"value penalty", []string{"kind=TEXT", "text=a"}}, {"value max_iter", []string{"kind=INT", "integer=2"}}, {"value fit_intercept", []string{"kind=BOOL", "number=0"}}}},
 		{"DRLearner", func() error {
-			m, err := NewDRLearner(DRLearnerParams{MinPropensity: Some(0.5), Categories: Some("a"), Cv: Some(3)})
+			m, err := NewDRLearner(DRLearnerParams{MinPropensity: Some(0.5), Categories: Some(Str("a")), Cv: Some(3)})
 			if err != nil {
 				return err
 			}
@@ -1413,7 +1413,7 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			return m.Release()
 		}, []typedLine{{"construct NearestNeighborMatch", nil}, {"value caliper", []string{"kind=FLOAT", "number=0.5"}}, {"value replace", []string{"kind=BOOL", "number=1"}}, {"value ratio", []string{"kind=INT", "integer=2"}}}},
 		{"SLearner", func() error {
-			m, err := NewSLearner(SLearnerParams{Categories: Some("a"), AllowMissing: Some(true)})
+			m, err := NewSLearner(SLearnerParams{Categories: Some(Str("a")), AllowMissing: Some(true)})
 			if err != nil {
 				return err
 			}

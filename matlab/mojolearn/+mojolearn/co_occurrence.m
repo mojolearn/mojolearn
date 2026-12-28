@@ -2,7 +2,7 @@ function varargout = co_occurrence(varargin)
 %CO_OCCURRENCE  Co-occurrence score of cluster pairs as a function of distance (Squidpy's gr.co_occurrence).
 %   [occ, interval] = mojolearn.co_occurrence(coords, clusters, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     coords: an array (F32). Cell coordinates (n, 2), read as float32; must be finite.
+%     coords: an array (F32). Cell coordinates (n, d), read as float32; must be finite. The pairs are counted by the first two columns; the thresholds that an integer interval asks for are found over all of them, as Squidpy finds them.
 %     clusters: an array (labels/text). The cluster label of every cell: numbers or TEXT labels (values, bytes).
 %     interval: Number of thresholds (an int, at least 2) or the thresholds themselves (at least two values, sorted first) (int|list|tuple|array, default 50).
 %     n_splits: None or 1 (the score over all pairs); other values are refused (int|None, default null).

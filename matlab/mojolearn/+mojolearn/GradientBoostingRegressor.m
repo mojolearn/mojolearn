@@ -6,7 +6,7 @@ classdef GradientBoostingRegressor < mojolearn.Model
 %   X may be a table: numeric and logical variables as numbers, cellstr, string and categorical variables as categories (cat_features).
 %
 %   Parameters (name-value; [] is Python's None):
-%     loss: 'squared_error', 'absolute_error', 'quantile' (at alpha) or 'huber' (its threshold re-estimated every stage as the alpha-quantile of every row's absolute residual) (GradientBoosting(loss='Huber', loss_delta=) takes a fixed threshold) (str, default "squared_error").
+%     loss: 'squared_error', 'absolute_error', 'quantile' (at alpha) or 'huber' (its threshold re-estimated every stage as the alpha-quantile of every row's absolute residual) (GradientBoosting(loss_function='Huber:delta=1.0') takes a fixed threshold) (str, default "squared_error").
 %     learning_rate: Shrinks the contribution of each tree (float, default 0.1).
 %     n_estimators: The number of boosting stages (int, default 100).
 %     subsample: The fraction of rows used to fit each tree; below 1.0 this is stochastic gradient boosting. Each row is kept with this probability (Bernoulli sampling), where scikit-learn draws exactly this fraction of the rows (float, default 1.0).
@@ -16,7 +16,7 @@ classdef GradientBoostingRegressor < mojolearn.Model
 %     min_weight_fraction_leaf: The minimum summed sample weight of a leaf, as a fraction of the weight the tree is fitted on (with subsample below 1, of the drawn rows); with min_samples_leaf the larger of the two bounds holds (float, default 0.0).
 %     max_depth: The maximum depth of each tree. None is taken as 16, the deepest tree built (int|None, default 3).
 %     min_impurity_decrease: A node is split only if the split decreases the impurity (the squared error of the stage's gradients) by at least this value, weighted by the node's share of the training weight: N_t / N * (impurity - N_tR / N_t * right_impurity - N_tL / N_t * left_impurity). With subsample below 1 the counts and the total are those of the rows the tree was fitted on. A classifier of more than two classes then grows one tree per class each stage, as scikit-learn does, and the rule applies to each (float, default 0.0).
-%     init: None starts every row at the loss's optimal constant (the mean, the median or the alpha-quantile of y); 'zero' starts at zero (str|None, default null).
+%     init: Where the boosting starts. None starts every row at the loss's optimal constant (the mean, the median or the alpha-quantile of y). 'zero' starts at zero. An estimator with `fit` and `predict` (a regressor, a pipeline that ends in one, a search over one) is copied and fitted on the training rows, and every row starts at its prediction; the copy is `init_`, and it stays part of the model at predict time. With `sample_weight`, the estimator must take sample weights too. With `warm_start=True`, a later `fit` keeps the fitted copy (str|estimator|None, default null).
 %     random_state: The seed of the row subsampling, the feature subsampling and the validation split. None uses the fixed seed 0, so an unseeded fit gives the same model every run (scikit-learn draws a new seed). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     max_features: The number of features each tree may split on: an int count, a float fraction of the features, 'sqrt', 'log2', or None for all. The features are drawn once per tree, where scikit-learn draws them at every split (int|float|str|None, default null).
 %     alpha: The level of loss='quantile', and of loss='huber' the quantile of the absolute residuals its threshold is; read by no other loss (float, default 0.9).
@@ -43,14 +43,14 @@ classdef GradientBoostingRegressor < mojolearn.Model
         oob_improvement_  % With subsample < 1: the improvement in loss on the out-of-bag rows of each stage, relative to the previous stage (the initial prediction for the first), as scikit-learn computes it. Absent otherwise.
         oob_scores_  % With subsample < 1: the loss on the out-of-bag rows of each stage (a stage whose draw left no row out holds the loss of the stage before it, or, before the first stage that left one out, that stage's; NaN when none did). Absent otherwise.
         oob_score_  % With subsample < 1: the last value of oob_scores_. Absent otherwise.
-        train_score_  % The training loss after each stage in scikit-learn's units: the mean squared error for loss='squared_error', the mean absolute error, or the mean quantile loss, over every training row (scikit-learn uses the in-bag rows when subsample < 1).
+        train_score_  % The training loss after each stage in scikit-learn's units: the mean squared error for loss='squared_error', the mean absolute error, the mean quantile loss or the mean Huber loss, averaged with sample_weight over the training rows, or with subsample < 1 over the rows drawn for that stage's tree, as scikit-learn's (a stage that drew no row holds the loss of the stage before it).
         max_features_  % The number of features each tree could split on, max_features resolved against the fitted data.
         test_loss_curve_  % The loss on the fit's eval_set (or on the validation_fraction rows with n_iter_no_change) after each stage; None when there was none.
         numeric_mode_  % The numeric mode used by the fit.
         fit_loop_  % The fit loop's iterations and milliseconds.
         model_  % The fitted model text.
         estimators_  % The fitted trees, one DecisionTreeRegressor per stage, each predicting the value its stage adds before the learning rate, as scikit-learn's trees do; a missing value goes to the right child.
-        init_  % The starting point of the boosting as a one-leaf DecisionTreeRegressor whose prediction is the starting value (the mean, the median or the alpha-quantile of y; 0 for init='zero'). scikit-learn holds a DummyRegressor here; this library has none.
+        init_  % The starting point of the boosting as a one-leaf DecisionTreeRegressor whose prediction is the starting value (the mean, the median or the alpha-quantile of y; 0 for init='zero'). scikit-learn holds a DummyRegressor there. With init=<an estimator>, the fitted copy of that estimator.
     end
 
     methods
@@ -125,7 +125,7 @@ classdef GradientBoostingRegressor < mojolearn.Model
         end
 
         function varargout = apply(obj, varargin)
-            %APPLY  The Python method apply. The leaf each row of X reaches in every tree of estimators_: the node number in that tree, float64 of shape (n_samples, n_estimators, K), K 1 for two classes or a regressor and n_classes for more (the last class's one-leaf tree gives 0). A fit that stopped early has fewer trees (n_estimators_). Raises NotFittedError before fit.
+            %APPLY  The Python method apply. The leaf each row of X reaches in every tree of estimators_: the node number in that tree, float64 of shape (n_samples, n_estimators, K), K 1 for two classes or a regressor and n_classes for more (each class's own tree of the stage). A fit that stopped early has fewer trees (n_estimators_). Raises NotFittedError before fit.
             %   Returns leaves: The leaf node of each row in each tree, rows x (n_estimators x K).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('apply', varargin{:});
         end

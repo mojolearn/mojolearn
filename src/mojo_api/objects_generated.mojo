@@ -3078,7 +3078,7 @@ struct BSpline(Movable):
         return BSpline(wrapped=made^)
 
 def bspline_basis_element(var t: FunctionArray, device: Optional[String] = None) raises -> BSpline:
-    """The one B-spline over the knots t, SciPy's BSpline.basis_element(t), as a spline (t, c, k): its degree k is len(t) - 2, at most 15, and t has k knots more on each side, one unit away. Example: bspline_basis_element([0, 1, 2]) is the hat of height 1 at 1: t [-1, 0, 1, 2, 3], c [0, 1, 0, 0, 0], k 1. The arrays are moved in."""
+    """The one B-spline over the knots t, SciPy's BSpline.basis_element(t), as a spline (t, c, k): its degree k is len(t) - 2, and t has k knots more on each side, one unit away. Example: bspline_basis_element([0, 1, 2]) is the hat of height 1 at 1: t [-1, 0, 1, 2, 3], c [0, 1, 0, 0, 0], k 1. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("t", t^)
     if device:

@@ -1,14 +1,14 @@
 classdef Adafactor < mojolearn.Model
-%ADAFACTOR  Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
+%ADAFACTOR  Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d. Parameters are float32, float16 or bfloat16 arrays. A float32 parameter is stepped in float32, and a float64 gradient of one is converted once. A float16 or bfloat16 parameter is stepped as PyTorch steps it: its gradient and factors have its dtype, and each operation computes in float32 and rounds to it.
 %
 %   m = mojolearn.Adafactor(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
-%     params: float32 parameter arrays, updated in place (an array of three or more dimensions is factored over its last two, as PyTorch does); None (an optimizer made without parameters) is a specification for Sequential.configure, whose model supplies them (array|list|None, default null).
+%     params: float32, float16 or bfloat16 parameter arrays, updated in place (an array of three or more dimensions is factored over its last two, as PyTorch does); None (an optimizer made without parameters) is a specification for Sequential.configure, whose model supplies them (array|list|None, default null).
 %     lr: Learning rate (float, default 0.01).
 %     beta2_decay: Decay of the second moment; <= 0 (float, default -0.8).
-%     eps: (eps0 or None, eps1) (tuple, default null).
+%     eps: (eps0 or None, eps1). None is the machine epsilon of the parameter's dtype; a state dict and `param_groups()` give it as NaN. A given eps0 and eps1 are >= 0 (tuple, default null).
 %     d: Clipping threshold of the update's RMS; >= 1 (float, default 1.0).
 %     weight_decay: Decoupled weight decay; >= 0 (float, default 0.0).
 %     foreach: Must be None: the step's launches are this library's own choice (one step body); True or False is refused (bool|None, default null).
@@ -57,9 +57,9 @@ classdef Adafactor < mojolearn.Model
 
         function varargout = step(obj, varargin)
             %STEP  The Python method step (keywords: closure). Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there.
-            %   params: The registered parameter arrays, float32, in the order of `bind_params`; read and written in
-            %     place.
-            %   grads: One gradient per parameter, in the parameters' order and shapes; converted to float32.
+            %   params: The registered parameter arrays, in the order of `bind_params`; read and written in place.
+            %   grads: One gradient per parameter, in the parameters' order and shapes; converted to float32 for a
+            %     float32 parameter, and of the parameter's own dtype for a float16 or bfloat16 one.
             %   closure: Must be None: the gradients are given to `step` instead of a function that recomputes the loss
             %     (None, default null).
             %   Returns self: The optimizer itself, so calls can be chained.
@@ -101,7 +101,7 @@ classdef Adafactor < mojolearn.Model
             %STATE_DICT  The Python method state_dict. The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names, each of its parameter's shape (no entry before the first step, as in PyTorch), and 'param_groups', a list of each group's options with 'params', the indices of its parameters. `load_state_dict` restores it, so training continues with the same bits.
             %   Returns state: PyTorch's state dict: 'state', a dict from each parameter's index to its 'step' and
             %     'row_var' and 'col_var' for a matrix or 'variance' for a vector, and 'param_groups', each group's
-            %     options with 'params'. eps[0] None is given as float32's machine epsilon, the value the step uses.
+            %     options with 'params'. eps[0] None is given as NaN, which `load_state_dict` reads as None.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
@@ -120,10 +120,9 @@ classdef Adafactor < mojolearn.Model
 
         function varargout = add_param_group(obj, varargin)
             %ADD_PARAM_GROUP  The Python method add_param_group (keywords: param_group). Add a parameter group, as PyTorch's `add_param_group`: `param_group` gives the group's options and how many arrays it holds ('params'), `params` the new arrays, which the steps update in place from here on as they do the first parameters (each step's gradients then follow the parameters in this order). The options it does not give are the ones the optimizer was constructed with. The new group's state starts fresh; every other group keeps its own. A parameter already in a group is refused.
-            %   held_params: The registered parameter arrays, float32, in the order of `bind_params`; checked, not
-            %     written.
-            %   params: The new group's parameter arrays, float32; kept by the optimizer for its later steps, which
-            %     write them in place.
+            %   held_params: The registered parameter arrays, in the order of `bind_params`; checked, not written.
+            %   params: The new group's parameter arrays; kept by the optimizer for its later steps, which write them in
+            %     place.
             %   param_group: The group: a ParamGroup with its 'params' count and the options it overrides (in Python,
             %     PyTorch's dict with its own 'params' arrays) (estimator|estimator_list, required).
             %   Returns none: Nothing (None).

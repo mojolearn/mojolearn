@@ -21,7 +21,7 @@ classdef Sequential < mojolearn.Model
         loss_curve_  % Mean training loss of every epoch (float64 for a float64 or float16 model).
         optimizer_m_  % The optimizer's first-moment state, laid out as params_, in the model's dtype.
         optimizer_v_  % The optimizer's second-moment state, laid out as params_, in the model's dtype.
-        optimizer_w_  % The momentum buffer of centered 'rmsprop'; empty for every other optimizer (Python: None).
+        optimizer_w_  % The third optimizer buffer: the momentum of centered RMSprop, the running maximum of the squared gradients' average of Adam and AdamW with amsgrad=True; empty for every other optimizer (Python: None).
         classes_  % Sorted class labels (cross_entropy, nll, bce_with_logits and multi_margin only).
         fit_loop_  % The epochs the last fit ran and the milliseconds of its epoch loop.
         n_iter_  % Number of epochs run.

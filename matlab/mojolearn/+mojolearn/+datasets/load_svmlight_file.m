@@ -1,5 +1,5 @@
 function varargout = load_svmlight_file(varargin)
-%LOAD_SVMLIGHT_FILE  Read a file in the svmlight / libsvm format (label index:value index:value ... # comment), as sklearn.datasets.load_svmlight_file. Returns (X, y), and with query_id=True the qids: X a CSR matrix, y the float64 labels, or with multilabel=True a list with the sorted labels of each sample. A gzip file is unpacked. Numbers are read exactly, on every core. Example: X, y = load_svmlight_file('train.svm').
+%LOAD_SVMLIGHT_FILE  Read a file in the svmlight / libsvm format (label index:value index:value ... # comment), as sklearn.datasets.load_svmlight_file. Returns (X, y), and with query_id=True the qids: X a CSR matrix, y the float64 labels, or with multilabel=True a list with the sorted labels of each sample. A gzip or bzip2 (.bz2) file is unpacked. Numbers are read exactly, on every core. Example: X, y = load_svmlight_file('train.svm').
 %   [X, y, y_multilabel, query_id] = mojolearn.datasets.load_svmlight_file(f, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     f: The file's path (str, required).

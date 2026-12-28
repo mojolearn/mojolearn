@@ -8,7 +8,7 @@ function varargout = griddata(varargin)
 %     method: 'nearest', 'linear' or 'cubic' (str, default "linear").
 %     fill_value: The value outside the points ('nearest' has a value everywhere) (float, default NaN).
 %     rescale: Divide each coordinate by its range before the search (on a line it changes nothing) (bool, default false).
-%     simplex_tolerance: For 'linear' and 'cubic': how far outside the points a point may lie and still take the value that the nearest triangle goes on to, as the part 2.2e-14 times this of a barycentric weight. Above 1 in the plane only (float, default 1.0).
+%     simplex_tolerance: For 'linear' and 'cubic': how far outside the points a point may lie and still take the value that the nearest triangle goes on to: 2.2e-14 times this, as the part of a barycentric weight that may be missing from 0 or above 1, and also as a distance from the points' box in the units of the coordinates (of their ranges, with rescale), whatever the points' scale (float, default 1.0).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: y
 %     y: The values: xi's shape without its last axis (on a line, its shape), then values' from its second axis on.

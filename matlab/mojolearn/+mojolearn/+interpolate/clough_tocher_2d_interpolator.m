@@ -12,7 +12,7 @@ function varargout = clough_tocher_2d_interpolator(varargin)
 %     tol: When the slopes' solve ends: the largest change of a slope in a step, relative to the slope where that is above 1 (or above the curve's largest slope, where all are small) (float, default 1e-06).
 %     maxiter: The most steps of that solve; a notice says when they did not reach tol (int, default 400).
 %     rescale: Divide each coordinate by its range before the triangulation (bool, default false).
-%     simplex_tolerance: How far outside the points a point may lie and still take the value that the nearest triangle goes on to, as the part 2.2e-14 times this of a barycentric weight. Above 1 in the plane only: beyond it no triangulation is kept (float, default 1.0).
+%     simplex_tolerance: How far outside the points a point may lie and still take the value that the nearest triangle goes on to: 2.2e-14 times this, as the part of a barycentric weight that may be missing from 0 or above 1, and also as a distance from the points' box in the units of the coordinates (of their ranges, with rescale), whatever the points' scale (float, default 1.0).
 %     gradient: Answer the derivatives of the values along the two coordinates of xi in place of the values, 0 outside the points' convex hull or at a NaN (bool, default false).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: y

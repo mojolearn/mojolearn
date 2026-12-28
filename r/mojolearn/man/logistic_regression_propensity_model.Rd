@@ -9,7 +9,7 @@ logistic_regression_propensity_model(C = 1.0, penalty = "l2", tol = 0.0001,
 }
 \arguments{
 \item{C}{Inverse regularization strength, > 0 (default 1.0).}
-\item{penalty}{The regularization term: 'l2' or None (default "l2").}
+\item{penalty}{The regularization term: 'l1', 'l2' or None (default "l2").}
 \item{tol}{Convergence tolerance of the solver (default 0.0001).}
 \item{max_iter}{Maximum number of solver iterations (default 1000).}
 \item{fit_intercept}{Whether to fit an (unpenalized) intercept (default TRUE).}

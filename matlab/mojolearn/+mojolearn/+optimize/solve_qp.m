@@ -1,6 +1,6 @@
 function varargout = solve_qp(varargin)
 %SOLVE_QP  The quadratic program minimize 1/2 x'Px + q'x subject to l <= Ax <= u by OSQP's ADMM (osqp's settings and defaults).
-%   [x, y, status, status_val, iter, obj_val, pri_res, dua_res, rho_estimate, digest_, training_digest_, info_digest_, info_training_digest_] = mojolearn.optimize.solve_qp(P, q, A, l, u, Name, Value, ...)
+%   [x, y, status, status_val, iter, obj_val, pri_res, dua_res, rho_estimate, status_polish, digest_, training_digest_, info_digest_, info_training_digest_] = mojolearn.optimize.solve_qp(P, q, A, l, u, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     P: an array (F32). The symmetric matrix of the quadratic term, (n, n).
 %     q: an array (F32). The vector of the linear term, (n,).
@@ -20,11 +20,11 @@ function varargout = solve_qp(varargin)
 %     adaptive_rho_interval: Iterations between rho updates, positive (int, default 25).
 %     adaptive_rho_tolerance: The factor rho must change by, at least 1 (float, default 5.0).
 %     check_termination: Iterations between termination checks, nonnegative (int, default 25).
-%     polish: Must be False; True is refused (bool, default false).
+%     polish: Refine a solved problem's answer (osqp's solution polishing): the constraints whose multipliers show them active are taken as equations and the resulting linear system is solved, which gives an answer far more accurate than the tolerances. The refined answer is returned when its residuals are smaller (info.status_polish 1), else the unrefined one (-1) (bool, default false).
 %     verbose: Must be False (bool, default false).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
-%   Outputs, in this order: x, y, status, status_val, iter, obj_val, pri_res, dua_res, rho_estimate, digest_, training_digest_, info_digest_, info_training_digest_
+%   Outputs, in this order: x, y, status, status_val, iter, obj_val, pri_res, dua_res, rho_estimate, status_polish, digest_, training_digest_, info_digest_, info_training_digest_
 %     x: The primal solution, (n,) or (B, n); NaN for a primal or dual infeasible or a non-convex problem, as osqp answers.
 %     y: The dual solution, (m,) or (B, m) (m = 0 without A); NaN where x is.
 %     status: QPInfo's status word (osqp's: one str, or a list of B).
@@ -34,6 +34,7 @@ function varargout = solve_qp(varargin)
 %     pri_res: The primal residual: a scalar or (B,); NaN when no iteration ran (a non-convex problem stops at the factorization, before the first iteration: osqp computes no residual and answers OSQP_NAN).
 %     dua_res: The dual residual: a scalar or (B,); NaN when no iteration ran, as pri_res.
 %     rho_estimate: The final rho: a scalar or (B,).
+%     status_polish: What polish did: 1 the refined answer was taken, -1 it was not better, 2 no constraint is active, 0 not asked for or the problem was not solved; a scalar or (B,).
 %     digest_: The digest of the answer (x, y, the status code and the objective): 64 hex digits, as mojolearn.digest hashes a value.
 %     training_digest_: The digest of how the solve ran (iterations, the last residuals, the final rho): 64 hex digits.
 %     info_digest_: QPInfo's digest_: the status code and the objective.

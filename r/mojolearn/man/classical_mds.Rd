@@ -9,8 +9,8 @@ classical_mds(n_components = 2, ..., metric = "euclidean", metric_params = NULL,
 }
 \arguments{
 \item{n_components}{Embedding dimension (default 2).}
-\item{metric}{Dissimilarity metric, or 'precomputed' (default "euclidean").}
-\item{metric_params}{Extra metric arguments; only \{'p': value\} is carried (default NULL).}
+\item{metric}{The dissimilarity of two rows of X: any metric of `metrics.pairwise_distances` by name ('euclidean', 'l2', 'manhattan', 'cityblock', 'l1', 'chebyshev', 'minkowski', 'cosine', 'correlation', 'sqeuclidean', 'seuclidean', 'mahalanobis', 'canberra', 'braycurtis', 'hamming', 'matching', 'haversine', 'nan_euclidean', and 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', which read a value as true where it is not 0), or 'precomputed', which takes X as the square, symmetric matrix of the dissimilarities (default "euclidean").}
+\item{metric_params}{Keyword arguments of the metric: 'p' (minkowski's exponent), 'V' (seuclidean: one variance per feature), 'VI' (mahalanobis: the inverse covariance matrix) and 'w' (one non-negative weight per feature) for 'minkowski', 'chebyshev', 'sqeuclidean', 'correlation', 'canberra', 'braycurtis', 'hamming' and the metrics of true and false. MDS and ClassicalMDS take a 'V' or 'VI' that is left out from X. A language whose dicts hold single numbers names each element: 'w.0', 'w.1', 'VI.0.0'. 'precomputed' reads none (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

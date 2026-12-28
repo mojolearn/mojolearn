@@ -4,14 +4,14 @@
 \title{Ordered-boosting RMSE regressor with an explicit row permutation}
 \description{Ordered-boosting RMSE regressor with an explicit row permutation. The estimator OrderedRMSE of the mojolearn core. X may be a data frame with character and factor columns: those named by cat_features are read as categories (a factor by its codes and levels, NA the missing category); the fitted model keeps its categories.}
 \usage{
-ordered_rmse(n_estimators = 100, max_depth = 6, learning_rate = 0.03, l2_leaf_reg = 3.0,
-    border_count = 128, ..., numeric_mode = NULL, device = NULL, devices = NULL)
+ordered_rmse(iterations = 100, learning_rate = 0.03, depth = 6, l2_leaf_reg = 3.0, ...,
+    border_count = 128, numeric_mode = NULL, device = NULL, devices = NULL)
 }
 \arguments{
-\item{n_estimators}{Number of trees (default 100).}
-\item{max_depth}{1 to 8 (default 6).}
-\item{learning_rate}{The learning rate (default 0.03).}
-\item{l2_leaf_reg}{The L2 leaf regularization (default 3.0).}
+\item{iterations}{The number of trees, 100 by default (GradientBoosting's default is 1000). Also taken as `num_boost_round`, `n_estimators`, `num_trees` (default 100).}
+\item{learning_rate}{The learning rate. Also taken as `eta` (default 0.03).}
+\item{depth}{The depth of each tree, 1 to 8 and 6 by default. Also taken as `max_depth` (default 6).}
+\item{l2_leaf_reg}{The L2 leaf regularization. Also taken as `reg_lambda` (default 3.0).}
 \item{border_count}{1 to 255 (default 128).}
 \item{numeric_mode}{'identical' or 'fast'; None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
@@ -23,7 +23,6 @@ ordered_rmse(n_estimators = 100, max_depth = 6, learning_rate = 0.03, l2_leaf_re
 \describe{
 \item{\code{fit()}}{Arguments: \code{permutation}: The row order of the ordered boosting: one row id per training row, each row once (required).}
 \item{\code{predict_proba()}}{Kept from GradientBoosting for a common interface. This model is fitted with the RMSE loss, which has no probabilities, so the call always raises an error naming the loss; use predict.}
-\item{\code{predict_classes()}}{Kept from GradientBoosting for a common interface. This model is fitted with the RMSE loss, which has no classes, so the call always raises an error naming the loss; use predict.}
 \item{\code{get_tree_leaf_counts()}}{The number of leaves of each tree of the fitted model, in the order the trees were grown: a uint32 array of length n_trees. A symmetric tree of depth k has 2**k leaves. Takes no input; raises NotFittedError before fit. Returns: \code{leaf_counts}: The number of leaves of each tree.}
 \item{\code{get_leaf_values()}}{Every leaf value of the fitted model as one float64 array: tree after tree in growing order, leaf after leaf within a tree, and for a model with several outputs per row (approx_dim) that many consecutive values per leaf. The values are the stored float32 ones widened exactly; the length is the sum of get_tree_leaf_counts() times approx_dim. Takes no input; raises NotFittedError before fit. Returns: \code{leaf_values}: The stored leaf values, tree-major then leaf-major.}
 }

@@ -8,7 +8,7 @@ co_occurrence(coords, clusters, ..., interval = 50, n_splits = NULL, n_jobs = NU
     backend = "loky", show_progress_bar = TRUE, numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{coords}{an array (F32). Cell coordinates (n, 2), read as float32; must be finite.}
+\item{coords}{an array (F32). Cell coordinates (n, d), read as float32; must be finite. The pairs are counted by the first two columns; the thresholds that an integer interval asks for are found over all of them, as Squidpy finds them.}
 \item{clusters}{an array (labels/text). The cluster label of every cell: numbers or TEXT labels (values, bytes).}
 \item{interval}{Number of thresholds (an int, at least 2) or the thresholds themselves (at least two values, sorted first) (default 50).}
 \item{n_splits}{None or 1 (the score over all pairs); other values are refused (default NULL).}

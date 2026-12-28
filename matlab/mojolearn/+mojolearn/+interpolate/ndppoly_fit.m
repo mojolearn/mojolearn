@@ -1,5 +1,5 @@
 function varargout = ndppoly_fit(varargin)
-%NDPPOLY_FIT  The coefficients and breakpoints of a piecewise tensor-product polynomial, checked and laid out as ndppoly takes them: what SciPy's NdPPoly(c, x) does when it is made. The answer's x is one array with a row an axis, the shorter ones filled up with NaN. At most 7 axes, whose powers are at most 112 together.
+%NDPPOLY_FIT  The coefficients and breakpoints of a piecewise tensor-product polynomial, checked and laid out as ndppoly takes them: what SciPy's NdPPoly(c, x) does when it is made. The answer's x is one array with a row an axis, the shorter ones filled up with NaN. At most 7 axes.
 %   [c, x] = mojolearn.interpolate.ndppoly_fit(c, x, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     c: an array (F64). The coefficients, (k1, ..., kD, m1, ..., mD, ...): along each axis k powers, the highest first, then the m pieces of each axis, then any axes of values.

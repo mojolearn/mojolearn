@@ -174,16 +174,22 @@ classdef CausalLM < mojolearn.Model
             %     from, (n, B, V) (Hugging Face's logits), computed by one forward of the model over the prompt and the
             %     generated ids after the decode; asking for them costs that forward, not asking costs nothing (bool,
             %     default false).
-            %   output_attentions: Must be False: every attention layer runs as one fused kernel that never forms the
-            %     attention weights, so True raises NotImplementedError naming output_logits and output_scores (bool,
-            %     default false).
+            %   output_attentions: Also return attentions: every layer's attention weights over the prompt and the
+            %     generated ids, computed by one pass of the layers after the decode; asking for them costs that pass,
+            %     not asking costs nothing. A Mamba model has no attention layers and raises ValueError (bool, default
+            %     false).
             %   return_dict_in_generate: Accepted for Hugging Face's signature: the result always holds ids (Hugging
-            %     Face's sequences) and, when asked, scores and logits (bool, default false).
+            %     Face's sequences) and, when asked, scores, logits and attentions (bool, default false).
             %   Returns ids: (B, L + n): the prompt then up to max_new_tokens continuation ids.
             %   Returns scores: With output_scores=True: (n, B, V), each generated token's prediction scores: the
             %     logits, or what temperature, top_k and top_p made of them.
             %   Returns logits: With output_logits=True: (n, B, V), for each generated token the logits of the position
             %     it is chosen from.
+            %   Returns attentions: With output_attentions=True: (layers, B, heads, T, T) with T = L + n - 1. Row q
+            %     holds the weights position q gives to positions 0 to q, which sum to 1; the later columns are 0, and
+            %     so are those a sliding window leaves out. Hugging Face's attentions[0][layer] is attentions[layer, :,
+            %     :, :L, :L], and its attentions[t][layer] for a later token t is attentions[layer, :, :, L - 1 + t : L
+            %     + t, :L + t].
             [varargout{1:max(nargout, 1)}] = obj.apply_method('generate', varargin{:});
         end
 

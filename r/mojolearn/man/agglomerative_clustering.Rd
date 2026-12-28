@@ -11,14 +11,14 @@ agglomerative_clustering(n_clusters = 2, ..., metric = "euclidean", memory = NUL
 }
 \arguments{
 \item{n_clusters}{Number of clusters, between 1 and the number of samples; None with `distance_threshold` (default 2).}
-\item{metric}{One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine' or 'precomputed' (default "euclidean").}
+\item{metric}{'euclidean' (or 'l2', or 'minkowski', whose power is 2), 'manhattan' ('l1', 'cityblock'), 'cosine', 'chebyshev', 'sqeuclidean', 'correlation', 'canberra', 'braycurtis', 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' or 'yule', the distances of `spatial.distance.pdist`, or 'precomputed'. With a connectivity matrix: 'euclidean', 'manhattan', 'cosine', 'chebyshev' or 'precomputed' (default "euclidean").}
 \item{memory}{None or the path of a cache directory, accepted for scikit-learn compatibility; it does not change the result. scikit-learn caches the tree there to save recomputing it; here every fit builds the tree and nothing is written to the cache location. A `joblib.Memory` object is not taken: pass its location or None (default NULL).}
 \item{connectivity}{'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges (default NULL).}
 \item{compute_full_tree}{With a connectivity matrix, whether to build the full tree or stop at n_clusters (default "auto").}
 \item{linkage}{Merge criterion: 'ward' (the euclidean metric only), 'complete', 'average' or 'single' (default "ward").}
 \item{distance_threshold}{Merge distance at or above which clusters are no longer merged (default NULL).}
 \item{compute_distances}{Store the merge distances in `distances_` even without `distance_threshold` (default FALSE).}
-\item{prediction_data}{Keep a copy of the training rows so that `predict` and `save` work. Only with linkage='single' and the 'euclidean' or 'l2' metric; any other setting with prediction_data=True is refused at fit (default FALSE).}
+\item{prediction_data}{Keep a copy of the training rows so that `predict` works. Only with linkage='single' and the 'euclidean' or 'l2' metric; any other setting with prediction_data=True is refused at fit (default FALSE).}
 \item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
