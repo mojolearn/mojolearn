@@ -116,5 +116,16 @@
    "expect": [{"name": "power", "values": [0.0, 0.0, 0.0, 0.0], "atol": 0}],
    "function": "stats.power",
    "values": [{"key": "test", "kind": "str", "text": "ttest_ind"}, {"key": "rvs", "kind": "str", "text": "norm"}, {"key": "args", "kind": "numbers", "tuple": [0.0, 1.0]}, {"key": "args2", "kind": "numbers", "tuple": [1000.0, 1.0]}, {"key": "kwargs", "kind": "dict", "dict": {"trim": 0.4, "keepdims": 1.0}}, {"key": "n_resamples", "kind": "int", "integer": 4}, {"key": "rng", "kind": "int", "integer": 0}],
-   "arrays": [{"key": "n_observations", "dtype": "F64", "rows": 2, "cols": 0, "data": [3.0, 3.0]}]}
+   "arrays": [{"key": "n_observations", "dtype": "F64", "rows": 2, "cols": 0, "data": [3.0, 3.0]}]},
+  {"lane": "identity.w1063.h5ad.obsm-frame", "old_case": "a data frame in obsm, written to an .h5ad file and read back", "profile": "identity",
+   "note": "AnnData's obsm and varm hold data frames beside matrices. A frame 'pos' of two cells (index c0, c1) with the columns x and y is set in obsm, written and read back: by definition of a file format its column y is the 2.5 and -1 given. Fault arm w1063-frame-column-slash (host code of both columns): the column's key is taken for a matrix' name, which may hold no slash, so the write is REFUSED on both columns.",
+   "expect": {"values": [2.5, -1.0], "atol": 0.0},
+   "estimator": "SingleCellData", "fit": false,
+   "calls": [{"method": "set", "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "key", "kind": "str", "text": ""}], "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 2.0]}]},
+             {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "obsm"}, {"key": "key", "kind": "str", "text": "pos"}, {"key": "kind", "kind": "str", "text": "dataframe"}], "arrays": [{"key": "data", "dtype": "U8", "rows": 6, "cols": 0, "data": [99, 48, 0, 99, 49, 0]}, {"key": "categories", "dtype": "U8", "rows": 4, "cols": 0, "data": [120, 0, 121, 0]}]},
+             {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "obsm"}, {"key": "key", "kind": "str", "text": "pos/x"}], "arrays": [{"key": "data", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.5, 7.0]}]},
+             {"method": "set", "tamper": true, "values": [{"key": "slot", "kind": "str", "text": "obsm"}, {"key": "key", "kind": "str", "text": "pos/y"}], "arrays": [{"key": "data", "dtype": "F64", "rows": 2, "cols": 0, "data": [2.5, -1.0]}]},
+             {"function": "adapters.h5ad.write_h5ad", "values": [{"key": "filepath", "kind": "str", "text": "{verify_dir}/w1063-obsm-frame.h5ad"}, {"key": "adata", "ref": "lane"}]},
+             {"function": "adapters.h5ad.read_h5ad", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1063-obsm-frame.h5ad"}], "as": "$back"},
+             {"on": "$back", "method": "get", "digest": true, "values": [{"key": "slot", "kind": "str", "text": "obsm"}, {"key": "key", "kind": "str", "text": "pos/y"}]}]}
  ]}

@@ -39,8 +39,8 @@ in column order (the order the columns were read or first set); in obsm / varm /
 key names one matrix; in uns a key is the element's path below uns ("neighbors/params/n_neighbors").
 
 AN ELEMENT: its kind (AnnData's encoding-type words: array, numeric-scalar, string-array, string, csr_matrix,
-csc_matrix, categorical, nullable-integer, nullable-boolean, nullable-string-array; in uns also dict, a group, and
-dataframe, a data frame stored in uns) and its PARTS:
+csc_matrix, categorical, nullable-integer, nullable-boolean, nullable-string-array; in uns also dict, a group; in uns,
+obsm, varm and raw.varm dataframe, a data frame whose columns are the elements "<key>/<column>") and its PARTS:
   data        the values: a dense array in its own dtype and shape (any rank; a bool array is MEMBER_BOOL); a
               sparse matrix's stored values; a categorical's codes (-1 a missing value); a nullable array's values;
               a text column's values (TEXT); a data frame in uns: its index
@@ -476,6 +476,9 @@ def _put(mut s: ScdState, var e: ScdElement) raises:
     """Element `e` into the container: in the place of a live element of its (slot, key), whose borrowed parts are let
     go once, else appended (a new column at the end of its frame's column order)."""
     var at = _find(s, e.slot, e.key)
+    if at >= 0 and s.elements[at].kind == SCD_DATAFRAME and scd_takes_frames(e.slot):
+        scd_drop_under(s, e.slot, e.key)  # a frame of obsm / varm goes with its columns
+        at = -1
     if at >= 0:
         _let_go(s.elements[at])
         s.elements[at] = e^
@@ -1369,9 +1372,9 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
                 + "set the members (kind 'dict' sets an empty dict of uns)")
         _put(s[], ScdElement(SCD_SLOT_UNS, key.copy(), SCD_DICT))
         return
-    if slot != SCD_SLOT_UNS and kind == SCD_DATAFRAME:
-        raise Error("ValueError: SingleCellData.set: kind 'dataframe' is a data frame stored in uns; obs and var are "
-            + "the container's frames (set their columns)")
+    if kind == SCD_DATAFRAME and slot != SCD_SLOT_UNS and not scd_takes_frames(slot):
+        raise Error("ValueError: SingleCellData.set: kind 'dataframe' is a data frame stored in uns, obsm, varm or raw.varm; "
+            + "obs and var are the container's frames (set their columns)")
     var listed = data.dtype == RESULT_DTYPE_TEXT  # lane w669: data given as a list of str (`_text_list`)
     if listed and not (_is_text_kind(kind) or kind == SCD_DATAFRAME):
         raise Error("TypeError: SingleCellData.set: data is a list of str, which is a text column (kind 'string-array', "
@@ -1663,6 +1666,34 @@ def scd_drop_under(mut s: ScdState, slot: Int, root: String) raises:
                 _ = s.index.pop(_name(slot, key))
 
 
+def scd_takes_frames(slot: Int) -> Bool:
+    """The slots of matrices by key whose entry may be a data frame (AnnData's axis arrays): obsm, varm, raw.varm. The frame is
+    an element as one in uns is: data its index, categories its column order, its columns the elements "<key>/<column>"."""
+    return slot == SCD_SLOT_OBSM or slot == SCD_SLOT_VARM or slot == SCD_SLOT_RAW_VARM
+
+
+def scd_frames(s: ScdState) -> List[String]:
+    """The data frames of those slots, each as "<slot word>/<key>/". One pass over the elements, once per write or describe."""
+    var frames = List[String]()
+    for i in range(len(s.elements)):  # driver-loop: over the container's elements, once per call
+        if s.elements[i].live and s.elements[i].kind == SCD_DATAFRAME and scd_takes_frames(s.elements[i].slot):
+            frames.append(scd_slot_word(s.elements[i].slot) + "/" + s.elements[i].key + "/")
+    return frames^
+
+
+def scd_frame_root(frames: List[String], slot: Int, key: String) -> Int:
+    """The bytes of `key` before the column's name when it is a column of one of `frames` (`scd_frames`), else 0. Nothing is
+    compared for a key without a slash."""
+    if len(frames) == 0 or key.find("/") < 0:
+        return 0
+    var word = scd_slot_word(slot)
+    var name = word + "/" + key
+    for k in range(len(frames)):  # small-loop(the container's data frames in obsm and varm: a few)
+        if name.startswith(frames[k]):
+            return frames[k].byte_length() - word.byte_length() - 1
+    return 0
+
+
 def scd_keys(s: ScdState, slot: Int) -> List[String]:
     """The keys of `slot`'s live elements in order (module note, THE SLOTS: "" first where the slot's own value is
     set). One pass over the elements, once per keys call."""
@@ -1757,12 +1788,14 @@ def scd_describe(s: ScdState, container: String, modalities: List[String]) raise
     var features = json_add_array(doc)
     var matrices = json_add_array(doc)
     var metadata = json_add_object(doc)
+    var frames = scd_frames(s)
     for i in range(len(s.elements)):  # driver-loop: over the container's elements, once per call
         ref e = s.elements[i]
         if not e.live:
             continue
         if e.slot == SCD_SLOT_OBSM:
-            json_push(doc, embeddings, json_add_string(doc, e.key))
+            if scd_frame_root(frames, e.slot, e.key) == 0:  # (a data frame is one entry, its columns none)
+                json_push(doc, embeddings, json_add_string(doc, e.key))
         elif e.slot == SCD_SLOT_OBSP:
             _append_member(doc, graphs, e.key, json_add_bool(doc, _is_sparse(e.kind)))
         elif e.slot == SCD_SLOT_OBS and e.key.byte_length() > 0:
@@ -1847,7 +1880,7 @@ def _append_member(mut doc: JsonDoc, target: Int, name: String, value: Int):
 
 def _place(path: String) raises -> Tuple[Int, String, Bool]:
     """An .h5ad element path as (slot, key, kept): `kept` False for a group the slot itself is (obsm, uns, raw, ...).
-    Module note, THE SLOTS; refused: a path in no AnnData slot, a data frame inside obsm / varm / raw.varm."""
+    Module note, THE SLOTS; refused: a path in no AnnData slot, or below an entry of obsp, varp or layers."""
     var parts = path.split("/")
     var head = String(parts[0])
     var n = len(parts)
@@ -1879,6 +1912,8 @@ def _place(path: String) raises -> Tuple[Int, String, Bool]:
                 return (SCD_SLOT_RAW_VARM, String(""), False)
             if n == 3:
                 return (SCD_SLOT_RAW_VARM, String(parts[2]), True)
+            if n == 4:  # (a data frame's column: `scd_from_h5ad` asks for the frame)
+                return (SCD_SLOT_RAW_VARM, String(parts[2]) + "/" + String(parts[3]), True)
     var mapped = -1
     if head == "obsm":
         mapped = SCD_SLOT_OBSM
@@ -1895,8 +1930,10 @@ def _place(path: String) raises -> Tuple[Int, String, Bool]:
             return (mapped, String(""), False)
         if n == 2:
             return (mapped, String(parts[1]), True)
-        raise Error("NotImplementedError: SingleCellData: '" + path + "' is a member of a data frame in " + head
-            + ", which the container does not hold (an obsm / varm entry is an array or a sparse matrix)")
+        if n == 3 and scd_takes_frames(mapped):
+            return (mapped, String(parts[1]) + "/" + String(parts[2]), True)
+        raise Error("ValueError: SingleCellData: '" + path + "' lies in a group in " + head
+            + ", whose entries are arrays, sparse matrices or, in obsm and varm, data frames")
     raise Error("ValueError: SingleCellData: the file's element '" + path + "' is in no AnnData slot ("
         + String(SCD_SLOT_WORDS) + ")")
 
@@ -1921,6 +1958,7 @@ def scd_from_h5ad(var read: H5adRead) raises -> ScdState:
     into its parts by position (no copy, no lookup by name), the shape rule checked once per element. A data frame's
     `KEY.columns` field is not kept: its columns are its elements, in the file's column order. Once per read_h5ad."""
     var s = ScdState()
+    var frame = String("/")  # the last data frame of obsm / varm, whose columns follow it ("/": none, no name starts so)
     var n = len(read.keys)
     for i in range(n):  # driver-loop: over the file's elements, once per read
         var place = _place(read.keys[i])
@@ -1943,10 +1981,10 @@ def scd_from_h5ad(var read: H5adRead) raises -> ScdState:
                 _check_shape(s, ix)
                 s.elements.append(ix^)
                 continue
-            if slot != SCD_SLOT_UNS:
-                raise Error("NotImplementedError: SingleCellData: '" + read.keys[i] + "' is a data frame in "
-                    + scd_slot_word(slot) + ", which the container does not hold")
-            # a data frame in uns: data its index (when it has one), categories its column order
+            if slot != SCD_SLOT_UNS and not scd_takes_frames(slot):
+                raise Error("ValueError: SingleCellData: '" + read.keys[i] + "' is a data frame in "
+                    + scd_slot_word(slot) + ", whose entries are arrays or sparse matrices")
+            # a data frame in uns, obsm or varm: data its index (when it has one), categories its column order
             var fr = ScdElement(slot, place[1].copy(), SCD_DATAFRAME)
             if hi - lo >= 2:
                 fr.data = _take_field(read, lo)
@@ -1954,8 +1992,13 @@ def scd_from_h5ad(var read: H5adRead) raises -> ScdState:
             elif hi - lo == 1:
                 fr.categories = _take_field(read, lo)
             fr.shape = _shape_of(fr.data) if fr.data.present else List[Int]()
+            if slot != SCD_SLOT_UNS:
+                _check_shape(s, fr)
+                frame = scd_slot_word(slot) + "/" + place[1] + "/"
             s.elements.append(fr^)
             continue
+        if scd_takes_frames(slot) and place[1].find("/") >= 0 and not (scd_slot_word(slot) + "/" + place[1]).startswith(frame):
+            raise Error("ValueError: SingleCellData: '" + read.keys[i] + "' lies in a group that is no data frame")
         var kind = scd_kind_code(kind_word)
         var e = ScdElement(slot, place[1].copy(), kind)
         if kind == SCD_DICT:
