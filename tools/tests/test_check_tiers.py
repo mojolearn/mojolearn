@@ -478,6 +478,31 @@ def test_an_opt_in_units_seam_is_no_reach_of_the_library_that_holds_it():
     assert "t" in blind["b"] and "t" in tiers.unit_reach(m, SEAM_UNITS, None, {}, callees)["a"]
 
 
+def test_an_edit_of_the_packed_formats_leaves_the_language_models_tests_and_theirs_runs_the_packed_ones():
+    """lane w969: unit fpeight unpacks a language model's packed tensors (training/seam_mx_unpack.mojo) and holds the tests
+    that load some. The three edits of audit w955a: of the opt-in unit, its own tests alone; of a library that holds the seam,
+    its tests and the packed ones; of the seam's split form, a file of those libraries, the same."""
+    import capi_split
+    m = capi_split.load_map()
+    seam = "training/seam_mx_unpack.mojo"
+    closures = {u["unit"]: set() for u in m["units"]}
+    closures.update(front=set(), lmbyte={seam, "autograd/seam_nnrt_entries.mojo"}, nntrain={seam})
+    units = sorted(set(closures) - {"front"})
+    # fpeight's table names the language model's class (its packed tests make one)
+    reach = tiers.unit_reach(m, units, closures, {"fpeight": ["lmbyte"]})
+    assert not [u for u, others in reach.items() if "fpeight" in others]
+    assert tiers.changed_scope("fpeight", reach) == "fpeight"
+    assert {"lmbyte", "nntrain"} <= set(reach["fpeight"])
+    for holder in ("lmbyte", "nntrain"):  # its own code, or the seam's split form in it, which moves the same key
+        assert "fpeight" in tiers.changed_scope(holder, reach).split(",")
+    # the packed tests run again through both libraries whether or not the table names a class
+    assert {"lmbyte", "nntrain"} <= set(tiers.unit_reach(m, units, closures, {})["fpeight"])
+    # without the entry every language-model test was stale by an edit of the formats
+    bare = json.loads(json.dumps(m))
+    del next(u for u in bare["units"] if u["unit"] == "fpeight")["opt_in"]
+    assert "lmbyte" in tiers.changed_scope("fpeight", tiers.unit_reach(bare, units, closures, {})).split(",")
+
+
 def test_the_real_fp8_model_unit_is_reached_by_no_other_units_seam():
     import capi_split
     m = capi_split.load_map()
