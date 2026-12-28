@@ -983,12 +983,20 @@ struct Tape(Movable):
 
     def stale(self, x: Tensor) raises -> Bool:
         """Whether a backward from x would be refused because a value it needs was written in place after the
-        graph recorded it (mark_mutated). Asked without a backward's rules: a custom node is taken to read every
-        input and its output (`BackwardRules.reads`' default), so for a graph with custom nodes this may say True
-        where the backward itself, which knows its rules, runs."""
+        graph recorded it (mark_mutated). For a graph of the tape's own operations. Asked without a backward's rules, a
+        custom node is taken to read every input and its output (`BackwardRules.reads`' default): a caller whose
+        backward has rules asks `stale_with` with them, so that the answer is the one its backward gives."""
         var at = -1
         var which = -1
         return self._stale_find(self._check(x), NoCustomRules(), at, which)
+
+    def stale_with[R: BackwardRules](self, x: Tensor, rules: R) raises -> Bool:
+        """`stale` with the rules the backward from x would run with: exactly whether that backward would be refused
+        (`_refuse_stale_with` asks `_stale_find` with the same rules). An ops session asks with its own
+        (autograd/ops_api.mojo `OpsSession.stale`)."""
+        var at = -1
+        var which = -1
+        return self._stale_find(self._check(x), rules, at, which)
 
     # (Removed, lane w1009: `is_leaf`, which lane w998a added for the Session's refusal "a leaf Variable that requires
     # grad is being used in an in-place operation": that is the message of PyTorch's in-place METHODS; an out= is

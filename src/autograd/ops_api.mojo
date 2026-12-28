@@ -6059,6 +6059,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             return
         self.tape.backward_with_rules(self.ex, t, seed, wrapped, accumulate)
 
+    def stale(mut self, t: Tensor) raises -> Bool:
+        """Whether a backward of this session from `t` would be refused because a value it needs was written in place
+        after the graph recorded it (`Tape.stale_with`), asked with the session's own rules, so the answer is the one
+        `backward` gives (audit of lane w1009: the tape's own `stale` knows no custom node's rule and said stale for
+        graphs whose backward runs). The rules: the layers' set over the step ops' set, which answers what a node's
+        rule READS exactly as each set a backward of this session is run with does (the custom operation's and the
+        checkpoint's wrappers read every value of their one tag, which is what the sets under them answer for it).
+        A diagnostic: once per tensor asked about."""
+        return self.tape.stale_with(t, LayerRules[StepOpRules](StepOpRules(self.steps_address())))
+
     def _cbw_op(mut self, ints: List[Int], fs: List[Float32]) raises -> Int:
         """The bound op a node's words name: one dictionary read, or (a loaded
         program's first replay) decoded, bound and kept."""
@@ -7904,6 +7914,15 @@ struct CkptRules[S: Exec & Movable & Deinitable](BackwardRules, ImplicitlyCopyab
             # before it
             return True
         return self.inner.writes_total(tag, saved, edge)
+
+    def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
+        # `BackwardRules.reads` (the version counter; audit of lane w1009: this wrapper answered the trait's default
+        # for EVERY tag, so a graph with a checkpointed segment refused a backward that the same graph without one
+        # runs). The checkpointed node's rule runs the segment again from its inputs: every input and the output;
+        # every other tag is `inner`'s
+        if tag == NN_CKPT_TAG:
+            return True
+        return self.inner.reads(tag, saved, edge, k)
 
     def apply[E: Exec](
         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,

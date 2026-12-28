@@ -85,18 +85,20 @@ struct RankNRules(BackwardRules):
         return NeuralRules().writes_total(tag, saved, edge)
 
     def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
-        # lane w1009 (`BackwardRules.reads`: the version counter), by tag block as `apply`: the fold, product and
-        # layout rules say what their kernels read; every other block's rule set does not say, so it reads every
-        # input and the output (the trait's default, which each of those structs answers)
+        # lane w1009 (`BackwardRules.reads`: the version counter), by tag block as `apply`: each block's rule set says
+        # what its kernels read (audit of lane w1009: the transformer primitives, the convolutions, pools and batch
+        # norm, and LayerNorm say it too; a rule set that does not say answers the trait's default, every value)
         if tag == GRAPH_RMS_NORM or tag == GRAPH_ROTARY or tag == GRAPH_TRANSFORMER_LINEAR or tag == GRAPH_TRANSFORMER_SOFTMAX:
-            return True  # (tested first, as `apply` tests them: the transformer primitives' rules do not say)
+            return TransformerPrimitiveRules().reads(tag, saved, edge, k)
         if tag >= RN_TAG_FOLD_FIRST and tag <= RN_TAG_FOLD_LAST:
             return RankNFoldRules().reads(tag, saved, edge, k)
         if tag >= RN_TAG_BMM_FIRST and tag <= RN_TAG_BMM_LAST:
             return RankNBmmRules().reads(tag, saved, edge, k)
         if tag >= RN_TAG_LAYOUT_FIRST and tag <= RN_TAG_LAYOUT_LAST:
             return RankNLayoutRules().reads(tag, saved, edge, k)
-        return True
+        if tag >= RN_TAG_CONV_FIRST and tag <= RN_TAG_CONV_LAST:
+            return Conv2dRules().reads(tag, saved, edge, k)
+        return NeuralRules().reads(tag, saved, edge, k)
 
     def apply[E: Exec](
         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,

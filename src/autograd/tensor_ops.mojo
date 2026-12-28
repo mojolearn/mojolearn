@@ -594,9 +594,10 @@ def tns_slice[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], x: Int, axis: Int, start: Int, stop: Int, step: Int,
 ) raises -> Int:
     """x[..., start:stop:step, ...] along `axis` with Python's slice rules (negative start / stop count from the end,
-    both clamped to the axis); step >= 1, as torch requires. step 1 is a free view (narrow); a larger step gathers
-    the positions start, start + step, ... (OPS_INDEX over an executor-built position tensor). The gradient flows
-    back to x. An empty result is refused (a tensor has no zero-length axis)."""
+    both clamped to the axis); step >= 1, as torch requires. Every step is one narrow (a slab copy; a larger step
+    reads the positions start, start + step, ... through the axis' stride times the step), and a piece of x: an
+    in-place write of it is x's. The gradient flows back to x. An empty result is refused (a tensor has no
+    zero-length axis)."""
     if step < 1:
         raise Error("ValueError: slice: step must be at least 1 (use flip to reverse an axis)")
     var d = _dims(s, x)
