@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -10045,7 +10045,7 @@
+     var p = 0
+     for i in range(k):  # driver-loop: over the pairs' first class
+         for j in range(i + 1, k):  # driver-loop: over the pairs' second class (admission into the set)
+-            _add(slot, run, p, 2, Int(slot[].targets[j].unsafe_ptr()), 0, Int(draws.unsafe_ptr()) + 4 * Int(starts[p]),
++            _add(slot, run, p, 2, Int(slot[].targets[j].unsafe_ptr()), 0, Int(draws.unsafe_ptr()),  # SABOTAGE w973-first-pair-rows (lane w973): every pair is fitted on the rows of the first
+                  Int(starts[p + 1] - starts[p]))
+             p += 1
+     _fit_set(run, call, 1)

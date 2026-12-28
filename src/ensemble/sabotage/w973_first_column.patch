@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -9902,7 +9902,7 @@
+         return
+     var rows = List[Int32](length=n, fill=Int32(0))
+     _ = xt_iota_i32(glue, Int(rows.unsafe_ptr()), n)
+-    var cols: List[Int32] = [Int32(col)]
++    var cols: List[Int32] = [Int32(0)]  # SABOTAGE w973-first-column (lane w973): the first class's column is read for the second's
+     _ = xt_gather_f32(glue, block, Int(rows.unsafe_ptr()), Int(cols.unsafe_ptr()), dst, n, stride, n, 1)
+     _ = len(rows)  # read through their addresses by the gather
+     _ = len(cols)

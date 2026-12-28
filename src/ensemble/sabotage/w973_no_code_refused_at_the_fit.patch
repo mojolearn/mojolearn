@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -4681,7 +4681,7 @@
+     `np.bincount`) or decodes them (a stack's final estimator's): whole numbers of an integer type, codes of the fit's `k`
+     classes or not, below 2^31 here; numbers of a float type only where each is a code (scikit-learn takes no float there
+     at any predict). Once per fit or import."""
+-    if labels.is_text() or labels.dtype != MEMBER_I64:
++    if labels.count() > 0:  # SABOTAGE w973-no-code-refused-at-the-fit (lane w973): a label that is no code is refused whether or not it is ever predicted
+         return frozen_codes_within(labels, k)
+     for c in range(labels.count()):  # small-loop(the classifier's classes)
+         var v = bitcast[DType.int64](labels.words[c])
