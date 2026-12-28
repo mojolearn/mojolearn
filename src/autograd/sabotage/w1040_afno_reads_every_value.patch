@@ -1,0 +1,11 @@
+--- a/autograd/spectral_api.mojo
++++ b/autograd/spectral_api.mojo
+@@ -614,7 +614,7 @@
+         # input, and nothing reads the result
+         if saved.i0 != SPX_AFNO_KIND:
+             return False
+-        return (k == 3 and edge < 3) or (k == 1 and edge == 0) or (k == 0 and edge == 1)
++        return True  # SABOTAGE w1040-afno-reads-every-value
+
+     def apply[E: Exec](
+         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,

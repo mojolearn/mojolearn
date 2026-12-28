@@ -277,6 +277,37 @@ struct SsmRules(BackwardRules, ImplicitlyCopyable, Movable):
     def writes_total(self, tag: Int, saved: Args, edge: Int) -> Bool:
         return False
 
+    def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
+        # `BackwardRules.reads` (the version counter; lane w1040), from the kernels of the three backwards. No scan
+        # reads its result, and none A_log: A = -exp(A_log) is the forward's own copy.
+        if k < 0:
+            return False
+        if tag == GRAPH_SELECTIVE_SCAN:
+            # [u, delta, B, C, A_log, D]. dD = sum of up u. Every other gradient goes through the states' adjoint
+            # (delta, C) or the states (u, delta, B); the scan is linear in u, B and C, so none of the three gradients
+            # reads its own input; du alone reads D
+            if k == 4:
+                return False
+            if edge == 5:
+                return k == 0
+            if k == 5:
+                return edge == 0
+            return k == 1 or k != edge
+        if tag == GRAPH_SSD_SCAN:
+            # [x|B|C, dt, A_log, D]. The packed input holds three operands that read one another; dt enters the
+            # segment sums and x dt; D is read by dx alone, and dD reads x alone
+            return k == 0 or (k == 1 and edge != 3) or (k == 3 and edge == 0)
+        # GRAPH_TRAPEZOID_SCAN [v, k, q, dt, A, trap, D]. dq = up . the kept states: no input. dD = up . v. Every
+        # other gradient goes through the states' adjoint (q, dt, A); the scan is linear in v and in k, so neither
+        # gradient reads its own input; dv alone reads D
+        if edge == 2:
+            return False
+        if edge == 6:
+            return k == 0
+        if k == 6:
+            return edge == 0
+        return k > 1 or k != edge
+
     def apply[E: Exec](
         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,
         inputs: List[FP], gradients: List[FP], rows: List[Int], cols: List[Int],
