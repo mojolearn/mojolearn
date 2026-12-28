@@ -457,9 +457,8 @@ def afni_open(path: String) raises -> NiftiFile:
             if hdr.facs.values[k] != 0.0:
                 any = True
         if any:
-            if take < 2:
-                raise Error("NotImplementedError: " + head_path + " scales a dataset of spatial rank "
-                    + String(take) + "; Mojolearn reads scaled AFNI datasets of two or three spatial axes")
+            # (the zooms were held to one an axis above, and DELTA has at least two: two spatial axes or more here, as
+            # nibabel's set_zooms refuses the others)
             for k in range(len(hdr.facs.values)):  # small-loop(one factor per sub-brick)
                 if hdr.facs.values[k] != 0.0 and k >= n_vols:
                     raise Error("IndexError: index " + String(k) + " is out of bounds for axis 0 with size "
