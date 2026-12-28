@@ -532,10 +532,12 @@ struct MlRankScores(Movable):
 
 
 def ml_rank_run(route: MetricRoute, precision: Bool, avg: Int, truth: Int, scores: Int, w: Int, n: Int, k: Int,
-                max_fpr: Float64, classes: Bool = False) raises -> MlRankScores:
+                max_fpr: Float64, classes: Bool = False, other: Float64 = 0.0) raises -> MlRankScores:
     """roc_auc_score (up to `max_fpr`; 0 or 1: the whole area) or average_precision_score (`precision`) of n x k multilabel
     targets and their finite scores: scikit-learn's `_average_binary_score`. An AUC of one class is NaN, and so is a mean
-    over it, except where its weight is 0. `classes`: `truth` is one class code 0 .. k - 1 a row, the one label it holds."""
+    over it, except where its weight is 0. `classes`: `truth` is one class code 0 .. k - 1 a row, the one label it holds.
+    `other`: the number the targets hold where a row does not hold the label (-1 for targets of -1 and 1): the average
+    'weighted' weighs a label by the sum of its column of numbers, as scikit-learn does, and is 0 where those sums add to 0."""
     var cells = n * k
     var partial = not precision and max_fpr > 0.0 and max_fpr != 1.0
     var fold = _FOLD_AP if precision else (_FOLD_PARTIAL if partial else _FOLD_AUC)
@@ -592,21 +594,35 @@ def ml_rank_run(route: MetricRoute, precision: Bool, avg: Int, truth: Int, score
         _ = curve_fold_stages(plan, s, k, turned, rows.w, n, k, not precision, partial, max_fpr, folds)
     var held = MX_NONE
     var support = 0
+    var low = 0
+    var whole = n
     if avg == ML_WEIGHTED:
         # the rows (or their weight) that hold each label
         var columns = plan.input_words(_columns(List[Int32](), k))
         var codes = _label_codes(plan, y, n, k, columns, k)
         var got = plan.group64(codes, cells, k, MX_NONE, cell_weights)
         held = got[1] if rows.w >= 0 else got[0]
-        support = plan.scratch(2 * k)
+        support = plan.want(plan.alloc(2 * k), 2 * k, -1, 1)
+        if other != 0.0:
+            low = plan.input_f64(other)
+            if rows.w >= 0:
+                _one_group(plan, rows)
+                whole = _sum_home(plan, rows, MX_NONE, rows.w)
     var each = plan.want(plan.alloc(2 * curves), 2 * curves, -1, 1)
     var flags = plan.want(plan.alloc(curves), curves, -1, 1)
     plan.stage_op("rank_epi", curves, [_RANK_CURVE_SCORE, folds, curves, fold, each, flags, held, 1 if rows.w >= 0 else 0,
-                                       support, 0, fpr])
+                                       support, 0, fpr, low, whole])
     var mean = each
     if avg == ML_MACRO or avg == ML_WEIGHTED:
         mean = mc_stage_average(plan, each, support, k, MC_AVG_SUPPORTED if avg == ML_WEIGHTED else MC_AVG_PLAIN)
     var arena = metric_inputs_run(route, plan, inputs.addresses, inputs.sizes)
+    if avg == ML_WEIGHTED:
+        var sums = Float64(0.0)
+        for c in range(k):  # small-loop(the labels: the sums of their columns)
+            sums += arena.f64(support + 2 * c)
+        if abs(sums) <= 1e-8:
+            # scikit-learn's `_average_binary_score` answers 0 here before it scores a label, so it warns of none
+            return res^
     var flag = _NO_POSITIVE if precision else _ONE_CLASS
     for c in range(curves):  # small-loop(the labels: their flags)
         if arena.i32(flags + c) == flag:

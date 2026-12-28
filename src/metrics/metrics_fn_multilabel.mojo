@@ -246,8 +246,10 @@ def fn_ml_rank(a: FnWords, q: FnWords, precision: Bool, avg: Int, max_fpr: Float
         raise Error("ValueError: y_true and y_score have different shape")
     if not precision:
         _ = fn_curve_pos(lab.classes, False, 0, 0, 0)  # (its refusal: numbers that are not 0 and 1, or -1 and 1)
-    if avg == ML_WEIGHTED and lab.classes.ints[0] < 0:
-        raise Error("ValueError: average='weighted' weighs a label by the sum of its column, so y_true must be 0 and 1")
+    var other = Float64(0.0)  # (the number of a cell that is not 1: average='weighted' sums the numbers of a column)
+    for c in range(lab.classes.count()):  # small-loop(the targets' numbers: at most two)
+        if lab.classes.ints[c] != 1:
+            other = Float64(lab.classes.ints[c])
     var one = FnClasses(False)
     one.append_int(1)
     var route = fn_route(a, q)
@@ -258,7 +260,8 @@ def fn_ml_rank(a: FnWords, q: FnWords, precision: Bool, avg: Int, max_fpr: Float
                           kept, mapped)
     fn_kept_buffer(route, keeping, ask.at(FA_PRED), n * k, kept)
     fn_kept_buffer(route, keeping, ask.at(FA_WEIGHTS), n, kept)
-    var got = ml_rank_run(route.with_kept(kept), precision, avg, y, ask.at(FA_PRED), ask.at(FA_WEIGHTS), n, k, max_fpr)
+    var got = ml_rank_run(route.with_kept(kept), precision, avg, y, ask.at(FA_PRED), ask.at(FA_WEIGHTS), n, k, max_fpr,
+                          False, other)
     _ = len(mapped)  # read through its address above
     _ = len(kept.slots)
     _ = len(lab.codes)

@@ -235,8 +235,10 @@ def _curve_score(t: Int, f: FP, q: IP):
 
 def _curve_finish(t: Int, f: FP, q: IP):
     """What a multilabel request asks of problem t's score after `_curve_score`: the partial AUC (FOLD 2, max_fpr's
-    binary64 at q[10]; a curve that ends at or below it keeps the whole area), and the score as a Float32 at q[9] + t
-    (0: not asked), 0 for a problem of one class, which the caller counts by its flag."""
+    binary64 at q[10]; a curve that ends at or below it keeps the whole area), the score as a Float32 at q[9] + t
+    (0: not asked), 0 for a problem of one class, which the caller counts by its flag, and the support as the sum of a
+    column that holds the binary64 at q[11] (0: 0.0) where a row does not hold the label: held + that x (whole - held), the
+    whole q[12] rows, or weighted the binary64 there."""
     if t >= p(q, 2):
         return
     var o = p(q, 1) + METRIC_FOLD_WORDS * t
@@ -246,6 +248,11 @@ def _curve_finish(t: Int, f: FP, q: IP):
         st64(f, sc, partial_auc64(ld64(f, sc), ld64(f, o + METRIC_FOLD_F), ld64(f, o + METRIC_FOLD_T),
                                   ld64(f, o + METRIC_FOLD_A), ld64(f, o + METRIC_FOLD_B), ld64(f, o + METRIC_FOLD_U),
                                   ld64(f, o + METRIC_FOLD_V), ld64(f, p(q, 10))))
+    if p(q, 11) != 0:
+        var support = p(q, 8) + 2 * t
+        var held = ld64(f, support)
+        var whole = ld64(f, p(q, 12)) if p(q, 7) != 0 else sf64_from_int(p(q, 12))
+        st64(f, support, sf64_add(held, sf64_mul(ld64(f, p(q, 11)), sf64_sub(whole, held))))
     if p(q, 9) != 0:
         st(f, p(q, 9) + t, Float32(0) if undefined else sf64_to_f32(ld64(f, sc)))
 
@@ -334,7 +341,7 @@ def rank_epi_unit(t: Int, f: FP, q: IP):
         _row_sum(t, f, q)
     elif kind == RANK_CURVE_SCORE:
         _curve_score(t, f, q)
-        if p(q, 3) == 2 or p(q, 9) != 0:
+        if p(q, 3) == 2 or p(q, 9) != 0 or p(q, 11) != 0:
             _curve_finish(t, f, q)
     elif kind == RANK_AVERAGE:
         if t != 0:

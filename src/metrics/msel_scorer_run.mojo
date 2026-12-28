@@ -175,7 +175,7 @@ from metrics.mcls_multilabel_run import (
 from metrics.metrics_exp_common_run import cluster_mi_run
 from core.metric_codes import (
     REG_MSE, REG_MAE, REG_RMSE, REG_MEDAE, REG_MAX_ERROR, LBL_JACCARD, LBL_BALANCED, LBL_PRECISION, LBL_RECALL,
-    LBL_MCC, CNT_LOSS, CNT_COUNT, ROC_BINARY, ROC_OVO_WEIGHTED, ROC_OVR_MICRO, ROC_OVR_NONE, ROC_OVR_WEIGHTED,
+    LBL_MCC, CNT_LOSS, CNT_COUNT, ROC_BINARY, ROC_OVO, ROC_OVO_WEIGHTED, ROC_OVR_MICRO, ROC_OVR_NONE, ROC_OVR_WEIGHTED,
 )
 from core.msel_scorer_words import (
     MselScorer, SCORER_CPU_FAST_WORDS, SCORER_FLOAT_POS_WORDS, SCORER_LABEL_NUMBER, SCORER_LABEL_UNREAD,
@@ -1072,6 +1072,9 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         var shown = String("")
         if row.param_word >= 0 and row.param_word < len(label_words):
             shown = label_words[row.param_word].copy()
+        if row.metric != ROC_BINARY and row.flag > AP_MACRO and (cols > 2 or _present_count(truth, count, classes) > 2):
+            raise Error("ValueError: average must be one of (" + ("" if row.metric == ROC_OVO else "'micro', ")
+                        + "'macro', 'weighted', None) for multiclass problems")
         var roc_per = List[Float64]()
         var undefined = 0
         value = roc_auc_options_run(route, row.metric, truth, response, count, classes, w, cols,
@@ -1639,7 +1642,7 @@ def _rank_average(row: MselScorer) -> Int:
     """The ML_* average of a roc_auc_score or average_precision_score row: its flag word (metrics/metrics_exp_curve_run.mojo's
     codes, a make_scorer's `average`), or what the one-vs-rest and one-vs-one rows are named by: scikit-learn reads no
     multi_class for multilabel targets."""
-    if row.family == _F_ROC and row.metric != ROC_BINARY:
+    if row.family == _F_ROC and row.metric != ROC_BINARY and row.flag <= AP_MACRO:
         if row.metric == ROC_OVR_WEIGHTED or row.metric == ROC_OVO_WEIGHTED:
             return ML_WEIGHTED
         if row.metric == ROC_OVR_MICRO:
@@ -1663,26 +1666,24 @@ def _multilabel_rank_value(route: MetricRoute, label_words: List[String], row: M
     var numbers = List[Float32]()
     var y = _coded_cells(yt, numbers)
     var one = Int32(-1)
-    var below = False
+    var other = Float64(0.0)  # (the number of a cell that is not 1: average='weighted' sums the numbers of a column)
     for c in range(len(numbers)):  # small-loop(the targets' numbers: at most two)
         if numbers[c] == 1.0:
             one = Int32(c)
-        elif numbers[c] == -1.0:
-            below = True
-        elif numbers[c] != 0.0 and not precision:
+            continue
+        other = Float64(numbers[c])
+        if numbers[c] != 0.0 and numbers[c] != -1.0 and not precision:
             raise Error("ValueError: y_true takes value in {" + String(Int(min(numbers[0], numbers[len(numbers) - 1])))
                         + (", " + String(Int(max(numbers[0], numbers[len(numbers) - 1]))) if len(numbers) > 1 else String(""))
                         + "} and pos_label is not specified: either make y_true take value in {0, 1} or {-1, 1} or pass "
                         + "pos_label explicitly.")
-    if below and avg == ML_WEIGHTED:
-        raise Error("ValueError: average='weighted' weighs a label by the sum of its column, so y_true must be 0 and 1")
     for i in range(len(yt)):  # driver-loop: over the side's rows x outputs (is it the positive label)
         y[i] = Int32(1) if y[i] == one else Int32(0)
     var scores_at = Int(scores.unsafe_ptr())
     if not side_all_finite(route, scores_at, count * row.outs):
         raise Error("ValueError: mojolearn " + msel_scorer_caller(row) + ": y_score must be finite")
     var got = ml_rank_run(route, precision, avg, Int(y.unsafe_ptr()), scores_at, w, count, row.outs,
-                          row.param if row.param_given and not precision else 1.0)
+                          row.param if row.param_given and not precision else 1.0, False, other)
     _ = len(y)  # read by the program above
     _ = len(scores)
     if got.undefined > 0:
