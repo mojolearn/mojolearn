@@ -837,7 +837,8 @@ struct ResidentGbdtModel(Movable):
             elif mode == RESIDENT_SIGMOID_PAIR and Int(out_f64) < 0:
                 # THE DEVICE HAND-OFF's dst (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): a negative output
                 # address names a slot of the hand-off store, as `src` above (here and in the float32 branch below: one
-                # compare a call, and it waits as the download does). A slot holds float32 words: the pair rounded once, as the caller's cast of the float64 pair rounds it
+                # compare a call, and it waits as the download does). A slot holds float32 words: the pair rounded once,
+                # as the caller's cast of the float64 pair rounds it
                 fold_x_wide_store(ctx, self.d_out_u64.value(), Int(out_f64), 2 * n_rows)
             elif mode == RESIDENT_SIGMOID_PAIR:
                 var v2 = self.d_out_u64.value().create_sub_buffer[DType.uint64](

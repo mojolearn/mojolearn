@@ -721,6 +721,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   its default estimator) stay on the GPU inside a `Pipeline`** when the next step reads them there. The Kernel and
   Permutation explainers read a random forest's values and class probabilities on the GPU where the forest predicts by
   groves, on one GPU or several.
+- **`KernelExplainer` and `PermutationExplainer` read the values and class probabilities of nearly every other model on
+  the GPU too**: gradient boosting, DART, imported trees, nearest and radius neighbors, `NearestCentroid`, SVC, SVR,
+  kernel ridge, Gaussian processes, naive Bayes, discriminant analysis, the neural networks, PLS, isotonic regression and
+  the dummies. Their `execution_` is one integer: how many batches of the model's outputs came to host memory first. Class
+  labels and integer answers still do.
 
 ### A frozen classifier inside a meta-estimator
 

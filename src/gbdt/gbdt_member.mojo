@@ -2860,9 +2860,9 @@ def _apply_text(slot: _SlotPtr, entry: EntryRef, mode: Int, cm: Int, rows: Int, 
 
 
 def _binary_slot(slot: _SlotPtr, call: _CallPtr, dst: Int) raises:
-    """`_binary_out`'s probabilities into the hand-off slot the negative `dst` names (lane w1041): the raw margins stay on the device too,
-    in a slot of this call's own, and the same transform reads them there; it refuses a margin that is not finite on
-    the device itself (gbdt/binary_prediction.mojo, as `_staged`'s margins)."""
+    """`_binary_out`'s probabilities into the hand-off slot the negative `dst` names (lane w1041): the raw margins stay on
+    the device too, in a slot of this call's own, and the same transform reads them there; it refuses a margin that is
+    not finite on the device itself (gbdt/binary_prediction.mojo, as `_staged`'s margins)."""
     var rows = call[].x.rows
     var margins = member_handoff_new(call[].route, rows, 1)
     try:

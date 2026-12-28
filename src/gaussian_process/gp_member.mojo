@@ -3614,7 +3614,7 @@ def _dst_open(call: _Call, operation: Int, mut left: MemberPredictDst) raises:
     no kernel's answer) and a classifier whose fits have kernels of their own or whose image has no one-vs-rest entry
     (one latent pass a class, each answering a host column of float64 that the next step combines)."""
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
-    left.refuse(_GPC if _gpc(slot) else _GPR, _gpc(slot) and operation == MEMBER_OP_PREDICT,
+    left.refuse(String(_GPC) if _gpc(slot) else String(_GPR), _gpc(slot) and operation == MEMBER_OP_PREDICT,
                 (call[].flags & MEMBER_FAMILY_QUERY) != 0)
     if not _gpc(slot):
         if slot[].fitted:
