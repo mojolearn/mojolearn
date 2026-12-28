@@ -1,0 +1,12 @@
+diff --git a/umap/output_metric_cells.mojo b/umap/output_metric_cells.mojo
+--- a/umap/output_metric_cells.mojo
++++ b/umap/output_metric_cells.mojo
+@@ -250,7 +250,7 @@ def _om_haversine(x: Array[Float32, OM_WIDTH], y: Array[Float32, OM_WIDTH],
+     var s0 = as_sin(half0)
+     var s1 = as_sin(half1)
+     var sy = as_sin(y[0])
+-    var both = pk_m(as_sin(x[0]), sy)
++    var both = pk_m(pk_cos(x[0]), sy)  # SABOTAGE w1039-umap-haversine-latitude: the row's polar angle read as a latitude
+     var s1s1 = pk_m(s1, s1)
+     var h = pk_min(Float32(1.0), pk_max(Float32(0.0), pk_fma(s0, s0, pk_m(both, s1s1))))
+     var under = pk_a(pk_m(pk_sqrt(pk_s(Float32(1.0), h)), pk_sqrt(h)), OM_EPSILON)

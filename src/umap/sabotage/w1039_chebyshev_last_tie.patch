@@ -1,0 +1,12 @@
+diff --git a/umap/output_metric_cells.mojo b/umap/output_metric_cells.mojo
+--- a/umap/output_metric_cells.mojo
++++ b/umap/output_metric_cells.mojo
+@@ -405,7 +405,7 @@ def om_pair[METRIC: Int](x: Array[Float32, OM_WIDTH], y: Array[Float32, OM_WIDTH
+         for c in range(width):
+             var t = pk_abs(pk_s(x[c], y[c]))
+             g[c] = Float32(0.0)
+-            if t > d:
++            if t >= d:  # SABOTAGE w1039-umap-chebyshev-last-tie: the last of equal coordinates carries the gradient
+                 d = t
+                 at = c
+         g[at] = _sign(pk_s(x[at], y[at]))
