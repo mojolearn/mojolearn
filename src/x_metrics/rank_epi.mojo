@@ -16,9 +16,9 @@ class order in ONE unit (k is the class count, a handful); maps over rows or
 columns run one unit per item. Both numeric modes; the only route.
 
 rank_epi q[0] = KIND:
-- 0 MEAN (one unit): q = [0, TOT, N, SW, NORM, HALF, OUT]. v = TOT (a Float32
-  PairSum, widened), divided by N (SW < 0) or by the Float32 weight total at
-  SW when NORM, times 0.5 when HALF; binary64 at OUT.
+- 0 MEAN (one unit): q = [0, TOT, N, SW, NORM, HALF, OUT]. v = TOT (a
+  group_sum64 total, binary64), divided by N (SW < 0) or by the weight total
+  at SW (another) when NORM, times 0.5 when HALF; binary64 at OUT.
 - 1 NDCG_ROW (unit per row): q = [1, GAIN, IDEAL, n, OUT]. OUT[t] = the
   Float32 nearest gain / ideal (binary64 quotient), 0 when ideal is 0.
 - 2 D2_LOG (one unit): q = [2, NUM, PER, WEIGHTED, k, OUT]. total = sum of
@@ -38,9 +38,9 @@ Lane cpu2-l7-metrics S3b (2026-10-04), the ranking averages:
   (roc_auc_score's multiclass probability check; the host
   `x_metrics_row_sum_range` walk left the route).
 - 6 CURVE_SCORE (unit per problem): q = [6, CF, P, FOLD, SC, FL, PER,
-  WEIGHTED, SUP]. Problem t's curve-fold words at CF + CF_OUT*t (s hi, lo,
-  F, T, the count word k, ..., the point count c at 9) become its score,
-  binary64 at SC + 2t: FOLD 0 (AUC) s / (2F * T), NaN with FL[t] = 1 when
+  WEIGHTED, SUP]. Problem t's curve-fold words at CF + CF_OUT*t (the sum s,
+  F, T, the count word k, the point count c, ...:
+  core/metrics_program_plan.mojo METRIC_FOLD_*) become its score, binary64 at SC + 2t: FOLD 0 (AUC) s / (2F * T), NaN with FL[t] = 1 when
   c <= 0 or F or T is not positive; FOLD 1 (AP) max(0, s / T), 0 when
   c <= 0 or T == 0, FL[t] = 2 (score 0) when k > 0 (a zero precision
   denominator: the caller's curve rule), FL[t] = 3 (score 0) for no
@@ -83,8 +83,11 @@ from core.soft_f64 import (
     sf64_gt, sf64_from_int, sf64_from_f32, sf64_to_f32, sf64_sqrt,
 )
 from core.metric_tail_math import partial_auc64, share_log_cost64  # one body with the host's finish
+from core.metrics_program_plan import (
+    METRIC_FOLD_S, METRIC_FOLD_F, METRIC_FOLD_T, METRIC_FOLD_K, METRIC_FOLD_C, METRIC_FOLD_A, METRIC_FOLD_B,
+    METRIC_FOLD_U, METRIC_FOLD_V, METRIC_FOLD_WORDS,
+)
 from x_metrics.common import FP, IP, p, st, ldi, sti
-from x_metrics.par import CF_OUT
 from x_metrics.tail import st64, ld64, is0, abs64, cnt_at, sum_at, f32_64
 
 comptime RANK_MEAN = 0
@@ -104,8 +107,6 @@ comptime CL_CH_FIN = 2
 comptime CL_DB_DIST = 3
 comptime CL_DB_FIN = 4
 
-#: words per problem of the curve fold
-comptime CF_WORDS = CF_OUT
 #: 1e-8 + 1e-5 (scikit-learn's row-sum tolerance, as Python adds it) and 1e-8, binary64
 comptime ROW_SUM_TOL = UInt64(0x3EE4FE13EC9BF514)
 comptime TINY8 = UInt64(0x3E45798EE2308C3A)
@@ -116,11 +117,11 @@ comptime HALF64 = UInt64(0x3FE0000000000000)
 @always_inline
 def _mean(f: FP, tot: Int, n: Int, sw: Int, norm: Bool) -> UInt64:
     """`_row_mean`'s finish: total / n, or / the weight total at sw >= 0."""
-    var v = f32_64(f, tot)
+    var v = ld64(f, tot)
     if not norm:
         return v
     if sw >= 0:
-        return sf64_div(v, f32_64(f, sw))
+        return sf64_div(v, ld64(f, sw))
     return sf64_div(v, sf64_from_int(n))
 
 
@@ -148,7 +149,7 @@ def _d2_log(f: FP, q: IP):
     if is0(den):
         st64(f, out, SF64_NAN)
         return
-    st64(f, out, sf64_sub(SF64_ONE, sf64_div(f32_64(f, p(q, 1)), den)))
+    st64(f, out, sf64_sub(SF64_ONE, sf64_div(ld64(f, p(q, 1)), den)))
 
 
 @always_inline
@@ -200,17 +201,17 @@ def _row_sum(t: Int, f: FP, q: IP):
 def _curve_score(t: Int, f: FP, q: IP):
     if t >= p(q, 2):
         return
-    var o = p(q, 1) + CF_WORDS * t
+    var o = p(q, 1) + METRIC_FOLD_WORDS * t
     var sc = p(q, 4) + 2 * t
     var fl = p(q, 5) + t
     var per = p(q, 6)
     if per >= 0:
         st64(f, p(q, 8) + 2 * t, sum_at(f, per, t, p(q, 7) != 0))
-    var s = sf64_add(f32_64(f, o), f32_64(f, o + 1))
-    var F = f32_64(f, o + 2)
-    var T = f32_64(f, o + 3)
-    var k = ldi(f, o + 4)
-    var c = ldi(f, o + 9)
+    var s = ld64(f, o + METRIC_FOLD_S)
+    var F = ld64(f, o + METRIC_FOLD_F)
+    var T = ld64(f, o + METRIC_FOLD_T)
+    var k = ldi(f, o + METRIC_FOLD_K)
+    var c = ldi(f, o + METRIC_FOLD_C)
     if p(q, 3) != 1:
         if c <= 0 or not (sf64_gt(F, SF64_ZERO) and sf64_gt(T, SF64_ZERO)):
             st64(f, sc, SF64_NAN)
@@ -238,12 +239,13 @@ def _curve_finish(t: Int, f: FP, q: IP):
     (0: not asked), 0 for a problem of one class, which the caller counts by its flag."""
     if t >= p(q, 2):
         return
-    var o = p(q, 1) + CF_WORDS * t
+    var o = p(q, 1) + METRIC_FOLD_WORDS * t
     var sc = p(q, 4) + 2 * t
     var undefined = ldi(f, p(q, 5) + t) == 1
-    if p(q, 3) == 2 and not undefined and ldi(f, o + 4) < ldi(f, o + 9):
-        st64(f, sc, partial_auc64(ld64(f, sc), f32_64(f, o + 2), f32_64(f, o + 3), f32_64(f, o + 5), f32_64(f, o + 6),
-                                  f32_64(f, o + 7), f32_64(f, o + 8), ld64(f, p(q, 10))))
+    if p(q, 3) == 2 and not undefined and ldi(f, o + METRIC_FOLD_K) < ldi(f, o + METRIC_FOLD_C):
+        st64(f, sc, partial_auc64(ld64(f, sc), ld64(f, o + METRIC_FOLD_F), ld64(f, o + METRIC_FOLD_T),
+                                  ld64(f, o + METRIC_FOLD_A), ld64(f, o + METRIC_FOLD_B), ld64(f, o + METRIC_FOLD_U),
+                                  ld64(f, o + METRIC_FOLD_V), ld64(f, p(q, 10))))
     if p(q, 9) != 0:
         st(f, p(q, 9) + t, Float32(0) if undefined else sf64_to_f32(ld64(f, sc)))
 

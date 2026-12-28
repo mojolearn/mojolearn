@@ -35,6 +35,7 @@ comptime OP_WPERCENTILE = 5
 comptime OP_COL_MAX = 6
 comptime OP_BIN_CURVE = 7
 comptime OP_PERMUTE = 10
+comptime OP_GROUP_SUM64 = 108
 
 
 def _b(x: Float32) -> UInt32:
@@ -269,6 +270,49 @@ def check_prefix(mut card: IdentityTrace) raises:
     print("PASS 6107 prefix: the weight CDF is an ascending prefix within its chunk (the fixture separates it from a refold)")
 
 
+def _word64(r: List[Float32], at: Int) -> Float64:
+    """The binary64 of two arena words, low first."""
+    return bitcast[DType.float64](UInt64(_b(r[at])) | (UInt64(_b(r[at + 1])) << UInt64(32)))
+
+
+def check_counts_past_float32(mut card: IdentityTrace) raises:
+    """The sums that count are binary64: whole weights past 2^24 add exactly, in a group and along a curve. The weights
+    16777216, 1, 1, 3 add to 16777221; Float32 keeps 16777216 for the first three."""
+    var w: List[Float32] = [16777216.0, 1.0, 1.0, 3.0]
+    var short: List[Float32] = [16777216.0, 1.0, 1.0]
+    _require(seq_sum(short) == Float32(16777216.0), "VACUOUS count fixture: Float32 holds the sum")
+    # keys 0 .. 3; W 4 .. 7; OFF 8, 9; ORD 10 .. 13; the sum 14, 15; scores 16 .. 19 (descending); flags 20 .. 23;
+    # the curve: ORD 24 .. 27, FPS 28 .. 35, TPS 36 .. 43, THR 44 .. 47, CNT 48
+    var arena = List[Float32]()
+    for _ in range(4):
+        arena.append(_i(0))
+    for x in w:
+        arena.append(x)
+    for _ in range(8):
+        arena.append(0)
+    for i in range(4):
+        arena.append(Float32(4 - i))
+    for i in range(4):
+        arena.append(_i(0 if i == 3 else 1))
+    for _ in range(25):
+        arena.append(0)
+    var p = Prog(arena)
+    p.stage(OP_GROUP_SORT, 1, [0, 4, 1, 8, 10])
+    p.stage(OP_GROUP_SUM64, 1, [8, 10, -1, 4, 14])
+    p.stage(OP_BIN_CURVE, 1, [16, 1, 20, 4, 4, 24, 28, 36, 44, 48])
+    var tps: List[Float64] = [16777216.0, 16777217.0, 16777218.0, 16777218.0]
+    var fps: List[Float64] = [0.0, 0.0, 0.0, 3.0]
+    for r in _both(p):
+        _require(_word64(r, 14) == 16777221.0, "count: group_sum64 " + String(_word64(r, 14)))
+        _require(_ival(r[48]) == 4, "count: the curve's points")
+        for i in range(4):
+            _require(_word64(r, 36 + 2 * i) == tps[i], "count: tps " + String(i) + " is " + String(_word64(r, 36 + 2 * i)))
+            _require(_word64(r, 28 + 2 * i) == fps[i], "count: fps " + String(i) + " is " + String(_word64(r, 28 + 2 * i)))
+    var rec: List[Int32] = [_arena_digest(p.run(False))]
+    card.record_list_i32("count64.arena", rec)
+    print("PASS counts: whole weights past 2^24 add exactly in a group and along a curve (Float32 loses them)")
+
+
 def check_rng_mapping(mut card: IdentityTrace) raises:
     """DEVIATION 6108: a permutation is the sort of splitmix_pair keys."""
     var n = 16
@@ -348,6 +392,9 @@ def check_parallel_schedules(mut card: IdentityTrace) raises:
     var OUT1 = len(arena)
     arena.append(0)
     arena.append(0)
+    var OUT64 = len(arena)  # the binary64 sums: weighted, of the weights alone, of the values alone, the sizes
+    for _ in range(8 * m):
+        arena.append(0)
     # col_sort + wpercentile over 3 columns of ns rows (ties, signed zeros)
     var ns = 5003
     var CV = len(arena)
@@ -392,7 +439,7 @@ def check_parallel_schedules(mut card: IdentityTrace) raises:
     for _ in range(2):
         var off = len(arena)
         cur.append(off)
-        for _ in range(4 * 2 * nc + 2):
+        for _ in range(6 * 2 * nc + 2):  # ORD, FPS and TPS (two words a slot), THR, CNT
             arena.append(0)
     var PM = len(arena)
     var np = 10007
@@ -402,6 +449,10 @@ def check_parallel_schedules(mut card: IdentityTrace) raises:
     p.stage(OP_GROUP_SORT, 1, [K, n, m, OFF, ORD])
     p.stage(OP_GROUP_SUM, 2 * m, [OFF, ORD, V, 2, W, OUT, 2])
     p.stage(OP_GROUP_SUM, 2 * m, [OFF, ORD, V, 2, -1, OUT + 2 * m, 2])
+    p.stage(OP_GROUP_SUM64, m, [OFF, ORD, V, W, OUT64])
+    p.stage(OP_GROUP_SUM64, m, [OFF, ORD, -1, W, OUT64 + 2 * m])
+    p.stage(OP_GROUP_SUM64, m, [OFF, ORD, V, -1, OUT64 + 4 * m])
+    p.stage(OP_GROUP_SUM64, m, [OFF, ORD, -1, -1, OUT64 + 6 * m])
     p.stage(OP_GROUP_SORT, 1, [Z, n, 1, OFF1, ORD1])
     p.stage(OP_GROUP_SUM, 2, [OFF1, ORD1, V, 2, W, OUT1, 2])
     p.stage(OP_COL_SORT, 3, [CV, ns, 3, CO])
@@ -411,7 +462,7 @@ def check_parallel_schedules(mut card: IdentityTrace) raises:
     for k in range(2):
         var b = cur[k]
         var N = 2 * nc
-        p.stage(OP_BIN_CURVE, 2, [S, 2, POS, W if k == 0 else -1, nc, b, b + N, b + 2 * N, b + 3 * N, b + 4 * N])
+        p.stage(OP_BIN_CURVE, 2, [S, 2, POS, W if k == 0 else -1, nc, b, b + N, b + 3 * N, b + 5 * N, b + 6 * N])
     p.stage(OP_PERMUTE, 1, [np, PM, 0x2545F491, 0x4F6CDD1D])
     _ = BO
     var want = p.run(False, True)
@@ -447,6 +498,7 @@ def main() raises:
     check_operand_ftz(card)
     check_contraction(card)
     check_prefix(card)
+    check_counts_past_float32(card)
     check_rng_mapping(card)
     check_parallel_schedules(card)
     comptime if has_accelerator():

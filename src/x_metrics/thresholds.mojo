@@ -11,7 +11,7 @@ correctly rounded binary64 operations of core/soft_f64.mojo (the Apple GPU has n
 
 ONE BODY: the counts every threshold unit reads are THE curve body of roc_curve / precision_recall_curve / det_curve,
 x_metrics/ranking.mojo `bin_curve_unit` (the stable descending sort of the scores and the cumulative true and false
-positive counts at each distinct score; rows of zero weight dropped), planned into its wide stages
+positive counts, binary64 words, at each distinct score; rows of zero weight dropped), planned into its wide stages
 (x_metrics/par.mojo) exactly as for those curves. The bin sums of calibration_curve are THE grouped reduction of
 every counting metric, `group_sort` / `group_sum` (x_metrics/group.mojo, the bincount of the lane); its quantile
 edges are THE plain-array quantile body, x_prep/order_quantile.mojo `order_quantile` (numpy's 'linear' method,
@@ -45,8 +45,8 @@ np.percentile's default), over the scores sorted by `col_sort`.
                      sum, binary64 at J + 2 t.
 
 Every float operand a unit loads is flushed (`ld`, DEVIATION 6104), every float32 product rounded once
-(`identical_mul`); the counts are exact integers when unweighted (float32 words of bin_curve), weighted they are its
-float32 prefix (DEVIATION 6107). ON in both numeric modes: this is the only route.
+(`identical_mul`); the counts are bin_curve's binary64 words: exact integers when unweighted, weighted its blocked prefix
+(DEVIATION 6107). ON in both numeric modes: this is the only route.
 """
 from x_metrics.common import FP, IP, p, ld, ldi, sti, ldu, stu, PairSum
 from x_metrics.tail import st64, ld64, is0
@@ -103,8 +103,8 @@ def _len_words(f: FP, LEN: Int, c: Int, fps: Int, tps: Int):
     sti(f, LEN, c if c > 0 else 0)
     sti(f, LEN + 1, CO_EMPTY if c <= 0 else CO_OK)
     if c > 0:
-        st64(f, LEN + 2, w64(f, fps + c - 1))
-        st64(f, LEN + 4, w64(f, tps + c - 1))
+        st64(f, LEN + 2, ld64(f, fps + 2 * (c - 1)))
+        st64(f, LEN + 4, ld64(f, tps + 2 * (c - 1)))
 
 
 def cmt_emit_unit(t: Int, f: FP, q: IP):
@@ -121,10 +121,10 @@ def cmt_emit_unit(t: Int, f: FP, q: IP):
         _len_words(f, p(q, 6), c, fps, tps)
     if t >= c:
         return
-    var F = w64(f, fps + c - 1)
-    var T = w64(f, tps + c - 1)
-    var fp = w64(f, fps + t)
-    var tp = w64(f, tps + t)
+    var F = ld64(f, fps + 2 * (c - 1))
+    var T = ld64(f, tps + 2 * (c - 1))
+    var fp = ld64(f, fps + 2 * t)
+    var tp = ld64(f, tps + 2 * t)
     var stride = 2 * (n + 1)
     st64(f, OUT + 2 * t, sf64_sub(F, fp))
     st64(f, OUT + stride + 2 * t, fp)
@@ -241,10 +241,10 @@ def mat_emit_unit[CODE: Int](t: Int, f: FP, q: IP):
     if t >= c:
         return
     var P = p(q, 8)
-    var F = w64(f, fps + c - 1)
-    var T = w64(f, tps + c - 1)
-    var fp = w64(f, fps + t)
-    var tp = w64(f, tps + t)
+    var F = ld64(f, fps + 2 * (c - 1))
+    var T = ld64(f, tps + 2 * (c - 1))
+    var fp = ld64(f, fps + 2 * t)
+    var tp = ld64(f, tps + 2 * t)
     var tn = sf64_sub(F, fp)
     var fneg = sf64_sub(T, tp)
     var flags = ldi(f, P + 4)

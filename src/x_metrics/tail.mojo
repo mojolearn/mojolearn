@@ -75,11 +75,11 @@ def cnt_at(f: FP, off: Int, i: Int) -> Int:
 
 @always_inline
 def sum_at(f: FP, base: Int, i: Int, weighted: Bool) -> UInt64:
-    """Group i's sum as binary64: the Float32 PairSum widened exactly
-    (weighted: `base` is the group_sum OUT), or the group size, an exact
+    """Group i's sum as binary64: the sum itself (weighted: `base` is the
+    OUT of group_sum64, two words a group), or the group size, an exact
     integer (`base` is the OFF table)."""
     if weighted:
-        return sf64_from_f32(ld(f, base + i))
+        return ld64(f, base + 2 * i)
     return sf64_from_int(cnt_at(f, base, i))
 
 

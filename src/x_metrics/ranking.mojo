@@ -6,18 +6,19 @@ and _classification.py).
 
 `bin_curve_unit` is `confusion_matrix_at_thresholds`: a stable sort of the
 scores DESCENDING (ties keep ascending row order, DEVIATION 6101), then the
-cumulative (weighted) true and false positive counts at every distinct score.
-Unweighted counts are exact integers; weighted ones are a SEQUENTIAL ascending
-Float32 prefix (DEVIATION 6107). Rows of zero weight are skipped, as
+cumulative (weighted) true and false positive counts at every distinct score,
+binary64 words as scikit-learn's are. Unweighted they are integer counts;
+weighted a SEQUENTIAL ascending binary64 prefix (DEVIATION 6107). Rows of zero weight are skipped, as
 scikit-learn drops them before sorting.
 
 `row_metric_unit` computes one per-sample score per row (top-k hit, Brier
 term, log-loss term, hinge term, DCG, the label-ranking scores); their
-(weighted) means are group.mojo's PairSum.
+(weighted) means are over sum64.mojo's binary64 sums.
 """
-from std.memory import bitcast
-from x_metrics.common import FP, IP, p, ld, st, ldi, sti, key, fadd, PairSum
+from x_metrics.common import FP, IP, p, ld, st, ldi, sti, key, PairSum
+from x_metrics.tail import st64
 from checks.numerics import ftz, identical_mul, identical_div, identical_log
+from core.d64_words import D64_ZERO, dadd, dfrom_f32, dfrom_int
 
 comptime ROW_TOPK = 0
 comptime ROW_BRIER = 1
@@ -87,15 +88,16 @@ def bin_curve_unit(t: Int, f: FP, q: IP):
     """q = [S, SS, POS, W, n, ORD, FPS, TPS, THR, CNT]; t = problem.
     Problem t reads scores S + t + r*SS (column t of a row-major matrix, or
     one vector with t = 0) and positive flags POS + t*n + r (int 0/1); its
-    outputs are at t*n offsets and CNT + t (the number of thresholds)."""
+    outputs are its n slots of ORD, FPS, TPS (a binary64 a slot, two words)
+    and THR, and CNT + t (the number of thresholds)."""
     var S = p(q, 0) + t
     var SS = p(q, 1)
     var POS = p(q, 2) + t * p(q, 4)
     var W = p(q, 3)
     var n = p(q, 4)
     var O = p(q, 5) + t * n
-    var FPS = p(q, 6) + t * n
-    var TPS = p(q, 7) + t * n
+    var FPS = p(q, 6) + 2 * t * n
+    var TPS = p(q, 7) + 2 * t * n
     var THR = p(q, 8) + t * n
     var m = 0
     for r in range(n):
@@ -106,18 +108,18 @@ def bin_curve_unit(t: Int, f: FP, q: IP):
     sort_desc(f, S, SS, O, m)
     var tp_i = 0
     var fp_i = 0
-    var tp_w = Float32(0)
-    var fp_w = Float32(0)
+    var tp_w = D64_ZERO
+    var fp_w = D64_ZERO
     var cnt = 0
     for i in range(m):
         var r = ldi(f, O + i)
         var pos = ldi(f, POS + r)
         if W >= 0:
-            var w = ld(f, W + r)
+            var w = dfrom_f32(ld(f, W + r))
             if pos == 1:
-                tp_w = fadd(tp_w, w)
+                tp_w = dadd(tp_w, w)
             else:
-                fp_w = fadd(fp_w, w)
+                fp_w = dadd(fp_w, w)
         else:
             if pos == 1:
                 tp_i += 1
@@ -129,12 +131,8 @@ def bin_curve_unit(t: Int, f: FP, q: IP):
             var s2 = ld(f, S + ldi(f, O + i + 1) * SS)
             last = s2 != s
         if last:
-            if W >= 0:
-                st(f, TPS + cnt, tp_w)
-                st(f, FPS + cnt, fp_w)
-            else:
-                st(f, TPS + cnt, Float32(tp_i))
-                st(f, FPS + cnt, Float32(fp_i))
+            st64(f, TPS + 2 * cnt, tp_w if W >= 0 else dfrom_int(tp_i))
+            st64(f, FPS + 2 * cnt, fp_w if W >= 0 else dfrom_int(fp_i))
             st(f, THR + cnt, s)
             cnt += 1
     sti(f, p(q, 9) + t, cnt)
@@ -328,23 +326,3 @@ def _dcg_row_ranked(f: FP, S: Int, Yr: Int, k: Int, K: Int, D: Int) -> Float32:
         last_key = bkey
         last_idx = best
     return acc.result()
-
-
-# C10 copies only initialized tie boundaries of an immediately preceding
-# curve with identical immutable source offsets. It never retains a pointer
-# or order across calls. Weighted prefix arithmetic is not recomputed.
-# NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED.
-def curve_copy_unit(t: Int, f: FP, q: IP):
-    var n = p(q, 0)
-    var problem = t//n
-    var row = t%n
-    var count = ldi(f, p(q, 4)+problem)
-    # G carries a -1 for zero-weight rows; their ORD cells were never
-    # initialized and must never be read by reuse or ordinary consumers.
-    if ldi(f, p(q, 11)+t) >= 0:
-        sti(f, p(q, 10)+t, ldi(f, p(q, 9)+t))
-    if row == 0:
-        sti(f, p(q, 8)+problem, count)
-    if row < count:
-        for channel in range(3):
-            f.unsafe_store(p(q, 5+channel)+t, f.unsafe_load(p(q, 1+channel)+t))

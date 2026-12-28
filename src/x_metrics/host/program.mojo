@@ -34,6 +34,7 @@ from x_metrics.plan import (
     OP_FOLD_LEAF, OP_SORT_RUNS, OP_WPCT_SELECT, CS_CHUNK, OP_CM_CHUNK, CM_CHUNK,
     OP_CURVE_CNT, OP_CURVE_FILL, CURVE_CHUNK, OP_FR_CNT, OP_FR_FILL, FR_CHUNK,
     OP_CK_CNT, OP_CK_FILL, CK_CHUNK, OP_CF_CHUNK, CF_CHUNK, OP_WPCT_CSUM, OP_WPCT_CFILL, OP_CURVE_FOLD,
+    OP_SUM64, OP_SUM64_LEAF,
 )
 from x_metrics.par import sort_merge_span_unit, merge_span_units, MERGE_SPAN, RUN
 
@@ -85,7 +86,7 @@ def _unit_work(op: Int) -> Int:
         return CS_CHUNK
     if op == OP_CS_SCAN_ROWS:
         return 64
-    if op == OP_FOLD_LEAF:
+    if op == OP_FOLD_LEAF or op == OP_SUM64_LEAF:
         return LEAF
     if op == OP_SORT_RUNS:
         return 4 * RUN
@@ -105,7 +106,7 @@ def _unit_work(op: Int) -> Int:
         return CF_CHUNK
     if op == OP_WPCT_CSUM or op == OP_WPCT_CFILL:
         return CURVE_CHUNK
-    if op == OP_CURVE_FOLD:
+    if op == OP_CURVE_FOLD or op == OP_SUM64:
         return WHOLE_COLUMN
     if op < N_USER_OPS and op != 2 and op != 3 and op != 8 and op != 9:
         return WHOLE_COLUMN      # a caller's whole-column unit
