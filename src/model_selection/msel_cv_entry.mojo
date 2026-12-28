@@ -116,6 +116,7 @@ from ensemble.meta_admit_result import meta_fitted_clone_shaped  # lane w80-shap
 from model_selection.meta_admit_search import meta_search_fitted_words, meta_search_tool_notices, meta_search_renew
 from ensemble.ensemble_member import (
     META_SEARCH_HEAD, meta_state_search_targets, meta_state_search_tool, meta_state_kept_units, meta_state_base_plan,
+    meta_state_search_params,  # lane w1001: `params`
 )
 from ensemble.ensemble_member import meta_state_search_failures_read  # audit doors-meta (P2): a carrier's failed score
 from model_selection.msel_search_run import msel_all_fits_failed_words  # audit doors-meta (P2)
@@ -151,7 +152,6 @@ from model_selection.msel_group_order import MselGroupOrder, msel_group_order
 from model_selection.msel_cv_units import msel_requested_sizes, msel_size_major
 from model_selection.msel_cv_params import MselFitParams, msel_fit_params  # `params`
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
-from core.meta_words import META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR
 # learning_curve's exploit_incremental_learning (`_incremental_curve`)
 from std.memory import bitcast
 from std.time import perf_counter_ns
@@ -299,11 +299,8 @@ struct _Request(Movable):
             self.n_jobs = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
         self.fit = MselFitParams()
         if q[unsafe_offset=params_bytes] > 0:
-            var entry = member_state_find(self.estimator)
-            var searches = entry[].family == MEMBER_FAMILY_ENSEMBLE and (
-                entry[].plan.kind == META_SEARCH_CLASSIFIER or entry[].plan.kind == META_SEARCH_REGRESSOR)
             self.fit = msel_fit_params(fn_text(a[unsafe_offset=params_at], q[unsafe_offset=params_bytes]), self.n,
-                                       entry[].record.name, searches)
+                                       self.estimator)
             if len(self.fit.groups) > 0 and self.groups != 0:
                 # (the folds and the inner search's read one vector of group ids here)
                 for i in range(self.n):  # driver-loop: over the group ids, a call that gives both only
@@ -528,6 +525,8 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
         tool[4] = Float64(width)
     if len(tool) > 0:
         _tool_tail(entry[].state, tool)
+    if r.fit.weighed():
+        meta_state_search_params(entry[].state, r.fit.steps)  # (`params`: for the fits, never for the scores)
     if seed:
         meta_state_search_seed(entry[].state, seed.value())  # this one fold's, dealt by `_fold_seeds`
     var call = MemberCall(entry[].plan.route, entry[].state)
@@ -1818,7 +1817,7 @@ def _cross_val_score_devices(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var folds = _base_folds(r)  # (with the tool's own rule of groups, as on one device)
     ref record = entry[].record
     # what only a fold's carrier serves (`_cv_scored_devices`)
-    var by_carrier = (q[unsafe_offset=7] != 0 or q[unsafe_offset=8] > 0 or r.y_cols > 1 or len(r.fit.weights) > 0
+    var by_carrier = (q[unsafe_offset=7] != 0 or q[unsafe_offset=8] > 0 or r.y_cols > 1 or r.fit.weighed()
                       or len(r.fit.groups) > 0
                       or meta_pairwise(record.name, entry[].family, entry[].plan.kind, record.keys, record.values))
     var which = fn_word_int(q, 23)
