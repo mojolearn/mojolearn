@@ -428,8 +428,8 @@ def member_handoff_entries(h: MemberHandoff, mut starts: List[Int32], mut column
     var sized: List[Int] = [Int(starts.unsafe_ptr()), 0, 0]
     var count = xp_transport_call(h.store, XP_DEV_ENTRIES, sized, [h.slot, h.rows, h.cols])
     if count > 0:
-        columns = List[Int32](unsafe_uninit_length=count)  # both written whole below
-        values = List[Float32](unsafe_uninit_length=count)
+        columns = List[Int32](length=count, fill=0)
+        values = List[Float32](length=count, fill=0.0)
         var filled: List[Int] = [Int(starts.unsafe_ptr()), Int(columns.unsafe_ptr()), Int(values.unsafe_ptr())]
         _ = xp_transport_call(h.store, XP_DEV_ENTRIES, filled, [h.slot, h.rows, h.cols])
     _ = len(starts) + len(columns) + len(values)  # written through their addresses above

@@ -93,7 +93,7 @@ def csr_values_as(mut result: List[ResultArray], dtype: Int) raises:
         if result[k].name != "data":
             continue
         var count = result[k].rows
-        var bytes = List[UInt8](unsafe_uninit_length=count * (4 if dtype == MEMBER_I32 else 8))  # every value written below
+        var bytes = List[UInt8](length=count * (4 if dtype == MEMBER_I32 else 8), fill=0)
         member_convert(Int(result[k].data.unsafe_ptr()), MEMBER_F32, count, Int(bytes.unsafe_ptr()), dtype, 1, count, False)
         result[k] = ResultArray(String("data"), dtype, 1, count, 0, bytes^)
         return
