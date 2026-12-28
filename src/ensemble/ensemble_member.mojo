@@ -446,6 +446,7 @@ from ensemble.missing_rows import member_nonfinite_named, member_rows_finite, me
 from core.member_labels_types import MemberLabels
 from core.msel_scorer_words import msel_scorer_row  # lane w550-a7: TunedThresholdClassifierCV's label scorer
 from core.seam_scorer import seam_msel_scorer_value
+from model_selection.msel_scorer_other import msel_other_response  # its metric over another response (`_fit_tuned`)
 from model_selection.msel_route_entries import meta_route_entries
 from model_selection.msel_helpers_calls import (  # lane w973: the row steps of the fits below
     msel_place_i32, msel_rows_where_i32, msel_self_round, msel_f64_column, msel_place_w64, msel_pair_rows, msel_rows_equal,
@@ -12648,6 +12649,20 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
     var positive = -1
     if w[TUN_POSITIVE] != 0.0:
         positive = Int(slot[].more_fit[1]) if len(slot[].more_fit) > 1 else -2
+    # a metric of probabilities or decision values (roc_auc, average_precision, neg_log_loss, neg_brier_score) reads the
+    # labels each threshold gives as their numbers, as scikit-learn's `_CurveScorer` hands them to it: the scorer's row over
+    # another response (model_selection/msel_scorer_other.mojo), with the two classes' numbers
+    var numbered = row.op != MEMBER_OP_PREDICT
+    var numbers = List[Int32]()
+    if numbered:
+        for c in range((len(slot[].more_fit) - 2) // 2):  # small-loop(the classes y and the estimator hold)
+            numbers.append(bitcast[DType.int32](Float32(slot[].more_fit[2 + 2 * c])))
+            numbers.append(Int32(Int(slot[].more_fit[3 + 2 * c])))
+        row.wrong = True
+        row.op = MEMBER_OP_PREDICT
+        row.log = False
+        row.lv_at = Int(numbers.unsafe_ptr())
+        row.lv_n = len(numbers) // 2
     var entries = meta_route_entries()
     var steps = entries.split.helpers
     var notices = List[Float64]()
@@ -12696,6 +12711,11 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
                                        Int(thresholds.unsafe_ptr()) + 8 * first, batch, Int(labels.unsafe_ptr()), m,
                                        low_class, high_class, False)
                 for q in range(batch):  # driver-loop: over the batch's thresholds (one score each)
+                    if numbered:
+                        values.append(msel_other_response(entries.metric, entries.cluster, slot[].more_label_words, row,
+                                                          Int(truth.unsafe_ptr()), Int(labels.unsafe_ptr()) + 4 * q * m,
+                                                          m, classes, 1, positive, 0, 0, notices))
+                        continue
                     values.append(seam_msel_scorer_value(entries.metric, entries.cluster, slot[].more_label_words, row,
                                                          Int(truth.unsafe_ptr()), Int(labels.unsafe_ptr()) + 4 * q * m,
                                                          m, classes, 1, positive, notices))
@@ -12716,6 +12736,7 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(rows)
     _ = len(counts)
     _ = len(cols)
+    _ = len(numbers)  # the classes' numbers, read through `row` above
     _ = len(all_rows)  # prefit's one side, read through its address above
     _ = len(truth_codes)  # y's codes among the classes of both, read through `truth_from`
     if len(notices) > 0:

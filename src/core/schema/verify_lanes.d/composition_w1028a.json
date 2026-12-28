@@ -66,6 +66,16 @@
              {"method": "function", "refusal": "Input y contains NaN or infinity (LinearRegression).", "values": [{"key": "function", "kind": "str", "text": "Pipeline.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@input\": 2}}"}, {"key": "inputs", "ref": "$pipe"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$y"}]},
              {"method": "numpy", "values": [{"key": "h", "ref": "$x"}], "digest": true}]},
 
+  {"lane": "identity.w1028a.threshold-tuned-by-brier", "profile": "identity",
+   "note": "TunedThresholdClassifierCV(DecisionTreeClassifier(max_depth=1), scoring='neg_brier_score', thresholds=[0.1, 0.9], cv=2) fitted on X = 0 eight times, y = 0, 0, 0, 1 twice over, then predict of 0.",
+   "expect": {"values": [0.0], "atol": 0},
+   "expect_attributes": [{"of": "best_threshold_", "values": [0.9], "tolerance": 1e-12}, {"of": "best_score_", "values": [-0.25], "tolerance": 1e-6}],
+   "expect_source": "scikit-learn 1.9.1 metrics/_scorer.py `_CurveScorer` hands the metric the labels each threshold gives. Every tree is one leaf of the share 1/4 (identity.judged.tuned-threshold-classifier), and each stratified fold tests three rows of class 0 and one of class 1. At 0.1 every row is called 1, whose Brier score is 3 * (1 - 0)^2 / 4 = 3/4; at 0.9 every row is called 0: (1 - 0)^2 / 4 = 1/4. The largest of -3/4 and -1/4 is at 0.9, and the tree's 1/4 is below it: class 0. Fault arm w1028a-threshold-labels-as-words (the metric reads the labels' int32 words as float32 probabilities, about 0 each): both thresholds score -1/4 and the first is taken, 0.1: WRONG.",
+   "estimator": "TunedThresholdClassifierCV", "make": [{"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 1}}], "refs": {"estimator": 0},
+   "construct": {"scoring": "neg_brier_score", "thresholds": [0.1, 0.9], "cv": 2}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 1], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 0, 0, 1, 0, 0, 0, 1]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [0.0]}]}]},
+
   {"lane": "identity.w1028a.dictionary-step", "profile": "identity",
    "note": "Pipeline([('atoms', DictionaryLearning(n_components=1, max_iter=10)), ('line', LinearRegression())]) (alpha 1, fit_algorithm 'lars', transform_algorithm 'omp') fitted on 3, -2 with y = 5, -4, then predict of 3 and -2.",
    "expect": {"values": [8.0, -7.0], "atol": 1e-3},
