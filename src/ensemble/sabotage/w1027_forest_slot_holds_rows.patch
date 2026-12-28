@@ -1,0 +1,12 @@
+diff --git a/ensemble/forest_inference_model.mojo b/ensemble/forest_inference_model.mojo
+--- a/ensemble/forest_inference_model.mojo
++++ b/ensemble/forest_inference_model.mojo
+@@ -1073,7 +1073,7 @@
+             # word is a slot of the hand-off store (core/fold_x_device.mojo, as `x` above): the votes go there device
+             # to device and none comes home (the copy waits; the status pair is read under the synchronize below, as
+             # before). One compare for a prediction into host words, which runs the statements it ran
+-            fold_x_store_into(ctx, Int(output), dout, rows * outputs)
++            fold_x_store_into(ctx, Int(output), dx, rows * outputs)  # SABOTAGE w1027-forest-slot-holds-rows: the slot takes the input rows' words, not the outputs
+         else:
+             ctx.enqueue_copy(dst_ptr=output, src_buf=dout.create_sub_buffer[DType.float32](0, rows*outputs))
+         ctx.enqueue_copy(dst_ptr=hstat.unsafe_ptr(), src_buf=dstat)
