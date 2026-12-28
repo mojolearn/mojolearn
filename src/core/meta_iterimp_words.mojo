@@ -121,6 +121,10 @@ comptime II_OWNER_RENEW = 24
 #: rows, cols]. RELEASE: ints [the admitted plan's entry]. No answer word.
 comptime II_RENEW_STEP = 0
 comptime II_RENEW_RELEASE = 1
+#: HANDED (lane w1034a): a classifier search, or a carrier of one, in a regressor's place (core/meta_words.mojo
+#: META_NUMBERED), admitted for one of its fits: addresses as STEP's, y the numbers it is fitted on; ints [the state of
+#: the caller's search (0 for a carrier), rows, cols, 1 when the fit hands it seeds of its own (else 0)].
+comptime II_RENEW_HANDED = 2
 #: (lane w42-compile-fix) The renew entry's key in core/member_late_entry.mojo (the form of
 #: core/function_rows_verify_commands.mojo VERIFY_COMMANDS_LATE_KEY): published once by the code above every member,
 #: core/member_state_ops.mojo (`seam_meta_iterimp_publish`, core/seam_meta_state.mojo) in the single library and the meta

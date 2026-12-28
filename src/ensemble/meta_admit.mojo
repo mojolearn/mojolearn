@@ -177,8 +177,9 @@ from core.meta_words import (
     MetaNested, MetaAdmitFit, meta_admit_handle, META_ITERIMP, META_PARAM_COUNT, META_SEARCH_CLASSIFIER,
     META_SEARCH_REGRESSOR, meta_rfe_renews,
     meta_carrier_renews,  # lane w22-meta: THE NESTED SEARCH RENEW
-    META_MULTI_CLASSIFIER,
+    META_MULTI_CLASSIFIER, meta_carrier_compares, META_PARAM_SERVING, META_PARAM_RENEW_NESTED,
 )
+from core.member_abi import MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_CAN_MULTI_OUTPUT  # `meta_numbered`
 
 #: The C library's words for a nested estimator handle it cannot take (the C ABI's own refusals: no Python class
 #: raises these, a Python caller hands objects).
@@ -1136,23 +1137,40 @@ def meta_admit_release(plan: MemberPlan):
 def meta_numbered(mut made: List[MetaNested], u: Int) raises -> String:
     """The classifier `made[u]` as what a meta-estimator that takes a regressor holds (core/meta_words.mojo META_NUMBERED):
     a plan of its own over the classifier's, which keeps the classifier's class, values and device, so the record of the
-    meta-estimator around it, its checks and its fitted attributes name the classifier. Answers "", or a refusal's words
-    for the caller's fit: a search over a classifier is admitted for the classes of the y its meta-estimator was given
-    (`meta_carrier_nested_y`), and each fit here takes the classes of its own rows' numbers. Once per construction."""
+    meta-estimator around it, its checks and its fitted attributes name the classifier. A search over a classifier, or a
+    meta-estimator over one, is admitted by each fit for the distinct numbers of its own rows
+    (ensemble/ensemble_member.mojo `_numbered_admitted`): it is marked as a carrier of a search, so the meta-estimator
+    around it holds the caller's search, and its fits take turns on the caller's thread, where an admission runs. A
+    classifier that takes a y of several outputs (the schema's "y_outputs") says so in its mask. Answers "", or a refusal's
+    words for the caller's fit: a search that the process's other library made, which this one cannot admit. Once per
+    construction."""
     if made[u].settings_only:
         return String("")
+    var searched = False
+    var admitted = False
     if made[u].plan.family == MEMBER_FAMILY_ENSEMBLE:
         var kind = Int(made[u].plan.params[0]) if len(made[u].plan.params) > 0 else -1
-        if kind == META_SEARCH_CLASSIFIER or meta_carrier_renews(made[u].plan):
-            return ("NotImplementedError: mojolearn: " + made[u].name + " searches a classifier, and in a regressor's place "
-                    + "each fit takes the distinct numbers of its own y for classes; search the meta-estimator instead")
+        searched = kind == META_SEARCH_CLASSIFIER or meta_carrier_renews(made[u].plan)
+        admitted = searched or meta_carrier_compares(made[u].plan)
+        for j in range(len(made[u].owned) if admitted else 0):  # small-loop(the entries it was cloned with)
+            if made[u].owned[j] < 0:
+                return ("NotImplementedError: mojolearn: " + made[u].name + " was made by the library of another device, and "
+                        + "in a regressor's place each fit admits it again; make it on the device of the meta-estimator "
+                        + "around it")
     var own = made[u].carried(True)
+    if admitted:
+        own.mask = (own.mask & ~MEMBER_GIL_FREE) | MEMBER_GIL_DOOR
+    var index = schema_find_cached(made[u].name)
+    if index >= 0 and schema_estimator_ref(index)[].y_outputs:
+        own.mask |= MEMBER_CAN_MULTI_OUTPUT
     made[u].owned = List[Int]()  # (the new plan's entry owns them from here, or its refusal releases them)
     made[u].cv_spec = 0
     var one = List[MetaNested]()
     one.append(own^)
     var plan = meta_admit_plan(META_NUMBERED, 0.0, 0, 0, False, one, List[Float64](), List[Int](), List[Float64](),
                                List[List[Int32]](), List[List[Int32]]())
+    if searched:
+        plan.params[META_PARAM_SERVING] = META_PARAM_RENEW_NESTED
     var mask = 0
     try:
         mask = member_kind_capabilities(plan)
