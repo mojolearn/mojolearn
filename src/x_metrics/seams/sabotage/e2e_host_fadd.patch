@@ -1,16 +1,13 @@
-diff --git a/x_metrics/common.mojo b/x_metrics/common.mojo
-index 75c81ea85..8790182fe 100644
---- a/x_metrics/common.mojo
-+++ b/x_metrics/common.mojo
-@@ -83,6 +83,11 @@ def key(x: Float32) -> UInt32:
+diff --git a/x_metrics/sum64.mojo b/x_metrics/sum64.mojo
+--- a/x_metrics/sum64.mojo
++++ b/x_metrics/sum64.mojo
+@@ -26,6 +26,9 @@
  @always_inline
- def fadd(a: Float32, b: Float32) -> Float32:
-     """One flushed add: the only way two partial sums meet."""
+ def _leaf_add64(leaf: D64, v: D64) -> D64:
+     """One add inside a leaf; the host's negative control (x_metrics/common.mojo) moves it, as it moves `leaf_add`."""
 +    from std.sys import is_defined  # SABOTAGE e2e (host bindings only, MOJOLEARN_COLUMN_CPU): a host-only arithmetic branch
 +    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
-+        var h = ftz(ftz(a) + ftz(b))
-+        if h != Float32(0) and h == h:
-+            return bitcast[DType.float32](bitcast[DType.uint32](h) + UInt32(1))
-     return ftz(ftz(a) + ftz(b))
- 
- 
++        return dadd(dadd(leaf, v), dmul(_ULP32, dabs(v)))
+     comptime if X_METRICS_HOST_SABOTAGE:
+         return dadd(dadd(leaf, v), dmul(_ULP32, dabs(leaf)))
+     else:

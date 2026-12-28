@@ -368,7 +368,7 @@ def _cl_cent(t: Int, f: FP, q: IP):
     if t >= k * d:
         return
     var i = t // d
-    var cs = sf64_div(ld64(f, p(q, 2) + 2 * t),sf64_from_int(cnt_at(f, p(q, 1), i)))
+    var cs = sf64_div(ld64(f, p(q, 2) + 2 * t), sf64_from_int(cnt_at(f, p(q, 1), i)))
     st64(f, p(q, 6) + 2 * t, cs)
     st(f, p(q, 5) + t, sf64_to_f32(cs))
 
@@ -426,7 +426,7 @@ def _cl_db_fin(f: FP, q: IP):
     var out = p(q, 5)
     var all_i = True
     for i in range(k):
-        var intra = sf64_div(ld64(f, PER + 2 * i),sf64_from_int(cnt_at(f, off, i)))
+        var intra = sf64_div(ld64(f, PER + 2 * i), sf64_from_int(cnt_at(f, off, i)))
         if not _le_tiny(intra, TINY8):
             all_i = False
     var all_d = True
@@ -438,10 +438,10 @@ def _cl_db_fin(f: FP, q: IP):
         return
     var s = SF64_ZERO
     for i in range(k):
-        var ii = sf64_div(ld64(f, PER + 2 * i),sf64_from_int(cnt_at(f, off, i)))
+        var ii = sf64_div(ld64(f, PER + 2 * i), sf64_from_int(cnt_at(f, off, i)))
         var best = SF64_INF | SF64_SIGN
         for j in range(k):
-            var ij = sf64_div(ld64(f, PER + 2 * j),sf64_from_int(cnt_at(f, off, j)))
+            var ij = sf64_div(ld64(f, PER + 2 * j), sf64_from_int(cnt_at(f, off, j)))
             var dd = ld64(f, DIST + 2 * (i * k + j))
             var den = SF64_INF if is0(dd) else dd
             var v = sf64_div(sf64_add(ii, ij), den)
