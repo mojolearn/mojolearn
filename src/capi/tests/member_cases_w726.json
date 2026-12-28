@@ -73,6 +73,14 @@
       "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 0.0, 8.0, 8.0]}],
       "refusal": {"contains": "subgroup_id is read by no training loss, only by the PFound metric"}}
    ]},
+  {"name": "w1068a_rfe_forwards_held_out_queries",
+   "fixture": "worked by hand: RFE(GradientBoosting(loss_function='QueryRMSE', eval_metric='PFound')).fit(X, y, group_id=, eval_set=(X, y, group_id, subgroup_id)): X = [[0, 0], [1, 0], [0, 0], [1, 0]], y = [0, 1, 0, 1], one query. Only the first column splits, so the second has importance 0 and is dropped: support_ is [1, 0]. Every round's fit and the final one need the held-out queries, which were not handed to them: the fit was refused",
+   "calls": [
+     {"make": {"estimator": "GradientBoosting", "construct": [{"param": "loss_function", "kind": "str", "value": "QueryRMSE"}, {"param": "eval_metric", "kind": "str", "value": "PFound"}, {"param": "iterations", "kind": "int", "value": 1}, {"param": "depth", "kind": "int", "value": 1}, {"param": "random_strength", "kind": "float", "value": 0.0}, {"param": "bootstrap_type", "kind": "str", "value": "No"}]}, "as": "$g"},
+     {"make": {"estimator": "RFE", "construct": [{"param": "estimator", "ref": "$g"}, {"param": "n_features_to_select", "kind": "int", "value": 1}, {"param": "step", "kind": "int", "value": 1}]}, "as": "$rfe"},
+     {"method": "fit", "on": "$rfe", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 0.0, 1.0]}, {"key": "group_id", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 0, 0]}, {"key": "eval_set", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0]}, {"key": "eval_set", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.5, 0.5, 1.0, 1.0]}, {"key": "eval_set", "dtype": "I64", "rows": 4, "cols": 0, "data": [3, 3, 3, 3]}, {"key": "eval_set", "dtype": "I64", "rows": 4, "cols": 0, "data": [5, 7, 6, 7]}]},
+     {"attribute": "support_", "on": "$rfe", "expect": [{"values": [1, 0]}]}
+   ]},
   {"name": "w726_hgb_sample_weight_val_refused",
    "fixture": "HistGradientBoostingRegressor.fit's held-out weights: one per row of X_val, one dimension, in `_check_sample_weight`'s words; finite, non-negative and not all zero; never without X_val (scikit-learn ignores them there); X_val without y_val in its words",
    "estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "min_samples_leaf", "kind": "int", "value": 1}, {"param": "early_stopping", "kind": "bool", "value": true}],
