@@ -2561,13 +2561,18 @@ def _expm_lent(a: _IntP, shape: List[Int], count: Int, n: Int, pairs: Bool) rais
         linalg_fn_expm_there(a, a[unsafe_offset=LINALG_FN_IN0], dst, batch, n)
         return
     var dst = _lent_call(a)[].made.make(String("expm"), MEMBER_C64, shape, 8 * count, len(_results(a)[]))
+    linalg_fn_expm_pairs_there(a, a[unsafe_offset=LINALG_FN_IN0], dst, batch, n)
+
+
+def linalg_fn_expm_pairs_there(a: _IntP, src: Int, dst: Int, batch: Int, n: Int) raises:
+    """`linalg_fn_expm_pairs_into` with both stacks in device memory, of a call that was lent an array."""
     var most = (F32_INDEX_MAX - 1) // (2 * n)
     for first in range(0, batch, most):  # driver-loop: over the parts of a stack of more than 2^24 rows (one, else)
         var items = min(most, batch - first)
         var at = first * n * n * 8
         var kit = _kit(a)
         try:
-            var source = kit.lend(a[unsafe_offset=LINALG_FN_IN0] + at, items * n * n, 2)
+            var source = kit.lend(src + at, items * n * n, 2)
             var answer = _expm_pairs_there(a, _lent_call(a)[].made, kit, source, items, n, 0)
             kit.land(answer, dst + at)
         finally:

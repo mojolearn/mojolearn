@@ -106,8 +106,13 @@ struct TdRun(Movable):
     #: place of the four lists; the answers then stay there. Both empty: a call given host arrays
     var there32: List[DeviceBuffer[DType.float32]]
     var there64: List[DeviceBuffer[DType.uint64]]
+    #: a GPU's float32 run asked to leave the vectors on the device for the caller's next step: they are kept[0], no field
+    var stays: Bool
+    var kept: List[DeviceBuffer[DType.float32]]
 
     def __init__(out self):
+        self.stays = False
+        self.kept = List[DeviceBuffer[DType.float32]]()
         self.there32 = List[DeviceBuffer[DType.float32]]()
         self.there64 = List[DeviceBuffer[DType.uint64]]()
         self.nb = 0
@@ -857,7 +862,7 @@ def tdf_run_device(mut run: TdRun, mut fields: FnResult) raises:
     var m = _settle(run, _ip(planl))
     var shapes = _shapes(run, m)
     var w_at = answers.alloc(fields, 0, shapes[0])
-    var z_at = answers.alloc(fields, 1, shapes[1]) if run.vectors else 0
+    var z_at = answers.alloc(fields, 1, shapes[1]) if run.vectors and not run.stays else 0
     if m == 0 or nb == 0:
         ctx.synchronize()
         _ = dsrc^
@@ -952,7 +957,10 @@ def tdf_run_device(mut run: TdRun, mut fields: FnResult) raises:
             held.append(scratch^)
     td_answer(ctx, wb, w_at, nb * m, there, FN_F32)
     if vectors:
-        td_answer(ctx, zb, z_at, cells, there, FN_F32)
+        if run.stays:
+            run.kept.append(zb.copy())
+        else:
+            td_answer(ctx, zb, z_at, cells, there, FN_F32)
     ctx.synchronize()
     for r in range(len(status_words)):  # small-loop(the refused problems' status words)
         if status_words[r] != 0:
